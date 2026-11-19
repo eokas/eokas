@@ -1,27 +1,27 @@
-#include "./InstanceKind.h"
+﻿#include "./InstanceKind.h"
 #include "./FieldTypes.h"
 
 namespace eokas::RoseAxion {
 
-    bool isOptionsSchemaType(const rose::Schema* schema)
+    bool isOptionsSchemaType(const RoseSchema* schema)
     {
-        return schema != nullptr && schema->is(rose::SchemaType::Options);
+        return schema != nullptr && schema->is(RoseSchemaType::Options);
     }
 
-    bool isMultiOptionsListSchema(const rose::Schema* schema)
+    bool isMultiOptionsListSchema(const RoseSchema* schema)
     {
         return schema != nullptr
-            && schema->is(rose::SchemaType::List)
+            && schema->is(RoseSchemaType::List)
             && isOptionsSchemaType(schema->getElementSchema());
     }
 
-    RoseInstanceKind classifyInstanceKind(const rose::Schema* schema)
+    RoseInstanceKind classifyInstanceKind(const RoseSchema* schema)
     {
         if (schema == nullptr)
         {
             return RoseInstanceKind::Unsupported;
         }
-        if (schema->is(rose::SchemaType::Struct))
+        if (schema->is(RoseSchemaType::Struct))
         {
             return RoseInstanceKind::Struct;
         }
@@ -29,7 +29,7 @@ namespace eokas::RoseAxion {
         {
             return RoseInstanceKind::ListOptions;
         }
-        if (schema->is(rose::SchemaType::List))
+        if (schema->is(RoseSchemaType::List))
         {
             return RoseInstanceKind::ListElement;
         }
@@ -37,15 +37,15 @@ namespace eokas::RoseAxion {
         {
             return RoseInstanceKind::Options;
         }
-        if (schema->is(rose::SchemaType::Int))
+        if (schema->is(RoseSchemaType::Int))
         {
             return RoseInstanceKind::Int;
         }
-        if (schema->is(rose::SchemaType::Float))
+        if (schema->is(RoseSchemaType::Float))
         {
             return RoseInstanceKind::Float;
         }
-        if (schema->is(rose::SchemaType::Bool))
+        if (schema->is(RoseSchemaType::Bool))
         {
             return RoseInstanceKind::Boolean;
         }

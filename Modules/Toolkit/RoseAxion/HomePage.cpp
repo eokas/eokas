@@ -1,4 +1,4 @@
-#include "./HomePage.h"
+﻿#include "./HomePage.h"
 #include "./Theme.h"
 #include "./UiKit.h"
 
@@ -534,7 +534,7 @@ namespace eokas::RoseAxion {
             [this](u32_t index) { return String(schemaTypeLabel(mDoc->schemaType(index))); },
             [this, cyan, violet](u32_t index)
             {
-                return mDoc->schemaType(index) == rose::SchemaType::List ? cyan : violet;
+                return mDoc->schemaType(index) == RoseSchemaType::List ? cyan : violet;
             },
             [this](u32_t index) { this->openSchema(index); },
             "No schemas yet");

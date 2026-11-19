@@ -1,4 +1,4 @@
-#ifndef _EOKAS_ROSE_AXION_SCHEMA_DESIGNER_H_
+﻿#ifndef _EOKAS_ROSE_AXION_SCHEMA_DESIGNER_H_
 #define _EOKAS_ROSE_AXION_SCHEMA_DESIGNER_H_
 
 #include "./Document.h"
@@ -43,7 +43,7 @@ namespace eokas::RoseAxion {
         RoseSchemaEditor_Struct::Host structHost() const;
         RoseSchemaEditor_List::Host listHost() const;
         RoseSchemaEditor_Options::Host optionsHost() const;
-        void attachTypeEditor(rose::SchemaType kind, float width, float editorY, float editorH);
+        void attachTypeEditor(RoseSchemaType kind, float width, float editorY, float editorH);
 
         TableDocument* mDoc = nullptr;
         Host mHost;

@@ -1,9 +1,9 @@
-#ifndef _EOKAS_ROSE_AXION_DOCUMENT_H_
+﻿#ifndef _EOKAS_ROSE_AXION_DOCUMENT_H_
 #define _EOKAS_ROSE_AXION_DOCUMENT_H_
 
 #include "./FieldTypes.h"
 
-#include "Rose/Library.h"
+#include "Rose/RoseLibrary.h"
 
 #include <memory>
 #include <vector>
@@ -94,8 +94,8 @@ namespace eokas::RoseAxion {
         u32_t activeSchemaIndex() const { return mActiveSchema < 0 ? 0 : static_cast<u32_t>(mActiveSchema); }
         bool selectSchema(u32_t index);
         String schemaName(u32_t index) const;
-        rose::SchemaType schemaType(u32_t index) const;
-        bool addUserSchema(rose::SchemaType type);
+        RoseSchemaType schemaType(u32_t index) const;
+        bool addUserSchema(RoseSchemaType type);
         bool renameUserSchema(u32_t index, const String& name);
         bool deleteUserSchema(u32_t index);
 
@@ -121,8 +121,8 @@ namespace eokas::RoseAxion {
         bool selectInstance(u32_t index);
         String instanceName(u32_t index) const;
         String instanceSchemaName(u32_t index) const;
-        rose::Value* instanceValue(u32_t index) const;
-        rose::Value* activeInstanceValue() const;
+        RoseValue* instanceValue(u32_t index) const;
+        RoseValue* activeInstanceValue() const;
         bool addInstance(const String& schemaName);
         bool renameInstance(u32_t index, const String& name);
         bool deleteInstance(u32_t index);
@@ -160,31 +160,31 @@ namespace eokas::RoseAxion {
         bool bind();
         bool ensureSharedSchemas(bool install);
         void clearActive();
-        rose::Schema* userSchemaAt(u32_t index) const;
-        rose::Schema* activeSchema() const;
+        RoseSchema* userSchemaAt(u32_t index) const;
+        RoseSchema* activeSchema() const;
         String nextNewSchemaName() const;
         bool schemaNameTaken(const String& name, int skipIndex) const;
-        bool schemaReaches(rose::Schema* start, rose::Schema* target) const;
-        bool wouldCycle(rose::Schema* from, rose::Schema* to) const;
-        bool schemaReferenced(rose::Schema* schema) const;
-        String nextMemberName(rose::Schema* schema) const;
-        rose::Schema* resolveAssignableType(const String& typeName, rose::Schema* current) const;
+        bool schemaReaches(RoseSchema* start, RoseSchema* target) const;
+        bool wouldCycle(RoseSchema* from, RoseSchema* to) const;
+        bool schemaReferenced(RoseSchema* schema) const;
+        String nextMemberName(RoseSchema* schema) const;
+        RoseSchema* resolveAssignableType(const String& typeName, RoseSchema* current) const;
         FieldKind fieldKindForColumnType(const String& typeName) const;
-        rose::Schema* storageForType(const String& typeName) const;
+        RoseSchema* storageForType(const String& typeName) const;
         bool isNestedColumnType(const String& typeName) const;
         bool isListType(const String& typeName) const;
-        NestedField fieldFromStorage(rose::Schema* storage, const String& id, const String& name) const;
+        NestedField fieldFromStorage(RoseSchema* storage, const String& id, const String& name) const;
         void markDirty();
-        String displayFromValue(rose::Value* field, const NestedField& info) const;
-        String textFromValue(rose::Value* field, const NestedField& info) const;
-        std::vector<String> labelsFromValue(rose::Value* field, const NestedField& info) const;
-        rose::Value* makeStoredValue(FieldKind kind, const String& schemaName, const std::vector<FieldOption>& options, const String& text, bool nested);
-        bool writeFieldValue(rose::Value* parent, const NestedHop& hop, const NestedField& info, const String& text);
-        void writeFieldLabels(rose::Value* parent, const NestedHop& hop, const NestedField& info, const std::vector<String>& labels);
+        String displayFromValue(RoseValue* field, const NestedField& info) const;
+        String textFromValue(RoseValue* field, const NestedField& info) const;
+        std::vector<String> labelsFromValue(RoseValue* field, const NestedField& info) const;
+        RoseValue* makeStoredValue(FieldKind kind, const String& schemaName, const std::vector<FieldOption>& options, const String& text, bool nested);
+        bool writeFieldValue(RoseValue* parent, const NestedHop& hop, const NestedField& info, const String& text);
+        void writeFieldLabels(RoseValue* parent, const NestedHop& hop, const NestedField& info, const std::vector<String>& labels);
         std::vector<String> filterLabels(const std::vector<String>& labels, const std::vector<FieldOption>& options) const;
-        rose::Schema* noneSchema();
-        rose::Value* makeNone();
-        rose::Value* fieldAt(rose::Value* object, const String& field) const;
+        RoseSchema* noneSchema();
+        RoseValue* makeNone();
+        RoseValue* fieldAt(RoseValue* object, const String& field) const;
         bool isReservedSchemaName(const String& name) const;
         bool isScaffoldingSchemaName(const String& name) const;
         bool isUserSchemaName(const String& name) const;
@@ -194,18 +194,18 @@ namespace eokas::RoseAxion {
         String nextNewInstanceName() const;
         bool instanceNameTaken(const String& name, int skipIndex) const;
         String instanceKeyAt(u32_t index) const;
-        rose::Schema* instanceSchemaAtPath(const std::vector<NestedHop>& path) const;
+        RoseSchema* instanceSchemaAtPath(const std::vector<NestedHop>& path) const;
         NestedField instanceLeafAtPath(const std::vector<NestedHop>& path) const;
-        rose::Value* instanceValueAtPath(const std::vector<NestedHop>& path) const;
-        rose::Value* instanceEnsureAtPath(const std::vector<NestedHop>& path);
-        rose::Value* instanceEnsureParentAtPath(const std::vector<NestedHop>& path);
+        RoseValue* instanceValueAtPath(const std::vector<NestedHop>& path) const;
+        RoseValue* instanceEnsureAtPath(const std::vector<NestedHop>& path);
+        RoseValue* instanceEnsureParentAtPath(const std::vector<NestedHop>& path);
 
-        std::unique_ptr<rose::Library> mLibrary;
-        rose::Schema* mString = nullptr;
-        rose::Schema* mInt = nullptr;
-        rose::Schema* mFloat = nullptr;
-        rose::Schema* mBool = nullptr;
-        rose::Value* mInstances = nullptr;
+        std::unique_ptr<RoseLibrary> mLibrary;
+        RoseSchema* mString = nullptr;
+        RoseSchema* mInt = nullptr;
+        RoseSchema* mFloat = nullptr;
+        RoseSchema* mBool = nullptr;
+        RoseValue* mInstances = nullptr;
         String mPath;
         DocStatus mStatus = DocStatus::Ready;
         int mActiveSchema = -1;

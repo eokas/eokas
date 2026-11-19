@@ -1,7 +1,7 @@
-#ifndef _EOKAS_ROSE_AXION_INSTANCE_KIND_H_
+﻿#ifndef _EOKAS_ROSE_AXION_INSTANCE_KIND_H_
 #define _EOKAS_ROSE_AXION_INSTANCE_KIND_H_
 
-#include "Rose/Schema.h"
+#include "Rose/RoseSchema.h"
 
 namespace eokas::RoseAxion {
 
@@ -24,9 +24,9 @@ namespace eokas::RoseAxion {
         Unsupported,
     };
 
-    bool isOptionsSchemaType(const rose::Schema* schema);
-    bool isMultiOptionsListSchema(const rose::Schema* schema);
-    RoseInstanceKind classifyInstanceKind(const rose::Schema* schema);
+    bool isOptionsSchemaType(const RoseSchema* schema);
+    bool isMultiOptionsListSchema(const RoseSchema* schema);
+    RoseInstanceKind classifyInstanceKind(const RoseSchema* schema);
 
 }
 

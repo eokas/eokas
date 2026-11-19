@@ -1,4 +1,4 @@
-#ifndef _EOKAS_ROSE_AXION_SCHEMA_OUTLINER_H_
+﻿#ifndef _EOKAS_ROSE_AXION_SCHEMA_OUTLINER_H_
 #define _EOKAS_ROSE_AXION_SCHEMA_OUTLINER_H_
 
 #include "./Document.h"
@@ -39,7 +39,7 @@ namespace eokas::RoseAxion {
         const String& font() const;
         float scale() const;
         void openSchema(u32_t index);
-        void addSchema(rose::SchemaType type);
+        void addSchema(RoseSchemaType type);
         void beginRename(u32_t index);
         void finishRename(const String& text);
         void cancelRename();

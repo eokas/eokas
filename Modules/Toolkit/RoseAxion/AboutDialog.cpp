@@ -1,9 +1,9 @@
-#include "./AboutDialog.h"
+﻿#include "./AboutDialog.h"
 #include "./Header.h"
 #include "./Theme.h"
 #include "./UiKit.h"
 
-#include "Rose/Library.h"
+#include "Rose/RoseLibrary.h"
 #include "UI/Main.h"
 #include "UI/UIFont.h"
 
@@ -234,7 +234,7 @@ namespace eokas::RoseAxion {
         versionValue->layout();
         auto roseLabel = makeText("Rose version", mHost.font, smallPx, mute, innerW * 0.45f, 0.0f);
         roseLabel->layout();
-        auto roseValue = makeText(String::format("%d", rose::Library::version), mHost.font, fontPx, ink, innerW * 0.55f, 0.0f);
+        auto roseValue = makeText(String::format("%d", RoseLibrary::version), mHost.font, fontPx, ink, innerW * 0.55f, 0.0f);
         roseValue->layout();
         auto repoName = makeText("Project home", mHost.font, smallPx, mute, innerW * 0.40f, 0.0f);
         repoName->layout();

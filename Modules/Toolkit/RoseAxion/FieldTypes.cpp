@@ -1,4 +1,4 @@
-#include "./FieldTypes.h"
+﻿#include "./FieldTypes.h"
 #include "./BuildinSchema.h"
 
 #include <cstdlib>
@@ -334,17 +334,17 @@ namespace eokas::RoseAxion {
         return schemaName;
     }
 
-    const char* schemaTypeLabel(rose::SchemaType type)
+    const char* schemaTypeLabel(RoseSchemaType type)
     {
-        if (type == rose::SchemaType::Struct)
+        if (type == RoseSchemaType::Struct)
         {
             return "Struct";
         }
-        if (type == rose::SchemaType::List)
+        if (type == RoseSchemaType::List)
         {
             return "List";
         }
-        if (type == rose::SchemaType::Options)
+        if (type == RoseSchemaType::Options)
         {
             return "Options";
         }

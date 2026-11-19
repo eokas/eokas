@@ -1,10 +1,10 @@
-#pragma once
+﻿#pragma once
 #include "./Header.h"
-#include "./Value.h"
+#include "./RoseValue.h"
 
-namespace eokas::rose
+namespace eokas
 {
-    enum class SchemaType
+    enum class RoseSchemaType
     {
         None,
         Int,
@@ -16,13 +16,13 @@ namespace eokas::rose
         Options,
     };
 
-    class Schema
+    class RoseSchema
     {
     public:
         struct Member
         {
             String name;
-            Schema* schema = nullptr;
+            RoseSchema* schema = nullptr;
         };
 
         struct Option
@@ -33,7 +33,7 @@ namespace eokas::rose
 
         struct ListBody
         {
-            Schema* element = nullptr;
+            RoseSchema* element = nullptr;
         };
 
         struct StructBody
@@ -46,22 +46,22 @@ namespace eokas::rose
             std::vector<Option> options = {};
         };
         
-        Schema(SchemaType type, const String& name);
-        virtual ~Schema();
+        RoseSchema(RoseSchemaType type, const String& name);
+        virtual ~RoseSchema();
         
-        bool operator==(const Schema& other) const;
-        bool operator!=(const Schema& other) const;
+        bool operator==(const RoseSchema& other) const;
+        bool operator!=(const RoseSchema& other) const;
 
-        SchemaType type() const { return mType; }
+        RoseSchemaType type() const { return mType; }
         String name() const { return mName; }
         void setName(const String& name) { mName = name; }
-        bool is(SchemaType type) const { return mType == type; }
+        bool is(RoseSchemaType type) const { return mType == type; }
 
-        void setElementSchema(Schema* schema);
-        Schema* getElementSchema() const;
+        void setElementSchema(RoseSchema* schema);
+        RoseSchema* getElementSchema() const;
 
-        bool addMember(const String& name, Schema* schema);
-        bool setMember(const String& name, Schema* schema);
+        bool addMember(const String& name, RoseSchema* schema);
+        bool setMember(const String& name, RoseSchema* schema);
         void delMember(const String& name);
         Member* getMember(const String& name);
         Member* getMember(u32_t index);
@@ -77,7 +77,7 @@ namespace eokas::rose
         u32_t getOptionIndex(const String& name);
 
     private:
-        SchemaType mType;
+        RoseSchemaType mType;
         String mName;
         union
         {
@@ -87,15 +87,15 @@ namespace eokas::rose
         } mBody;
     };
 
-    class SchemaHeap
+    class RoseSchemaHeap
     {
     public:
-        SchemaHeap();
-        virtual ~SchemaHeap();
+        RoseSchemaHeap();
+        virtual ~RoseSchemaHeap();
         
-        Schema* add(SchemaType type, const String& name);
-        Schema* get(const String& name) const;
-        Schema* get(u32_t index) const;
+        RoseSchema* add(RoseSchemaType type, const String& name);
+        RoseSchema* get(const String& name) const;
+        RoseSchema* get(u32_t index) const;
         u32_t count() const;
         u32_t indexOf(const String& name) const;
         bool rename(const String& from, const String& to);
@@ -103,6 +103,6 @@ namespace eokas::rose
 
     private:
         std::map<String, u32_t> mSchemaMap;
-        std::vector<Schema*> mSchemas;
+        std::vector<RoseSchema*> mSchemas;
     };
 }

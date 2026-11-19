@@ -1,4 +1,4 @@
-#include "./SchemaDesigner.h"
+﻿#include "./SchemaDesigner.h"
 #include "./FieldEditors.h"
 #include "./FieldTypes.h"
 #include "./Theme.h"
@@ -299,9 +299,9 @@ namespace eokas::RoseAxion {
         return false;
     }
 
-    void RoseSchemaDesigner::attachTypeEditor(rose::SchemaType kind, float width, float editorY, float editorH)
+    void RoseSchemaDesigner::attachTypeEditor(RoseSchemaType kind, float width, float editorY, float editorH)
     {
-        if (kind == rose::SchemaType::Struct)
+        if (kind == RoseSchemaType::Struct)
         {
             if (!mEditorStruct)
             {
@@ -315,7 +315,7 @@ namespace eokas::RoseAxion {
             mEditorStruct->rebuild();
             this->attachChild(mEditorStruct);
         }
-        else if (kind == rose::SchemaType::List)
+        else if (kind == RoseSchemaType::List)
         {
             if (!mEditorList)
             {
@@ -329,7 +329,7 @@ namespace eokas::RoseAxion {
             mEditorList->rebuild();
             this->attachChild(mEditorList);
         }
-        else if (kind == rose::SchemaType::Options)
+        else if (kind == RoseSchemaType::Options)
         {
             if (!mEditorOptions)
             {
@@ -374,7 +374,7 @@ namespace eokas::RoseAxion {
         this->shape.pivot = Vector2(0.0f, 0.0f);
 
         const u32_t activeIndex = mDoc->activeSchemaIndex();
-        const rose::SchemaType kind = mDoc->schemaType(activeIndex);
+        const RoseSchemaType kind = mDoc->schemaType(activeIndex);
 
         auto makeCard = [&]()
         {

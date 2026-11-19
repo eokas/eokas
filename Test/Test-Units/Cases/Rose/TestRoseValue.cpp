@@ -1,15 +1,14 @@
-#include "Unit.h"
-#include "Rose/Schema.h"
-#include "Rose/Value.h"
+﻿#include "Unit.h"
+#include "Rose/RoseSchema.h"
+#include "Rose/RoseValue.h"
 
 using namespace eokas;
-using namespace eokas::rose;
 
 EOKAS_TEST_CASE(value_heap_primitives) {
-    SchemaHeap schemas;
-    ValueHeap values(schemas);
+    RoseSchemaHeap schemas;
+    RoseValueHeap values(schemas);
 
-    Value* flt = values.make(3.5);
+    RoseValue* flt = values.make(3.5);
     f64_t f = 0;
     EOKAS_EXPECT(values.get(flt, f));
     EOKAS_EXPECT(f == 3.5);
@@ -17,12 +16,12 @@ EOKAS_TEST_CASE(value_heap_primitives) {
     EOKAS_EXPECT(values.get(flt, f));
     EOKAS_EXPECT(f == -1.25);
 
-    Value* big = values.make(i64_t(9000000000000LL));
+    RoseValue* big = values.make(i64_t(9000000000000LL));
     i64_t i64 = 0;
     EOKAS_EXPECT(values.get(big, i64));
     EOKAS_EXPECT(i64 == 9000000000000LL);
 
-    Value* flag = values.make(true);
+    RoseValue* flag = values.make(true);
     bool b = false;
     EOKAS_EXPECT(values.get(flag, b));
     EOKAS_EXPECT(b);
@@ -30,7 +29,7 @@ EOKAS_TEST_CASE(value_heap_primitives) {
     EOKAS_EXPECT(values.get(flag, b));
     EOKAS_EXPECT(!b);
 
-    Value* str = values.make(String("alpha"));
+    RoseValue* str = values.make(String("alpha"));
     String got;
     EOKAS_EXPECT(values.get(str, got));
     EOKAS_EXPECT(got == "alpha");
@@ -46,27 +45,27 @@ EOKAS_TEST_CASE(value_heap_primitives) {
 }
 
 EOKAS_TEST_CASE(value_heap_schema_dependency) {
-    SchemaHeap schemas;
-    ValueHeap values(schemas);
-    Schema* text = schemas.get("String");
-    Schema* integer = schemas.get("Int");
-    Schema* orphan = schemas.add(SchemaType::Struct, "Orphan");
+    RoseSchemaHeap schemas;
+    RoseValueHeap values(schemas);
+    RoseSchema* text = schemas.get("String");
+    RoseSchema* integer = schemas.get("Int");
+    RoseSchema* orphan = schemas.add(RoseSchemaType::Struct, "Orphan");
 
-    Schema* row = schemas.add(SchemaType::Struct, "Row");
+    RoseSchema* row = schemas.add(RoseSchemaType::Struct, "Row");
     row->addMember("name", text);
     row->addMember("age", integer);
 
-    Value* record = values.make(row);
+    RoseValue* record = values.make(row);
     EOKAS_EXPECT(values.doesValueDependOnSchema(record, row));
     EOKAS_EXPECT(values.doesValueDependOnSchema(record, text));
     EOKAS_EXPECT(values.doesValueDependOnSchema(record, integer));
     EOKAS_EXPECT(!values.doesValueDependOnSchema(record, orphan));
     EOKAS_EXPECT(!values.doesValueDependOnSchema(record, nullptr));
 
-    Schema* nums = schemas.add(SchemaType::List, "Nums");
+    RoseSchema* nums = schemas.add(RoseSchemaType::List, "Nums");
     nums->setElementSchema(integer);
-    Value* list = values.make(nums);
-    Value* n = values.make(1);
+    RoseValue* list = values.make(nums);
+    RoseValue* n = values.make(1);
     values.push(list, n);
     EOKAS_EXPECT(values.doesValueDependOnSchema(list, nums));
     EOKAS_EXPECT(values.doesValueDependOnSchema(list, integer));

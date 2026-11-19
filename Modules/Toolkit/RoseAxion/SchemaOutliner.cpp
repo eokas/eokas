@@ -1,4 +1,4 @@
-#include "./SchemaOutliner.h"
+﻿#include "./SchemaOutliner.h"
 #include "./FieldEditors.h"
 #include "./FieldTypes.h"
 #include "./Theme.h"
@@ -168,7 +168,7 @@ namespace eokas::RoseAxion {
         }
     }
 
-    void RoseSchemaOutliner::addSchema(rose::SchemaType type)
+    void RoseSchemaOutliner::addSchema(RoseSchemaType type)
     {
         if (mDoc == nullptr)
         {
@@ -366,9 +366,9 @@ namespace eokas::RoseAxion {
                 return;
             }
             showPopup(*add, {
-                {schemaTypeLabel(rose::SchemaType::Struct), [this]() { this->addSchema(rose::SchemaType::Struct); }},
-                {schemaTypeLabel(rose::SchemaType::List), [this]() { this->addSchema(rose::SchemaType::List); }},
-                {schemaTypeLabel(rose::SchemaType::Options), [this]() { this->addSchema(rose::SchemaType::Options); }},
+                {schemaTypeLabel(RoseSchemaType::Struct), [this]() { this->addSchema(RoseSchemaType::Struct); }},
+                {schemaTypeLabel(RoseSchemaType::List), [this]() { this->addSchema(RoseSchemaType::List); }},
+                {schemaTypeLabel(RoseSchemaType::Options), [this]() { this->addSchema(RoseSchemaType::Options); }},
             });
         };
         header->attachChild(add);

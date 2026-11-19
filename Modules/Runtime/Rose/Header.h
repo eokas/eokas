@@ -1,16 +1,16 @@
-/**
+﻿/**
  Rapid Object Storage Engine
  */
 
 #pragma once
 #include "Base/Main.h"
 
-namespace eokas::rose
+namespace eokas
 {
-    class Library;
+    class RoseLibrary;
 
-    class Schema;
-    class SchemaHeap;
+    class RoseSchema;
+    class RoseSchemaHeap;
 
-    struct Value;
+    struct RoseValue;
 }

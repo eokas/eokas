@@ -1,22 +1,22 @@
-#include "./BuildinSchema.h"
+﻿#include "./BuildinSchema.h"
 
 namespace eokas::RoseAxion {
 
     namespace {
 
         const BuildinSchema kBuildinSchemas[] = {
-            { rose::SchemaType::Int, "Int" },
-            { rose::SchemaType::Float, "Float" },
-            { rose::SchemaType::Bool, "Bool" },
-            { rose::SchemaType::String, "String" },
-            { rose::SchemaType::String, "Date" },
-            { rose::SchemaType::String, "Time" },
-            { rose::SchemaType::String, "DateTime" },
-            { rose::SchemaType::String, "URL" },
-            { rose::SchemaType::String, "Email" },
-            { rose::SchemaType::String, "Color" },
-            { rose::SchemaType::String, "FilePath" },
-            { rose::SchemaType::String, "FolderPath" },
+            { RoseSchemaType::Int, "Int" },
+            { RoseSchemaType::Float, "Float" },
+            { RoseSchemaType::Bool, "Bool" },
+            { RoseSchemaType::String, "String" },
+            { RoseSchemaType::String, "Date" },
+            { RoseSchemaType::String, "Time" },
+            { RoseSchemaType::String, "DateTime" },
+            { RoseSchemaType::String, "URL" },
+            { RoseSchemaType::String, "Email" },
+            { RoseSchemaType::String, "Color" },
+            { RoseSchemaType::String, "FilePath" },
+            { RoseSchemaType::String, "FolderPath" },
         };
 
         const u32_t kBuildinSchemaCount = static_cast<u32_t>(sizeof(kBuildinSchemas) / sizeof(kBuildinSchemas[0]));
@@ -49,21 +49,21 @@ namespace eokas::RoseAxion {
         return kBuildinSchemas[index].name;
     }
 
-    rose::SchemaType buildinSchemaType(u32_t index)
+    RoseSchemaType buildinSchemaType(u32_t index)
     {
         if (index >= kBuildinSchemaCount)
         {
-            return rose::SchemaType::None;
+            return RoseSchemaType::None;
         }
         return kBuildinSchemas[index].type;
     }
 
-    bool ensureBuildinSchemas(rose::Library& library)
+    bool ensureBuildinSchemas(RoseLibrary& library)
     {
         for (u32_t i = 0; i < kBuildinSchemaCount; ++i)
         {
             const BuildinSchema& item = kBuildinSchemas[i];
-            rose::Schema* schema = library.getSchema(item.name);
+            RoseSchema* schema = library.getSchema(item.name);
             if (schema == nullptr)
             {
                 schema = library.addSchema(item.type, String(item.name));

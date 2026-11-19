@@ -1,4 +1,4 @@
-#include "./InstanceDesigner.h"
+﻿#include "./InstanceDesigner.h"
 #include "./InstanceKind.h"
 #include "./InstanceEditor_ListGrid.h"
 #include "./InstanceEditor_Struct.h"
@@ -558,9 +558,9 @@ namespace eokas::RoseAxion {
             input.readClipboard = mHost.readClipboard;
         };
 
-        rose::Value* value = mDoc->activeInstanceValue();
+        RoseValue* value = mDoc->activeInstanceValue();
         RoseInstanceKind kind = classifyInstanceKind(value != nullptr ? value->schema : nullptr);
-        rose::SchemaType schemaType = rose::SchemaType::String;
+        RoseSchemaType schemaType = RoseSchemaType::String;
         if (value != nullptr && value->schema != nullptr)
         {
             schemaType = value->schema->type();

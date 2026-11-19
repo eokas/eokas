@@ -1,12 +1,11 @@
-#include "Unit.h"
-#include "Rose/Library.h"
+﻿#include "Unit.h"
+#include "Rose/RoseLibrary.h"
 
 #include <cstdio>
 
 using namespace eokas;
-using namespace eokas::rose;
 
-static bool rose_save_load_memory(Library& library, Library& loaded) {
+static bool rose_save_load_memory(RoseLibrary& library, RoseLibrary& loaded) {
     MemoryStream memory;
     if (!memory.open())
         return false;
@@ -19,19 +18,19 @@ static bool rose_save_load_memory(Library& library, Library& loaded) {
 }
 
 EOKAS_TEST_CASE(schema) {
-    SchemaHeap heap;
+    RoseSchemaHeap heap;
     EOKAS_EXPECT(heap.count() == 4);
-    Schema* integer = heap.get("Int");
-    Schema* text = heap.get("String");
+    RoseSchema* integer = heap.get("Int");
+    RoseSchema* text = heap.get("String");
     EOKAS_EXPECT(integer != nullptr);
     EOKAS_EXPECT(text != nullptr);
-    EOKAS_EXPECT(heap.add(SchemaType::Int, "Int") == nullptr);
+    EOKAS_EXPECT(heap.add(RoseSchemaType::Int, "Int") == nullptr);
     EOKAS_EXPECT(heap.get("Int") == integer);
     EOKAS_EXPECT(heap.indexOf("String") == 3);
     EOKAS_EXPECT(*integer == *heap.get(0));
     EOKAS_EXPECT(*integer != *text);
 
-    Schema* person = heap.add(SchemaType::Struct, "Person");
+    RoseSchema* person = heap.add(RoseSchemaType::Struct, "Person");
     EOKAS_EXPECT(person->addMember("name", text));
     EOKAS_EXPECT(person->addMember("age", integer));
     EOKAS_EXPECT(!person->addMember("name", text));
@@ -39,7 +38,7 @@ EOKAS_TEST_CASE(schema) {
     EOKAS_EXPECT(person->getMember("name")->schema == text);
     EOKAS_EXPECT(person->getMemberIndex("age") == 1);
 
-    Schema* people = heap.add(SchemaType::List, "People");
+    RoseSchema* people = heap.add(RoseSchemaType::List, "People");
     people->setElementSchema(person);
     EOKAS_EXPECT(people->getElementSchema() == person);
     EOKAS_EXPECT(heap.count() == 6);
@@ -52,7 +51,7 @@ EOKAS_TEST_CASE(schema) {
     EOKAS_EXPECT(!heap.rename("Human", "Int"));
     EOKAS_EXPECT(!heap.rename("Missing", "X"));
     EOKAS_EXPECT(!heap.rename("Human", String::empty));
-    Schema* extra = heap.add(SchemaType::Struct, "Extra");
+    RoseSchema* extra = heap.add(RoseSchemaType::Struct, "Extra");
     EOKAS_EXPECT(extra != nullptr);
     EOKAS_EXPECT(heap.remove("Extra"));
     EOKAS_EXPECT(heap.get("Extra") == nullptr);
@@ -64,10 +63,10 @@ EOKAS_TEST_CASE(schema) {
 }
 
 EOKAS_TEST_CASE(schema_options) {
-    SchemaHeap heap;
-    Schema* color = heap.add(SchemaType::Options, "Color");
+    RoseSchemaHeap heap;
+    RoseSchema* color = heap.add(RoseSchemaType::Options, "Color");
     EOKAS_EXPECT(color != nullptr);
-    EOKAS_EXPECT(color->is(SchemaType::Options));
+    EOKAS_EXPECT(color->is(RoseSchemaType::Options));
     EOKAS_EXPECT(color->addOption("red"));
     EOKAS_EXPECT(color->addOption("green"));
     EOKAS_EXPECT(color->addOption("blue"));
@@ -77,17 +76,17 @@ EOKAS_TEST_CASE(schema_options) {
     EOKAS_EXPECT(color->getOptionIndex("green") == 1);
     EOKAS_EXPECT(color->setOption("green", 0xff00ff00u));
 
-    Schema* integer = heap.get("Int");
+    RoseSchema* integer = heap.get("Int");
     EOKAS_EXPECT(!integer->addOption("nope"));
     EOKAS_EXPECT(integer->getOptionCount() == 0);
 
-    Library library("options");
-    Schema* status = library.addSchema(SchemaType::Options, "Status");
+    RoseLibrary library("options");
+    RoseSchema* status = library.addSchema(RoseSchemaType::Options, "Status");
     static const u32_t kTodoColor = 0xFF0000FFu;
     static const u32_t kDoneColor = 0xff00ff00u;
     EOKAS_EXPECT(status->addOption("todo", kTodoColor));
     EOKAS_EXPECT(status->addOption("done", kDoneColor));
-    Value* picked = library.make(status);
+    RoseValue* picked = library.make(status);
     EOKAS_EXPECT(library.set(picked, String("done")));
     String got;
     EOKAS_EXPECT(library.get(picked, got));
@@ -99,11 +98,11 @@ EOKAS_TEST_CASE(schema_options) {
     BinaryStream stream(memory);
     EOKAS_EXPECT(library.save(stream));
     EOKAS_EXPECT(stream.seek(0, 0));
-    Library loaded("loaded-options");
+    RoseLibrary loaded("loaded-options");
     EOKAS_EXPECT(loaded.load(stream));
-    Schema* loadedStatus = loaded.getSchema("Status");
+    RoseSchema* loadedStatus = loaded.getSchema("Status");
     EOKAS_EXPECT(loadedStatus != nullptr);
-    EOKAS_EXPECT(loadedStatus->is(SchemaType::Options));
+    EOKAS_EXPECT(loadedStatus->is(RoseSchemaType::Options));
     EOKAS_EXPECT(loadedStatus->getOptionCount() == 2);
     EOKAS_EXPECT(loadedStatus->getOption(0)->name == "todo");
     EOKAS_EXPECT(loadedStatus->getOption(0)->color == kTodoColor);
@@ -115,16 +114,16 @@ EOKAS_TEST_CASE(schema_options) {
 }
 
 EOKAS_TEST_CASE(schema_load_rejects_reload_same_instance) {
-    Library library("reload");
-    Schema* text = library.getSchema("String");
-    Schema* row = library.addSchema(SchemaType::Struct, "Row");
+    RoseLibrary library("reload");
+    RoseSchema* text = library.getSchema("String");
+    RoseSchema* row = library.addSchema(RoseSchemaType::Struct, "Row");
     EOKAS_EXPECT(row->addMember("id", text));
     MemoryStream memory;
     EOKAS_EXPECT(memory.open());
     BinaryStream stream(memory);
     EOKAS_EXPECT(library.save(stream));
     EOKAS_EXPECT(stream.seek(0, 0));
-    Library once("once");
+    RoseLibrary once("once");
     EOKAS_EXPECT(once.load(stream));
     EOKAS_EXPECT(stream.seek(0, 0));
     EOKAS_EXPECT(!once.load(stream));
@@ -132,8 +131,8 @@ EOKAS_TEST_CASE(schema_load_rejects_reload_same_instance) {
 }
 
 EOKAS_TEST_CASE(schema_library_rename_remove) {
-    Library library("schema-rename");
-    Schema* person = library.addSchema(SchemaType::Struct, "Person");
+    RoseLibrary library("schema-rename");
+    RoseSchema* person = library.addSchema(RoseSchemaType::Struct, "Person");
     EOKAS_EXPECT(person != nullptr);
     EOKAS_EXPECT(library.renameSchema("Person", "Human"));
     EOKAS_EXPECT(library.getSchema("Person") == nullptr);
@@ -146,9 +145,9 @@ EOKAS_TEST_CASE(schema_library_rename_remove) {
 }
 
 EOKAS_TEST_CASE(library) {
-    SchemaHeap schemas;
-    ValueHeap values(schemas);
-    Value* made = values.make(42);
+    RoseSchemaHeap schemas;
+    RoseValueHeap values(schemas);
+    RoseValue* made = values.make(42);
     i32_t stored = 0;
     EOKAS_EXPECT(values.get(made, stored));
     EOKAS_EXPECT(stored == 42);
@@ -157,7 +156,7 @@ EOKAS_TEST_CASE(library) {
     EOKAS_EXPECT(stored == 7);
     EOKAS_EXPECT(values.indexOf(made) == 0);
 
-    Library library("demo");
+    RoseLibrary library("demo");
     library.set("answer", 42);
     library.set("name", String("eokas"));
     library.set("ok", true);
@@ -171,11 +170,11 @@ EOKAS_TEST_CASE(library) {
     EOKAS_EXPECT(library.get("ok", ok));
     EOKAS_EXPECT(ok);
 
-    Schema* listSchema = library.addSchema(SchemaType::List, "Ints");
-    Schema* intSchema = library.getSchema("Int");
+    RoseSchema* listSchema = library.addSchema(RoseSchemaType::List, "Ints");
+    RoseSchema* intSchema = library.getSchema("Int");
     EOKAS_EXPECT(intSchema != nullptr);
     listSchema->setElementSchema(intSchema);
-    Value* list = library.make(listSchema);
+    RoseValue* list = library.make(listSchema);
     EOKAS_EXPECT(library.push(list, 3));
     EOKAS_EXPECT(library.push(list, 4));
     i32_t popped = 0;
@@ -187,7 +186,7 @@ EOKAS_TEST_CASE(library) {
     BinaryStream stream(memory);
     EOKAS_EXPECT(library.save(stream));
     EOKAS_EXPECT(stream.seek(0, 0));
-    Library loaded("loaded");
+    RoseLibrary loaded("loaded");
     EOKAS_EXPECT(loaded.load(stream));
     i32_t loadedAnswer = 0;
     EOKAS_EXPECT(loaded.get("answer", loadedAnswer));
@@ -196,15 +195,15 @@ EOKAS_TEST_CASE(library) {
 }
 
 EOKAS_TEST_CASE(list_struct) {
-    Library library("list-struct");
-    Schema* integer = library.getSchema("Int");
-    Schema* text = library.getSchema("String");
-    Schema* listSchema = library.addSchema(SchemaType::List, "Ints");
+    RoseLibrary library("list-struct");
+    RoseSchema* integer = library.getSchema("Int");
+    RoseSchema* text = library.getSchema("String");
+    RoseSchema* listSchema = library.addSchema(RoseSchemaType::List, "Ints");
     listSchema->setElementSchema(integer);
-    Value* list = library.make(listSchema);
+    RoseValue* list = library.make(listSchema);
     EOKAS_EXPECT(library.push(list, 1));
     EOKAS_EXPECT(library.push(list, 2));
-    Value* first = library.get(list, 0);
+    RoseValue* first = library.get(list, 0);
     EOKAS_EXPECT(library.insert(list, 0, first));
     EOKAS_EXPECT(library.count(list) == 3);
     i32_t got = 0;
@@ -215,15 +214,15 @@ EOKAS_TEST_CASE(list_struct) {
     EOKAS_EXPECT(library.get(list, 2, got));
     EOKAS_EXPECT(got == 2);
 
-    Value* extra = library.make(9);
+    RoseValue* extra = library.make(9);
     EOKAS_EXPECT(!library.insert(list, 4, extra));
     EOKAS_EXPECT(!library.remove(list, 3));
     EOKAS_EXPECT(library.clear(list));
     EOKAS_EXPECT(library.count(list) == 0);
 
-    Schema* row = library.addSchema(SchemaType::Struct, "Row");
+    RoseSchema* row = library.addSchema(RoseSchemaType::Struct, "Row");
     row->addMember("name", text);
-    Value* record = library.make(row);
+    RoseValue* record = library.make(row);
     EOKAS_EXPECT(!library.clear(record));
     EOKAS_EXPECT(library.get(record, "name") != nullptr);
     EOKAS_EXPECT(!library.set(record, "missing", extra));
@@ -232,14 +231,14 @@ EOKAS_TEST_CASE(list_struct) {
 }
 
 EOKAS_TEST_CASE(row_string_list) {
-    Library library("row-string-list");
-    Schema* text = library.getSchema("String");
-    Schema* tags = library.addSchema(SchemaType::List, "Tags");
+    RoseLibrary library("row-string-list");
+    RoseSchema* text = library.getSchema("String");
+    RoseSchema* tags = library.addSchema(RoseSchemaType::List, "Tags");
     tags->setElementSchema(text);
-    Schema* row = library.addSchema(SchemaType::Struct, "Row");
+    RoseSchema* row = library.addSchema(RoseSchemaType::Struct, "Row");
     row->addMember("tags", tags);
-    Value* record = library.make(row);
-    Value* list = library.get(record, "tags");
+    RoseValue* record = library.make(row);
+    RoseValue* list = library.get(record, "tags");
     EOKAS_EXPECT(library.push(list, String("red")));
     EOKAS_EXPECT(library.push(list, String("blue")));
     EOKAS_EXPECT(library.count(list) == 2);
@@ -250,10 +249,10 @@ EOKAS_TEST_CASE(row_string_list) {
     BinaryStream stream(memory);
     EOKAS_EXPECT(library.save(stream));
     EOKAS_EXPECT(stream.seek(0, 0));
-    Library loaded("loaded-row-string-list");
+    RoseLibrary loaded("loaded-row-string-list");
     EOKAS_EXPECT(loaded.load(stream));
-    Value* loadedRow = loaded.get("row");
-    Value* loadedTags = loaded.get(loadedRow, "tags");
+    RoseValue* loadedRow = loaded.get("row");
+    RoseValue* loadedTags = loaded.get(loadedRow, "tags");
     EOKAS_EXPECT(loaded.count(loadedTags) == 2);
     String first;
     String second;
@@ -265,24 +264,24 @@ EOKAS_TEST_CASE(row_string_list) {
 }
 
 EOKAS_TEST_CASE(struct_member_list_grows) {
-    Library library("struct-member-list-grows");
-    Schema* text = library.getSchema("String");
-    Schema* option = library.addSchema(SchemaType::Struct, "Option");
+    RoseLibrary library("struct-member-list-grows");
+    RoseSchema* text = library.getSchema("String");
+    RoseSchema* option = library.addSchema(RoseSchemaType::Struct, "Option");
     option->addMember("label", text);
     option->addMember("color", text);
-    Schema* options = library.addSchema(SchemaType::List, "Options");
+    RoseSchema* options = library.addSchema(RoseSchemaType::List, "Options");
     options->setElementSchema(option);
-    Schema* column = library.addSchema(SchemaType::Struct, "Column");
+    RoseSchema* column = library.addSchema(RoseSchemaType::Struct, "Column");
     column->addMember("options", options);
-    Value* record = library.make(column);
-    Value* list = library.get(record, "options");
+    RoseValue* record = library.make(column);
+    RoseValue* list = library.get(record, "options");
     EOKAS_EXPECT(list != nullptr);
     for (int count = 1; count <= 32; ++count)
     {
         EOKAS_EXPECT(library.clear(list));
         for (int i = 0; i < count; ++i)
         {
-            Value* item = library.make(option);
+            RoseValue* item = library.make(option);
             EOKAS_EXPECT(library.set(item, "label", String::format("选项%d", i + 1)));
             EOKAS_EXPECT(library.set(item, "color", String("#6366f1")));
             EOKAS_EXPECT(library.push(list, item));
@@ -296,15 +295,15 @@ EOKAS_TEST_CASE(struct_member_list_grows) {
 }
 
 EOKAS_TEST_CASE(library_schema_dependency_and_roots) {
-    Library library("dep-roots");
-    Schema* orphan = library.addSchema(SchemaType::Struct, "Unused");
+    RoseLibrary library("dep-roots");
+    RoseSchema* orphan = library.addSchema(RoseSchemaType::Struct, "Unused");
     EOKAS_EXPECT(orphan != nullptr);
     EOKAS_EXPECT(!library.hasValueDependOnSchema(orphan));
 
-    Schema* text = library.getSchema("String");
-    Schema* person = library.addSchema(SchemaType::Struct, "Person");
+    RoseSchema* text = library.getSchema("String");
+    RoseSchema* person = library.addSchema(RoseSchemaType::Struct, "Person");
     person->addMember("name", text);
-    Value* who = library.make(person);
+    RoseValue* who = library.make(person);
     EOKAS_EXPECT(library.set(who, "name", String("Ada")));
     library.set("who", who);
     EOKAS_EXPECT(library.hasValueDependOnSchema(person));
@@ -323,8 +322,8 @@ EOKAS_TEST_CASE(library_schema_dependency_and_roots) {
 }
 
 EOKAS_TEST_CASE(library_root_rename_remove) {
-    Library library("root-ops");
-    Value* val = library.make(String("first"));
+    RoseLibrary library("root-ops");
+    RoseValue* val = library.make(String("first"));
     library.set("alpha", val);
     EOKAS_EXPECT(library.get("alpha") == val);
     EOKAS_EXPECT(library.renameRoot("alpha", "beta"));
@@ -341,7 +340,7 @@ EOKAS_TEST_CASE(library_root_rename_remove) {
 }
 
 EOKAS_TEST_CASE(library_file_roundtrip) {
-    Library library("file-trip");
+    RoseLibrary library("file-trip");
     library.set("pi", 3.14159);
     library.set("big", i64_t(424242424242LL));
     library.set("label", String("rose-file"));
@@ -350,7 +349,7 @@ EOKAS_TEST_CASE(library_file_roundtrip) {
     EOKAS_EXPECT(library.save(path));
     EOKAS_EXPECT(File::exists(path));
 
-    Library loaded("file-loaded");
+    RoseLibrary loaded("file-loaded");
     EOKAS_EXPECT(loaded.load(path));
     std::remove(path.cstr());
     EOKAS_EXPECT(!File::exists(path));
@@ -368,32 +367,32 @@ EOKAS_TEST_CASE(library_file_roundtrip) {
 }
 
 EOKAS_TEST_CASE(rose_full_chain) {
-    Library library("rose-full-chain");
+    RoseLibrary library("rose-full-chain");
     EOKAS_EXPECT(library.getSchemaCount() == 4);
 
-    Schema* text = library.getSchema("String");
-    Schema* integer = library.getSchema("Int");
-    Schema* flt = library.getSchema("Float");
-    Schema* boolean = library.getSchema("Bool");
+    RoseSchema* text = library.getSchema("String");
+    RoseSchema* integer = library.getSchema("Int");
+    RoseSchema* flt = library.getSchema("Float");
+    RoseSchema* boolean = library.getSchema("Bool");
 
-    Schema* priority = library.addSchema(SchemaType::Options, "Priority");
+    RoseSchema* priority = library.addSchema(RoseSchemaType::Options, "Priority");
     static const u32_t kLowColor = 0xFF3366FFu;
     static const u32_t kHighColor = 0xFFFF6633u;
     EOKAS_EXPECT(priority->addOption("low", kLowColor));
     EOKAS_EXPECT(priority->addOption("high", kHighColor));
 
-    Schema* task = library.addSchema(SchemaType::Struct, "Task");
+    RoseSchema* task = library.addSchema(RoseSchemaType::Struct, "Task");
     task->addMember("title", text);
     task->addMember("done", boolean);
     task->addMember("score", flt);
     task->addMember("order", integer);
     task->addMember("priority", priority);
 
-    Schema* backlog = library.addSchema(SchemaType::List, "Backlog");
+    RoseSchema* backlog = library.addSchema(RoseSchemaType::List, "Backlog");
     backlog->setElementSchema(task);
 
-    Value* tasks = library.make(backlog);
-    Value* first = library.make(task);
+    RoseValue* tasks = library.make(backlog);
+    RoseValue* first = library.make(task);
     EOKAS_EXPECT(library.set(first, "title", String("Ship Rose tests")));
     EOKAS_EXPECT(library.set(first, "done", false));
     EOKAS_EXPECT(library.set(first, "score", 9.5));
@@ -401,7 +400,7 @@ EOKAS_TEST_CASE(rose_full_chain) {
     EOKAS_EXPECT(library.set(first, "priority", String("high")));
     EOKAS_EXPECT(library.push(tasks, first));
 
-    Value* second = library.make(task);
+    RoseValue* second = library.make(task);
     EOKAS_EXPECT(library.set(second, "title", String("Review")));
     EOKAS_EXPECT(library.set(second, "priority", String("low")));
     EOKAS_EXPECT(library.push(tasks, second));
@@ -409,16 +408,16 @@ EOKAS_TEST_CASE(rose_full_chain) {
     library.set("backlog", tasks);
     library.set("version", 4);
 
-    Library memoryLoaded("rose-full-chain-mem");
+    RoseLibrary memoryLoaded("rose-full-chain-mem");
     EOKAS_EXPECT(rose_save_load_memory(library, memoryLoaded));
 
     EOKAS_EXPECT(memoryLoaded.getSchemaCount() == library.getSchemaCount());
-    Schema* loadedPriority = memoryLoaded.getSchema("Priority");
+    RoseSchema* loadedPriority = memoryLoaded.getSchema("Priority");
     EOKAS_EXPECT(loadedPriority != nullptr);
     EOKAS_EXPECT(loadedPriority->getOptionCount() == 2);
     EOKAS_EXPECT(loadedPriority->getOption(1)->color == kHighColor);
 
-    Value* loadedBacklog = memoryLoaded.get("backlog");
+    RoseValue* loadedBacklog = memoryLoaded.get("backlog");
     EOKAS_EXPECT(loadedBacklog != nullptr);
     EOKAS_EXPECT(memoryLoaded.count(loadedBacklog) == 2);
 
@@ -446,30 +445,30 @@ EOKAS_TEST_CASE(rose_full_chain) {
 
     const String path = "eokas-unit-rose-full-chain.bin";
     EOKAS_EXPECT(library.save(path));
-    Library fileLoaded("rose-full-chain-file");
+    RoseLibrary fileLoaded("rose-full-chain-file");
     EOKAS_EXPECT(fileLoaded.load(path));
     std::remove(path.cstr());
 
     EOKAS_EXPECT(fileLoaded.count(fileLoaded.get("backlog")) == 2);
     EOKAS_EXPECT(fileLoaded.hasValueDependOnSchema(fileLoaded.getSchema("Task")));
-    Schema* unused = fileLoaded.addSchema(SchemaType::Struct, "FreshUnused");
+    RoseSchema* unused = fileLoaded.addSchema(RoseSchemaType::Struct, "FreshUnused");
     EOKAS_EXPECT(unused != nullptr);
     EOKAS_EXPECT(!fileLoaded.hasValueDependOnSchema(unused));
     return 0;
 }
 
 EOKAS_TEST_CASE(library_schema_forward_reference) {
-    Library library("forward");
-    Schema *tags = library.addSchema(SchemaType::List, "Tags");
-    Schema *item = library.addSchema(SchemaType::Struct, "Item");
+    RoseLibrary library("forward");
+    RoseSchema *tags = library.addSchema(RoseSchemaType::List, "Tags");
+    RoseSchema *item = library.addSchema(RoseSchemaType::Struct, "Item");
     EOKAS_EXPECT(tags != nullptr && item != nullptr);
     tags->setElementSchema(library.getSchema("String"));
     EOKAS_EXPECT(item->addMember("tags", tags));
     library.set("row", library.make(item));
 
-    Library loaded("forward-loaded");
+    RoseLibrary loaded("forward-loaded");
     EOKAS_EXPECT(rose_save_load_memory(library, loaded));
-    Schema *loadedItem = loaded.getSchema("Item");
+    RoseSchema *loadedItem = loaded.getSchema("Item");
     EOKAS_EXPECT(loadedItem != nullptr);
     EOKAS_EXPECT(loadedItem->getMember("tags") != nullptr);
     EOKAS_EXPECT(loadedItem->getMember("tags")->schema == loaded.getSchema("Tags"));

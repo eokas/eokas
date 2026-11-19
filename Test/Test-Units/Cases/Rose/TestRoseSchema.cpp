@@ -1,15 +1,14 @@
-#include "Unit.h"
-#include "Rose/Schema.h"
+﻿#include "Unit.h"
+#include "Rose/RoseSchema.h"
 
 using namespace eokas;
-using namespace eokas::rose;
 
 EOKAS_TEST_CASE(schema_del_member_option) {
-    SchemaHeap heap;
-    Schema* text = heap.get("String");
-    Schema* integer = heap.get("Int");
+    RoseSchemaHeap heap;
+    RoseSchema* text = heap.get("String");
+    RoseSchema* integer = heap.get("Int");
 
-    Schema* row = heap.add(SchemaType::Struct, "Row");
+    RoseSchema* row = heap.add(RoseSchemaType::Struct, "Row");
     EOKAS_EXPECT(row->addMember("id", text));
     EOKAS_EXPECT(row->addMember("qty", integer));
     EOKAS_EXPECT(row->getMemberCount() == 2);
@@ -23,7 +22,7 @@ EOKAS_TEST_CASE(schema_del_member_option) {
     EOKAS_EXPECT(row->getMemberCount() == 2);
     EOKAS_EXPECT(row->getMember("note")->schema == text);
 
-    Schema* status = heap.add(SchemaType::Options, "Status");
+    RoseSchema* status = heap.add(RoseSchemaType::Options, "Status");
     EOKAS_EXPECT(status->addOption("a"));
     EOKAS_EXPECT(status->addOption("b"));
     status->delOption("a");
@@ -33,11 +32,11 @@ EOKAS_TEST_CASE(schema_del_member_option) {
 }
 
 EOKAS_TEST_CASE(schema_list_element_no_self) {
-    SchemaHeap heap;
-    Schema* list = heap.add(SchemaType::List, "SelfList");
+    RoseSchemaHeap heap;
+    RoseSchema* list = heap.add(RoseSchemaType::List, "SelfList");
     list->setElementSchema(list);
     EOKAS_EXPECT(list->getElementSchema() == nullptr);
-    Schema* integer = heap.get("Int");
+    RoseSchema* integer = heap.get("Int");
     list->setElementSchema(integer);
     EOKAS_EXPECT(list->getElementSchema() == integer);
     return 0;

@@ -1,17 +1,17 @@
-#include "./Value.h"
-#include "./Schema.h"
+﻿#include "./RoseValue.h"
+#include "./RoseSchema.h"
 
-namespace eokas::rose
+namespace eokas
 {
-    ValueHeap::ValueHeap(SchemaHeap &schemaHeap)
+    RoseValueHeap::RoseValueHeap(RoseSchemaHeap &schemaHeap)
         : mSchemaHeap(schemaHeap) {}
 
-    ValueHeap::~ValueHeap()
+    RoseValueHeap::~RoseValueHeap()
     {
         this->clear();
     }
 
-    u32_t ValueHeap::indexOf(Value *val)
+    u32_t RoseValueHeap::indexOf(RoseValue *val)
     {
         for (size_t index = 0; index < values.size(); index++)
         {
@@ -23,111 +23,111 @@ namespace eokas::rose
         return -1;
     }
 
-    Value *ValueHeap::make(i32_t val)
+    RoseValue *RoseValueHeap::make(i32_t val)
     {
-        Schema *schema = mSchemaHeap.get("Int");
-        Value &value = this->values.emplace_back();
+        RoseSchema *schema = mSchemaHeap.get("Int");
+        RoseValue &value = this->values.emplace_back();
         value.set(schema, val);
         return &value;
     }
 
-    Value *ValueHeap::make(i64_t val)
+    RoseValue *RoseValueHeap::make(i64_t val)
     {
-        Schema *schema = mSchemaHeap.get("Int");
-        Value &value = this->values.emplace_back();
+        RoseSchema *schema = mSchemaHeap.get("Int");
+        RoseValue &value = this->values.emplace_back();
         value.set(schema, val);
         return &value;
     }
 
-    Value *ValueHeap::make(f64_t val)
+    RoseValue *RoseValueHeap::make(f64_t val)
     {
-        Schema *schema = mSchemaHeap.get("Float");
-        Value &value = this->values.emplace_back();
+        RoseSchema *schema = mSchemaHeap.get("Float");
+        RoseValue &value = this->values.emplace_back();
         value.set(schema, val);
         return &value;
     }
 
-    Value *ValueHeap::make(bool val)
+    RoseValue *RoseValueHeap::make(bool val)
     {
-        Schema *schema = mSchemaHeap.get("Bool");
-        Value &value = this->values.emplace_back();
+        RoseSchema *schema = mSchemaHeap.get("Bool");
+        RoseValue &value = this->values.emplace_back();
         value.set(schema, val ? 1 : 0);
         return &value;
     }
 
-    Value *ValueHeap::make(const String &val)
+    RoseValue *RoseValueHeap::make(const String &val)
     {
-        Schema *schema = mSchemaHeap.get("String");
+        RoseSchema *schema = mSchemaHeap.get("String");
 
         size_t index = this->strings.size();
         String &str = this->strings.emplace_back(val);
 
-        Value &value = this->values.emplace_back();
+        RoseValue &value = this->values.emplace_back();
         value.set(schema, u32_t(index));
 
         return &value;
     }
 
-    Value *ValueHeap::make(Schema *schema)
+    RoseValue *RoseValueHeap::make(RoseSchema *schema)
     {
         if (schema == nullptr)
             return nullptr;
 
-        if (schema->type() == SchemaType::Int)
+        if (schema->type() == RoseSchemaType::Int)
         {
-            Value &value = this->values.emplace_back();
+            RoseValue &value = this->values.emplace_back();
             value.set(schema, 0);
             return &value;
         }
 
-        if (schema->type() == SchemaType::Float)
+        if (schema->type() == RoseSchemaType::Float)
         {
-            Value &value = this->values.emplace_back();
+            RoseValue &value = this->values.emplace_back();
             value.set(schema, 0.0);
             return &value;
         }
 
-        if (schema->type() == SchemaType::Bool)
+        if (schema->type() == RoseSchemaType::Bool)
         {
-            Value &value = this->values.emplace_back();
+            RoseValue &value = this->values.emplace_back();
             value.set(schema, 0);
             return &value;
         }
 
-        if (schema->is(SchemaType::String) || schema->is(SchemaType::Options))
+        if (schema->is(RoseSchemaType::String) || schema->is(RoseSchemaType::Options))
         {
             size_t index = this->strings.size();
             String &str = this->strings.emplace_back("");
 
-            Value &value = this->values.emplace_back();
+            RoseValue &value = this->values.emplace_back();
             value.set(schema, u32_t(index));
 
             return &value;
         }
 
-        if (schema->type() == SchemaType::List)
+        if (schema->type() == RoseSchemaType::List)
         {
             size_t index = this->lists.size();
-            List &list = this->lists.emplace_back();
+            RoseList &list = this->lists.emplace_back();
 
-            Value &value = this->values.emplace_back();
+            RoseValue &value = this->values.emplace_back();
             value.set(schema, u32_t(index));
 
             return &value;
         }
 
-        if (schema->type() == SchemaType::Struct)
+        if (schema->type() == RoseSchemaType::Struct)
         {
             size_t index = this->objects.size();
             this->objects.emplace_back();
 
-            Value &value = this->values.emplace_back();
+            RoseValue &value = this->values.emplace_back();
             value.set(schema, u32_t(index));
 
             for (size_t i = 0; i < schema->getMemberCount(); i++)
             {
                 auto *member = schema->getMember(i);
-                Value *v = this->make(member->schema);
+                RoseValue *v = this->make(member->schema);
                 this->objects[index].members.emplace(member->name, *v);
             }
 
@@ -137,164 +137,164 @@ namespace eokas::rose
         return nullptr;
     }
 
-    u32_t ValueHeap::count(Value *list)
+    u32_t RoseValueHeap::count(RoseValue *list)
     {
         if (list == nullptr)
             return 0;
-        if (!list->schema->is(SchemaType::List))
+        if (!list->schema->is(RoseSchemaType::List))
             return 0;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return 0;
-        List &ref = this->lists.at(list->value.i64);
+        RoseList &ref = this->lists.at(list->value.i64);
         return ref.count();
     }
 
     // Returned element pointers are invalidated by insert, remove, and a growing push.
-    Value *ValueHeap::get(Value *list, u32_t index)
+    RoseValue *RoseValueHeap::get(RoseValue *list, u32_t index)
     {
         if (list == nullptr)
             return nullptr;
-        if (!list->schema->is(SchemaType::List))
+        if (!list->schema->is(RoseSchemaType::List))
             return nullptr;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return nullptr;
-        List &ref = this->lists.at(list->value.i64);
+        RoseList &ref = this->lists.at(list->value.i64);
         return &ref.get(index);
     }
 
-    bool ValueHeap::set(Value *list, u32_t index, Value *val)
+    bool RoseValueHeap::set(RoseValue *list, u32_t index, RoseValue *val)
     {
         if (list == nullptr)
             return false;
-        if (!list->schema->is(SchemaType::List))
+        if (!list->schema->is(RoseSchemaType::List))
             return false;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return false;
-        List &ref = this->lists.at(list->value.i64);
+        RoseList &ref = this->lists.at(list->value.i64);
         ref.set(index, *val);
         return true;
     }
 
-    bool ValueHeap::insert(Value *list, u32_t index, Value *val)
+    bool RoseValueHeap::insert(RoseValue *list, u32_t index, RoseValue *val)
     {
         if (list == nullptr || val == nullptr)
             return false;
-        if (!list->schema->is(SchemaType::List))
+        if (!list->schema->is(RoseSchemaType::List))
             return false;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return false;
-        List &ref = this->lists.at(list->value.i64);
-        Value copy = *val;
+        RoseList &ref = this->lists.at(list->value.i64);
+        RoseValue copy = *val;
         return ref.insert(index, copy);
     }
 
-    bool ValueHeap::remove(Value *list, u32_t index)
+    bool RoseValueHeap::remove(RoseValue *list, u32_t index)
     {
         if (list == nullptr)
             return false;
-        if (!list->schema->is(SchemaType::List))
+        if (!list->schema->is(RoseSchemaType::List))
             return false;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return false;
-        List &ref = this->lists.at(list->value.i64);
+        RoseList &ref = this->lists.at(list->value.i64);
         return ref.remove(index);
     }
 
-    bool ValueHeap::push(Value *list, Value *val)
+    bool RoseValueHeap::push(RoseValue *list, RoseValue *val)
     {
         if (list == nullptr || val == nullptr)
             return false;
-        if (!list->schema->is(SchemaType::List))
+        if (!list->schema->is(RoseSchemaType::List))
             return false;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return false;
-        List &ref = this->lists.at(list->value.i64);
-        Value copy = *val;
+        RoseList &ref = this->lists.at(list->value.i64);
+        RoseValue copy = *val;
         ref.push(copy);
         return true;
     }
 
-    bool ValueHeap::pop(Value *list, Value *val)
+    bool RoseValueHeap::pop(RoseValue *list, RoseValue *val)
     {
         if (list == nullptr)
             return false;
-        if (!list->schema->is(SchemaType::List))
+        if (!list->schema->is(RoseSchemaType::List))
             return false;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return false;
-        List &ref = this->lists.at(list->value.i64);
+        RoseList &ref = this->lists.at(list->value.i64);
         return ref.pop(*val);
     }
 
-    Value *ValueHeap::get(Value *object, const String &field)
+    RoseValue *RoseValueHeap::get(RoseValue *object, const String &field)
     {
         if (object == nullptr)
             return nullptr;
-        if (!object->schema->is(SchemaType::Struct))
+        if (!object->schema->is(RoseSchemaType::Struct))
             return nullptr;
         if (object->value.i64 < 0 || object->value.i64 >= this->objects.size())
             return nullptr;
-        Object &ref = this->objects.at(object->value.i64);
+        RoseObject &ref = this->objects.at(object->value.i64);
         return &ref.get(field);
     }
 
-    bool ValueHeap::set(Value *object, const String &field, Value *val)
+    bool RoseValueHeap::set(RoseValue *object, const String &field, RoseValue *val)
     {
         if (object == nullptr || val == nullptr)
             return false;
-        if (!object->schema->is(SchemaType::Struct))
+        if (!object->schema->is(RoseSchemaType::Struct))
             return false;
         if (object->value.i64 < 0 || object->value.i64 >= this->objects.size())
             return false;
-        Object &ref = this->objects.at(object->value.i64);
+        RoseObject &ref = this->objects.at(object->value.i64);
         return ref.set(field, *val);
     }
 
-    bool ValueHeap::get(Value *ptr, i32_t &val)
+    bool RoseValueHeap::get(RoseValue *ptr, i32_t &val)
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(SchemaType::Int))
+        if (!ptr->schema->is(RoseSchemaType::Int))
             return false;
         val = (i32_t) ptr->value.i64;
         return true;
     }
 
-    bool ValueHeap::get(Value *ptr, i64_t &val)
+    bool RoseValueHeap::get(RoseValue *ptr, i64_t &val)
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(SchemaType::Int))
+        if (!ptr->schema->is(RoseSchemaType::Int))
             return false;
         val = ptr->value.i64;
         return true;
     }
 
-    bool ValueHeap::get(Value *ptr, f64_t &val)
+    bool RoseValueHeap::get(RoseValue *ptr, f64_t &val)
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(SchemaType::Float))
+        if (!ptr->schema->is(RoseSchemaType::Float))
             return false;
         val = ptr->value.f64;
         return true;
     }
 
-    bool ValueHeap::get(Value *ptr, bool &val)
+    bool RoseValueHeap::get(RoseValue *ptr, bool &val)
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(SchemaType::Bool))
+        if (!ptr->schema->is(RoseSchemaType::Bool))
             return false;
         val = ptr->value.i64 != 0;
         return true;
     }
 
-    bool ValueHeap::get(Value *ptr, String &val)
+    bool RoseValueHeap::get(RoseValue *ptr, String &val)
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(SchemaType::String) && !ptr->schema->is(SchemaType::Options))
+        if (!ptr->schema->is(RoseSchemaType::String) && !ptr->schema->is(RoseSchemaType::Options))
             return false;
         i64_t index = ptr->value.i64;
         if (index < 0 || index >= this->strings.size())
@@ -303,51 +303,51 @@ namespace eokas::rose
         return true;
     }
 
-    bool ValueHeap::set(Value *ptr, i32_t val)
+    bool RoseValueHeap::set(RoseValue *ptr, i32_t val)
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(SchemaType::Int))
+        if (!ptr->schema->is(RoseSchemaType::Int))
             return false;
         ptr->value.i64 = val;
         return true;
     }
 
-    bool ValueHeap::set(Value *ptr, i64_t val)
+    bool RoseValueHeap::set(RoseValue *ptr, i64_t val)
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(SchemaType::Int))
+        if (!ptr->schema->is(RoseSchemaType::Int))
             return false;
         ptr->value.i64 = val;
         return true;
     }
 
-    bool ValueHeap::set(Value *ptr, f64_t val)
+    bool RoseValueHeap::set(RoseValue *ptr, f64_t val)
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(SchemaType::Float))
+        if (!ptr->schema->is(RoseSchemaType::Float))
             return false;
         ptr->value.f64 = val;
         return true;
     }
 
-    bool ValueHeap::set(Value *ptr, bool val)
+    bool RoseValueHeap::set(RoseValue *ptr, bool val)
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(SchemaType::Bool))
+        if (!ptr->schema->is(RoseSchemaType::Bool))
             return false;
         ptr->value.i64 = val ? 1 : 0;
         return true;
     }
 
-    bool ValueHeap::set(Value *ptr, const String &val)
+    bool RoseValueHeap::set(RoseValue *ptr, const String &val)
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(SchemaType::String) && !ptr->schema->is(SchemaType::Options))
+        if (!ptr->schema->is(RoseSchemaType::String) && !ptr->schema->is(RoseSchemaType::Options))
             return false;
 
         size_t index = this->strings.size();
@@ -369,21 +369,21 @@ namespace eokas::rose
         return true;
     }
 
-    bool ValueHeap::clear(Value *value)
+    bool RoseValueHeap::clear(RoseValue *value)
     {
         if (value == nullptr)
             return false;
 
-        if (!value->schema->is(SchemaType::List))
+        if (!value->schema->is(RoseSchemaType::List))
             return false;
         if (value->value.i64 < 0 || value->value.i64 >= this->lists.size())
             return false;
-        List &ref = this->lists.at(value->value.i64);
+        RoseList &ref = this->lists.at(value->value.i64);
         ref.clear();
         return true;
     }
 
-    void ValueHeap::clear()
+    void RoseValueHeap::clear()
     {
         this->values.clear();
         this->lists.clear();
@@ -391,7 +391,7 @@ namespace eokas::rose
         this->strings.clear();
     }
 
-    bool ValueHeap::doesValueDependOnSchema(const Value *value, const Schema *schema) const
+    bool RoseValueHeap::doesValueDependOnSchema(const RoseValue *value, const RoseSchema *schema) const
     {
         if (value == nullptr || schema == nullptr || value->schema == nullptr)
         {
@@ -402,16 +402,16 @@ namespace eokas::rose
             return true;
         }
 
-        const SchemaType type = value->schema->type();
-        if (type == SchemaType::List)
+        const RoseSchemaType type = value->schema->type();
+        if (type == RoseSchemaType::List)
         {
             const i64_t index = value->value.i64;
             if (index < 0 || static_cast<size_t>(index) >= this->lists.size())
             {
                 return false;
             }
-            const List &list = this->lists.at(static_cast<size_t>(index));
-            for (const Value &element : list.elements)
+            const RoseList &list = this->lists.at(static_cast<size_t>(index));
+            for (const RoseValue &element : list.elements)
             {
                 if (this->doesValueDependOnSchema(&element, schema))
                 {
@@ -421,14 +421,14 @@ namespace eokas::rose
             return false;
         }
 
-        if (type == SchemaType::Struct)
+        if (type == RoseSchemaType::Struct)
         {
             const i64_t index = value->value.i64;
             if (index < 0 || static_cast<size_t>(index) >= this->objects.size())
             {
                 return false;
             }
-            const Object &object = this->objects.at(static_cast<size_t>(index));
+            const RoseObject &object = this->objects.at(static_cast<size_t>(index));
             for (const auto &pair : object.members)
             {
                 if (this->doesValueDependOnSchema(&pair.second, schema))
