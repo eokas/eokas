@@ -8,8 +8,8 @@ namespace eokas::rose
 {
     Library::Library(const String &name)
         : mName(name)
-          , mSchemas()
-          , mValues(mSchemas)
+          , mSchemaHeap()
+          , mValueHeap(mSchemaHeap)
           , mRoot() {}
 
     Library::~Library()
@@ -85,10 +85,10 @@ namespace eokas::rose
             String name;
             if (!stream.read(name)) return false;
 
-            Schema *schema = mSchemas.add(type, name);
+            Schema *schema = mSchemaHeap.add(type, name);
             if (schema == nullptr)
             {
-                schema = mSchemas.get(name);
+                schema = mSchemaHeap.get(name);
             }
             if (schema == nullptr)
             {
@@ -100,7 +100,8 @@ namespace eokas::rose
                 u32_t elementSchemaIndex = -1;
                 if (!stream.read(elementSchemaIndex)) return false;
                 pendingLists.push_back({schema, elementSchemaIndex});
-            } else if (type == SchemaType::Struct)
+            } 
+            else if (type == SchemaType::Struct)
             {
                 u32_t memberCount = 0;
                 if (!stream.read(memberCount)) return false;
@@ -131,7 +132,7 @@ namespace eokas::rose
 
         for (const PendingListElement &entry : pendingLists)
         {
-            Schema *elementSchema = mSchemas.get(entry.elementSchemaIndex);
+            Schema *elementSchema = mSchemaHeap.get(entry.elementSchemaIndex);
             if (elementSchema == nullptr)
             {
                 return false;
@@ -140,7 +141,7 @@ namespace eokas::rose
         }
         for (const PendingStructMember &member : pendingMembers)
         {
-            Schema *memberSchema = mSchemas.get(member.schemaIndex);
+            Schema *memberSchema = mSchemaHeap.get(member.schemaIndex);
             if (memberSchema == nullptr)
             {
                 return false;
@@ -157,7 +158,7 @@ namespace eokas::rose
             u64_t valueU64 = 0;
             if (!stream.read(schemaIndex)) return false;
             if (!stream.read(valueU64)) return false;
-            value.schema = mSchemas.get(schemaIndex);
+            value.schema = mSchemaHeap.get(schemaIndex);
             value.value.u64 = valueU64;
             return true;
         };
@@ -189,7 +190,7 @@ namespace eokas::rose
             return true;
         };
 
-        if (!readValueList(stream, mValues.values))
+        if (!readValueList(stream, mValueHeap.values))
         {
             return false;
         }
@@ -198,7 +199,7 @@ namespace eokas::rose
         if (!stream.read(listCount)) return false;
         for (u32_t index = 0; index < listCount; index++)
         {
-            List &list = mValues.lists.emplace_back();
+            List &list = mValueHeap.lists.emplace_back();
             if (!readValueList(stream, list.elements)) return false;
         }
 
@@ -206,7 +207,7 @@ namespace eokas::rose
         if (!stream.read(objectCount)) return false;
         for (u32_t index = 0; index < objectCount; index++)
         {
-            Object &obj = mValues.objects.emplace_back();
+            Object &obj = mValueHeap.objects.emplace_back();
             if (!readValueMap(stream, obj.members)) return false;
         }
 
@@ -214,7 +215,7 @@ namespace eokas::rose
         if (!stream.read(stringCount)) return false;
         for (u32_t index = 0; index < stringCount; index++)
         {
-            String &str = mValues.strings.emplace_back();
+            String &str = mValueHeap.strings.emplace_back();
             if (!stream.read(str)) return false;
         }
 
@@ -226,7 +227,7 @@ namespace eokas::rose
             if (!stream.read(name)) return false;
             u32_t valueIndex = -1;
             if (!stream.read(valueIndex)) return false;
-            mRoot[name] = &mValues.values.at(valueIndex);
+            mRoot[name] = &mValueHeap.values.at(valueIndex);
         }
 
         return true;
@@ -244,10 +245,10 @@ namespace eokas::rose
         stream.write(MAGIC_TOKEN);
         stream.write(Library::version);
 
-        stream.write(mSchemas.count());
-        for (u32_t index = 0; index < mSchemas.count(); index++)
+        stream.write(mSchemaHeap.count());
+        for (u32_t index = 0; index < mSchemaHeap.count(); index++)
         {
-            Schema *schema = mSchemas.get(index);
+            Schema *schema = mSchemaHeap.get(index);
 
             SchemaType type = schema->type();
             stream.write(type);
@@ -258,7 +259,7 @@ namespace eokas::rose
             if (type == SchemaType::List)
             {
                 Schema *elementSchema = schema->getElementSchema();
-                stream.write(mSchemas.indexOf(elementSchema->name()));
+                stream.write(mSchemaHeap.indexOf(elementSchema->name()));
             } else if (type == SchemaType::Struct)
             {
                 u32_t memberCount = schema->getMemberCount();
@@ -267,7 +268,7 @@ namespace eokas::rose
                 {
                     auto *member = schema->getMember(memberIndex);
                     stream.write(member->name);
-                    stream.write(mSchemas.indexOf(member->schema->name()));
+                    stream.write(mSchemaHeap.indexOf(member->schema->name()));
                 }
             }
             else if (type == SchemaType::Options)
@@ -288,7 +289,7 @@ namespace eokas::rose
             stream.write(u32_t(list.size()));
             for (const auto &value: list)
             {
-                stream.write(mSchemas.indexOf(value.schema->name()));
+                stream.write(mSchemaHeap.indexOf(value.schema->name()));
                 stream.write(value.value.u64);
             }
         };
@@ -298,27 +299,27 @@ namespace eokas::rose
             for (auto &pair: map)
             {
                 stream.write(pair.first);
-                stream.write(mSchemas.indexOf(pair.second.schema->name()));
+                stream.write(mSchemaHeap.indexOf(pair.second.schema->name()));
                 stream.write(pair.second.value.u64);
             }
         };
 
-        saveValueList(stream, mValues.values);
+        saveValueList(stream, mValueHeap.values);
 
-        stream.write(u32_t(mValues.lists.size()));
-        for (List &list: mValues.lists)
+        stream.write(u32_t(mValueHeap.lists.size()));
+        for (List &list: mValueHeap.lists)
         {
             saveValueList(stream, list.elements);
         }
 
-        stream.write(u32_t(mValues.objects.size()));
-        for (Object &obj: mValues.objects)
+        stream.write(u32_t(mValueHeap.objects.size()));
+        for (Object &obj: mValueHeap.objects)
         {
             saveValueMap(stream, obj.members);
         }
 
-        stream.write(u32_t(mValues.strings.size()));
-        for (const String &str: mValues.strings)
+        stream.write(u32_t(mValueHeap.strings.size()));
+        for (const String &str: mValueHeap.strings)
         {
             stream.write(str);
         }
@@ -327,7 +328,7 @@ namespace eokas::rose
         for (auto &pair: mRoot)
         {
             stream.write(pair.first);
-            stream.write(mValues.indexOf(pair.second));
+            stream.write(mValueHeap.indexOf(pair.second));
         }
 
         return true;
@@ -335,37 +336,37 @@ namespace eokas::rose
 
     Schema *Library::addSchema(SchemaType type, const String &name)
     {
-        return mSchemas.add(type, name);
+        return mSchemaHeap.add(type, name);
     }
 
     Schema *Library::getSchema(const String &name) const
     {
-        return mSchemas.get(name);
+        return mSchemaHeap.get(name);
     }
 
     Schema *Library::getSchema(u32_t index) const
     {
-        return mSchemas.get(index);
+        return mSchemaHeap.get(index);
     }
 
     u32_t Library::getSchemaCount() const
     {
-        return mSchemas.count();
+        return mSchemaHeap.count();
     }
 
     u32_t Library::getSchemaIndex(const String &name) const
     {
-        return mSchemas.indexOf(name);
+        return mSchemaHeap.indexOf(name);
     }
 
     bool Library::renameSchema(const String &from, const String &to)
     {
-        return mSchemas.rename(from, to);
+        return mSchemaHeap.rename(from, to);
     }
 
     bool Library::removeSchema(const String &name)
     {
-        return mSchemas.remove(name);
+        return mSchemaHeap.remove(name);
     }
 
     bool Library::hasValueDependOnSchema(const Schema *schema) const
@@ -374,9 +375,9 @@ namespace eokas::rose
         {
             return false;
         }
-        for (const Value &value : mValues.values)
+        for (const Value &value : mValueHeap.values)
         {
-            if (mValues.doesValueDependOnSchema(&value, schema))
+            if (mValueHeap.doesValueDependOnSchema(&value, schema))
             {
                 return true;
             }
@@ -416,82 +417,82 @@ namespace eokas::rose
 
     Value *Library::make(Schema *schema)
     {
-        return mValues.make(schema);
+        return mValueHeap.make(schema);
     }
 
     Value *Library::make(i32_t val)
     {
-        return mValues.make(val);
+        return mValueHeap.make(val);
     }
 
     Value *Library::make(i64_t val)
     {
-        return mValues.make(val);
+        return mValueHeap.make(val);
     }
 
     Value *Library::make(f64_t val)
     {
-        return mValues.make(val);
+        return mValueHeap.make(val);
     }
 
     Value *Library::make(bool val)
     {
-        return mValues.make(val);
+        return mValueHeap.make(val);
     }
 
     Value *Library::make(const String &val)
     {
-        return mValues.make(val);
+        return mValueHeap.make(val);
     }
 
     bool Library::get(Value *ptr, i32_t &val)
     {
-        return mValues.get(ptr, val);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *ptr, i64_t &val)
     {
-        return mValues.get(ptr, val);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *ptr, f64_t &val)
     {
-        return mValues.get(ptr, val);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *ptr, bool &val)
     {
-        return mValues.get(ptr, val);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *ptr, String &val)
     {
-        return mValues.get(ptr, val);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::set(Value *ptr, i32_t val)
     {
-        return mValues.set(ptr, val);
+        return mValueHeap.set(ptr, val);
     }
 
     bool Library::set(Value *ptr, i64_t val)
     {
-        return mValues.set(ptr, val);
+        return mValueHeap.set(ptr, val);
     }
 
     bool Library::set(Value *ptr, f64_t val)
     {
-        return mValues.set(ptr, val);
+        return mValueHeap.set(ptr, val);
     }
 
     bool Library::set(Value *ptr, bool val)
     {
-        return mValues.set(ptr, val);
+        return mValueHeap.set(ptr, val);
     }
 
     bool Library::set(Value *ptr, const String &val)
     {
-        return mValues.set(ptr, val);
+        return mValueHeap.set(ptr, val);
     }
 
     Value *Library::get(const String &name)
@@ -505,31 +506,31 @@ namespace eokas::rose
     bool Library::get(const String &name, i32_t &val)
     {
         Value *ptr = this->get(name);
-        return mValues.get(ptr, val);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(const String &name, i64_t &val)
     {
         Value *ptr = this->get(name);
-        return mValues.get(ptr, val);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(const String &name, f64_t &val)
     {
         Value *ptr = this->get(name);
-        return mValues.get(ptr, val);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(const String &name, bool &val)
     {
         Value *ptr = this->get(name);
-        return mValues.get(ptr, val);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(const String &name, String &val)
     {
         Value *ptr = this->get(name);
-        return mValues.get(ptr, val);
+        return mValueHeap.get(ptr, val);
     }
 
     void Library::set(const String &name, Value *val)
@@ -539,271 +540,271 @@ namespace eokas::rose
 
     void Library::set(const String &name, i32_t val)
     {
-        Value *value = mValues.make(val);
+        Value *value = mValueHeap.make(val);
         mRoot[name] = value;
     }
 
     void Library::set(const String &name, i64_t val)
     {
-        Value *value = mValues.make(val);
+        Value *value = mValueHeap.make(val);
         mRoot[name] = value;
     }
 
     void Library::set(const String &name, f64_t val)
     {
-        Value *value = mValues.make(val);
+        Value *value = mValueHeap.make(val);
         mRoot[name] = value;
     }
 
     void Library::set(const String &name, bool val)
     {
-        Value *value = mValues.make(val);
+        Value *value = mValueHeap.make(val);
         mRoot[name] = value;
     }
 
     void Library::set(const String &name, const String &val)
     {
-        Value *value = mValues.make(val);
+        Value *value = mValueHeap.make(val);
         mRoot[name] = value;
     }
 
     u32_t Library::count(Value *list)
     {
-        return mValues.count(list);
+        return mValueHeap.count(list);
     }
 
     Value *Library::get(Value *list, u32_t index)
     {
-        return mValues.get(list, index);
+        return mValueHeap.get(list, index);
     }
 
     bool Library::get(Value *list, u32_t index, i32_t &val)
     {
-        Value *ptr = mValues.get(list, index);
-        return mValues.get(ptr, val);
+        Value *ptr = mValueHeap.get(list, index);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *list, u32_t index, i64_t &val)
     {
-        Value *ptr = mValues.get(list, index);
-        return mValues.get(ptr, val);
+        Value *ptr = mValueHeap.get(list, index);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *list, u32_t index, f64_t &val)
     {
-        Value *ptr = mValues.get(list, index);
-        return mValues.get(ptr, val);
+        Value *ptr = mValueHeap.get(list, index);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *list, u32_t index, bool &val)
     {
-        Value *ptr = mValues.get(list, index);
-        return mValues.get(ptr, val);
+        Value *ptr = mValueHeap.get(list, index);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *list, u32_t index, String &val)
     {
-        Value *ptr = mValues.get(list, index);
-        return mValues.get(ptr, val);
+        Value *ptr = mValueHeap.get(list, index);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::set(Value *list, u32_t index, Value *val)
     {
-        return mValues.set(list, index, val);
+        return mValueHeap.set(list, index, val);
     }
 
     bool Library::set(Value *list, u32_t index, i32_t val)
     {
-        Value *value = mValues.make(val);
-        return mValues.set(list, index, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.set(list, index, value);
     }
 
     bool Library::set(Value *list, u32_t index, i64_t val)
     {
-        Value *value = mValues.make(val);
-        return mValues.set(list, index, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.set(list, index, value);
     }
 
     bool Library::set(Value *list, u32_t index, f64_t val)
     {
-        Value *value = mValues.make(val);
-        return mValues.set(list, index, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.set(list, index, value);
     }
 
     bool Library::set(Value *list, u32_t index, bool val)
     {
-        Value *value = mValues.make(val);
-        return mValues.set(list, index, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.set(list, index, value);
     }
 
     bool Library::set(Value *list, u32_t index, const String &val)
     {
-        Value *value = mValues.make(val);
-        return mValues.set(list, index, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.set(list, index, value);
     }
 
     bool Library::insert(Value *list, u32_t index, Value *val)
     {
-        return mValues.insert(list, index, val);
+        return mValueHeap.insert(list, index, val);
     }
 
     bool Library::remove(Value *list, u32_t index)
     {
-        return mValues.remove(list, index);
+        return mValueHeap.remove(list, index);
     }
 
     bool Library::push(Value *list, Value *val)
     {
-        return mValues.push(list, val);
+        return mValueHeap.push(list, val);
     }
 
     bool Library::push(Value *list, i32_t val)
     {
-        Value *value = mValues.make(val);
-        return mValues.push(list, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.push(list, value);
     }
 
     bool Library::push(Value *list, i64_t val)
     {
-        Value *value = mValues.make(val);
-        return mValues.push(list, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.push(list, value);
     }
 
     bool Library::push(Value *list, f64_t val)
     {
-        Value *value = mValues.make(val);
-        return mValues.push(list, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.push(list, value);
     }
 
     bool Library::push(Value *list, bool val)
     {
-        Value *value = mValues.make(val);
-        return mValues.push(list, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.push(list, value);
     }
 
     bool Library::push(Value *list, const String &val)
     {
-        Value *value = mValues.make(val);
-        return mValues.push(list, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.push(list, value);
     }
 
     bool Library::pop(Value *list, Value *val)
     {
-        return mValues.pop(list, val);
+        return mValueHeap.pop(list, val);
     }
 
     bool Library::pop(Value *list, i32_t &val)
     {
         Value ptr{};
-        if (!mValues.pop(list, &ptr))
+        if (!mValueHeap.pop(list, &ptr))
             return false;
-        return mValues.get(&ptr, val);
+        return mValueHeap.get(&ptr, val);
     }
 
     bool Library::pop(Value *list, i64_t &val)
     {
         Value ptr{};
-        if (!mValues.pop(list, &ptr))
+        if (!mValueHeap.pop(list, &ptr))
             return false;
-        return mValues.get(&ptr, val);
+        return mValueHeap.get(&ptr, val);
     }
 
     bool Library::pop(Value *list, f64_t &val)
     {
         Value ptr{};
-        if (!mValues.pop(list, &ptr))
+        if (!mValueHeap.pop(list, &ptr))
             return false;
-        return mValues.get(&ptr, val);
+        return mValueHeap.get(&ptr, val);
     }
 
     bool Library::pop(Value *list, bool &val)
     {
         Value ptr{};
-        if (!mValues.pop(list, &ptr))
+        if (!mValueHeap.pop(list, &ptr))
             return false;
-        return mValues.get(&ptr, val);
+        return mValueHeap.get(&ptr, val);
     }
 
     bool Library::pop(Value *list, String &val)
     {
         Value ptr{};
-        if (!mValues.pop(list, &ptr))
+        if (!mValueHeap.pop(list, &ptr))
             return false;
-        return mValues.get(&ptr, val);
+        return mValueHeap.get(&ptr, val);
     }
 
     bool Library::clear(Value *list)
     {
-        return mValues.clear(list);
+        return mValueHeap.clear(list);
     }
 
     Value *Library::get(Value *object, const String &field)
     {
-        return mValues.get(object, field);
+        return mValueHeap.get(object, field);
     }
 
     bool Library::get(Value *object, const String &field, i32_t &val)
     {
-        Value *ptr = mValues.get(object, field);
-        return mValues.get(ptr, val);
+        Value *ptr = mValueHeap.get(object, field);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *object, const String &field, i64_t &val)
     {
-        Value *ptr = mValues.get(object, field);
-        return mValues.get(ptr, val);
+        Value *ptr = mValueHeap.get(object, field);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *object, const String &field, f64_t &val)
     {
-        Value *ptr = mValues.get(object, field);
-        return mValues.get(ptr, val);
+        Value *ptr = mValueHeap.get(object, field);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *object, const String &field, bool &val)
     {
-        Value *ptr = mValues.get(object, field);
-        return mValues.get(ptr, val);
+        Value *ptr = mValueHeap.get(object, field);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::get(Value *object, const String &field, String &val)
     {
-        Value *ptr = mValues.get(object, field);
-        return mValues.get(ptr, val);
+        Value *ptr = mValueHeap.get(object, field);
+        return mValueHeap.get(ptr, val);
     }
 
     bool Library::set(Value *object, const String &field, Value *val)
     {
-        return mValues.set(object, field, val);
+        return mValueHeap.set(object, field, val);
     }
 
     bool Library::set(Value *object, const String &field, i32_t val)
     {
-        Value *value = mValues.make(val);
-        return mValues.set(object, field, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.set(object, field, value);
     }
 
     bool Library::set(Value *object, const String &field, i64_t val)
     {
-        Value *value = mValues.make(val);
-        return mValues.set(object, field, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.set(object, field, value);
     }
 
     bool Library::set(Value *object, const String &field, f64_t val)
     {
-        Value *value = mValues.make(val);
-        return mValues.set(object, field, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.set(object, field, value);
     }
 
     bool Library::set(Value *object, const String &field, bool val)
     {
-        Value *value = mValues.make(val);
-        return mValues.set(object, field, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.set(object, field, value);
     }
 
     bool Library::set(Value *object, const String &field, const String &val)
     {
-        Value *value = mValues.make(val);
-        return mValues.set(object, field, value);
+        Value *value = mValueHeap.make(val);
+        return mValueHeap.set(object, field, value);
     }
 }

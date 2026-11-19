@@ -121,8 +121,8 @@ namespace eokas::rose
     private:
         String mName;
 
-        SchemaHeap mSchemas;
-        ValueHeap mValues;
+        SchemaHeap mSchemaHeap;
+        ValueHeap mValueHeap;
 
         std::map<String, Value*> mRoot;
     };
