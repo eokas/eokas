@@ -19,6 +19,10 @@ namespace eokas::RoseAxion {
             return;
         }
         this->detachTypeMenu();
+        if (overlay == nullptr)
+        {
+            mTypeIndex = -2;
+        }
         mOverlay = overlay;
         mHost.overlay = overlay;
     }
@@ -139,7 +143,7 @@ namespace eokas::RoseAxion {
         const String& fontPath = this->font();
         const float width = shape.size.x;
         const float height = shape.size.y;
-        fillSurface(*this, paper);
+        fillSurface(*this, t.voidBg);
         this->shape.pivot = Vector2(0.0f, 0.0f);
 
         float cardW = width;
@@ -151,17 +155,17 @@ namespace eokas::RoseAxion {
 
         auto makeCard = [&]()
         {
-            auto card = std::make_shared<PaintPanel>();
+            RoseCardStyle style;
+            style.fill = RoseCardFill::Raised;
+            style.framed = true;
+            auto card = makeRoseCard(t, style);
             card->pickable = false;
-            card->fill(t.raised);
-            card->hair = t.hair;
-            card->framed = true;
             return card;
         };
 
         auto view = std::make_shared<UIView>();
         view->shape.pivot = Vector2(0.0f, 0.0f);
-        fillSurface(*view, paper);
+        fillSurface(*view, t.voidBg);
         setBox(view, Rect(0.0f, 0.0f, width, height));
 
         auto stack = std::make_shared<UIList>();

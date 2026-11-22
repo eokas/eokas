@@ -330,7 +330,7 @@ namespace eokas::RoseAxion {
         const float treeIndent = 18.0f * s;
         const float delW = 36.0f * s;
         this->shape.pivot = Vector2(0.0f, 0.0f);
-        this->color = t.paper;
+        fillSurface(*this, t.voidBg);
         this->pickable = true;
 
         auto fitRowButton = [&](const std::shared_ptr<UIButton>& button, float height)
@@ -352,7 +352,7 @@ namespace eokas::RoseAxion {
 
         auto view = std::make_shared<UIView>();
         view->shape.pivot = Vector2(0.0f, 0.0f);
-        view->color = t.paper;
+        fillSurface(*view, t.voidBg);
         setBox(view, Rect(0.0f, 0.0f, panelW, panelH));
 
         auto body = std::make_shared<UIList>();

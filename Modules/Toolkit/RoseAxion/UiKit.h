@@ -29,6 +29,9 @@ namespace eokas::RoseAxion {
     void styleMenuItem(UIMenuItem& item, const String& font, float size, float scale = 1.0f);
     void styleMenuBarItem(UIMenuItem& item, const String& font, float size, const Color& barBg);
 
+    std::shared_ptr<UIButton> makePrimaryButton(const String& label, const String& font, float size, float minWidth, float minHeight);
+    std::shared_ptr<UIButton> makeSecondaryButton(const String& label, const String& font, float size, float minWidth, float minHeight);
+
     void bindCommitOnFocusLoss(
         UIWidget& widget,
         const std::function<bool()>& isRebuilding,
@@ -46,6 +49,8 @@ namespace eokas::RoseAxion {
     constexpr float kRoseOutlinerEditorMinW = 80.0f;
     constexpr float kRosePaneGrip = 6.0f;
     constexpr float kRoseContentInset = 14.0f;
+    constexpr float kRoseEditorNameMaxPx = 300.0f;
+    constexpr float kRoseEditorRowBtnPx = 26.0f;
 
     inline float titleLgPx(float scale) { return kTitleLgPx * scale; }
     inline float titleMdPx(float scale) { return kTitleMdPx * scale; }
@@ -89,6 +94,41 @@ namespace eokas::RoseAxion {
         void addDisc(UIPrimitive& primitive, float cx, float cy, float radius, const Color& color);
         void addGlow(UIPrimitive& primitive, const Orb& orb, float alphaScale);
     };
+
+    enum class RoseCardFill
+    {
+        Paper,
+        Raised,
+    };
+
+    struct RoseCardStyle
+    {
+        RoseCardFill fill = RoseCardFill::Paper;
+        bool framed = true;
+        bool hoverLift = false;
+        float accentW = 0.0f;
+        Color accent = Color(0.0f, 0.0f, 0.0f, 0.0f);
+        bool rowDivider = false;
+        float rowDividerH = 1.0f;
+    };
+
+    void applyRoseCard(PaintPanel& panel, const RoseTheme& t, const RoseCardStyle& style);
+    void styleRoseListRow(PaintPanel& row, const RoseTheme& t, bool selected, float scale, bool hoverLift = true);
+    std::shared_ptr<PaintPanel> makeRoseCard(const RoseTheme& t, const RoseCardStyle& style);
+
+    struct RoseEditorRowWidths
+    {
+        float nameW = 0.0f;
+        float auxW = 0.0f;
+        float btnW = 0.0f;
+        float gap = 0.0f;
+    };
+
+    RoseEditorRowWidths fitRoseEditorRowWidths(float innerW, float scale, float auxNominal, float btnNominal);
+    void pinRoseToolButton(UIButton& button, float width, float height);
+    std::shared_ptr<UIButton> makeRoseRowUpButton(const String& font, float size, float btnW, float height);
+    std::shared_ptr<UIButton> makeRoseRowDownButton(const String& font, float size, float btnW, float height);
+    std::shared_ptr<UIButton> makeRoseRowDeleteButton(const String& font, float size, float btnW, float height);
 
 }
 

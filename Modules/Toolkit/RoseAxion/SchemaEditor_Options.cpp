@@ -184,7 +184,7 @@ namespace eokas::RoseAxion {
         const String& fontPath = this->font();
         const float width = shape.size.x;
         const float height = shape.size.y;
-        fillSurface(*this, paper);
+        fillSurface(*this, t.voidBg);
         this->shape.pivot = Vector2(0.0f, 0.0f);
 
         float cardW = width;
@@ -214,17 +214,17 @@ namespace eokas::RoseAxion {
 
         auto makeCard = [&]()
         {
-            auto card = std::make_shared<PaintPanel>();
+            RoseCardStyle style;
+            style.fill = RoseCardFill::Raised;
+            style.framed = true;
+            auto card = makeRoseCard(t, style);
             card->pickable = false;
-            card->fill(t.raised);
-            card->hair = t.hair;
-            card->framed = true;
             return card;
         };
 
         auto view = std::make_shared<UIView>();
         view->shape.pivot = Vector2(0.0f, 0.0f);
-        fillSurface(*view, paper);
+        fillSurface(*view, t.voidBg);
         setBox(view, Rect(0.0f, 0.0f, width, height));
 
         auto stack = std::make_shared<UIList>();
@@ -249,15 +249,11 @@ namespace eokas::RoseAxion {
         setBox(title, Rect(0.0f, 0.0f, title->shape.size.x, title->shape.size.y));
         body->attachChild(title);
 
-        const float btnW = 32.0f * s;
-        const float swatchW = 28.0f * s;
-        const float optGap = 6.0f * s;
-        const float actionsW = swatchW + btnW * 3.0f + optGap * 3.0f;
-        float nameW = innerW - actionsW - optGap;
-        if (nameW < 64.0f * s)
-        {
-            nameW = 64.0f * s;
-        }
+        const RoseEditorRowWidths row = fitRoseEditorRowWidths(innerW, s, 28.0f * s, kRoseEditorRowBtnPx * s);
+        const float nameW = row.nameW;
+        const float swatchW = row.auxW;
+        const float btnW = row.btnW;
+        const float optGap = row.gap;
 
         std::vector<FieldOption> options = mDoc->schemaOptions();
         if (mRenameIndex >= 0 && static_cast<u32_t>(mRenameIndex) >= options.size())
@@ -313,10 +309,12 @@ namespace eokas::RoseAxion {
             line->attachChild(name);
 
             Color chip = optionChipColor(options[static_cast<size_t>(i)].color);
-            auto swatch = makeButton("", fontPath, smallPx, swatchW, swatchW, chip, ink);
+            const float swatchH = swatchW < fieldH ? swatchW : fieldH;
+            auto swatch = makeButton("", fontPath, smallPx, swatchW, swatchH, chip, ink);
             swatch->circle = true;
             swatch->paddingX = 0.0f;
             swatch->paddingY = 0.0f;
+            setBox(swatch, Rect(0.0f, 0.0f, swatchW, swatchH));
             swatch->onClick = [this, i]()
             {
                 mColorIndex = mColorIndex == i ? -1 : i;
@@ -328,7 +326,7 @@ namespace eokas::RoseAxion {
             }
             line->attachChild(swatch);
 
-            auto up = makeButton("Up", fontPath, smallPx, btnW, fieldH, quiet, ink);
+            auto up = makeRoseRowUpButton(fontPath, smallPx, btnW, fieldH);
             up->onClick = [this, i]()
             {
                 if (mDoc == nullptr || i <= 0)
@@ -345,7 +343,7 @@ namespace eokas::RoseAxion {
                 mColorIndex = -1;
                 this->notifyRebuild();
             };
-            auto down = makeButton("Down", fontPath, smallPx, btnW, fieldH, quiet, ink);
+            auto down = makeRoseRowDownButton(fontPath, smallPx, btnW, fieldH);
             down->onClick = [this, i]()
             {
                 if (mDoc == nullptr)
@@ -362,7 +360,7 @@ namespace eokas::RoseAxion {
                 mColorIndex = -1;
                 this->notifyRebuild();
             };
-            auto remove = makeDangerButton("Del", fontPath, smallPx, btnW, fieldH);
+            auto remove = makeRoseRowDeleteButton(fontPath, smallPx, btnW, fieldH);
             remove->onClick = [this, i]()
             {
                 if (mDoc == nullptr)
@@ -382,6 +380,8 @@ namespace eokas::RoseAxion {
             line->attachChild(up);
             line->attachChild(down);
             line->attachChild(remove);
+            const float rowW = nameW + swatchW + btnW * 3.0f + optGap * 4.0f;
+            setBox(line, Rect(0.0f, 0.0f, rowW, fieldH));
             body->attachChild(line);
         }
         auto add = makeButton("Add Option", fontPath, smallPx, 120.0f * s, fieldH, accent, t.inkOnAccent);

@@ -370,7 +370,7 @@ namespace eokas::RoseAxion {
         const String& fontPath = this->font();
         const float width = shape.size.x;
         const float height = shape.size.y;
-        fillSurface(*this, paper);
+        fillSurface(*this, t.voidBg);
         this->shape.pivot = Vector2(0.0f, 0.0f);
 
         const u32_t activeIndex = mDoc->activeSchemaIndex();
@@ -378,11 +378,11 @@ namespace eokas::RoseAxion {
 
         auto makeCard = [&]()
         {
-            auto card = std::make_shared<PaintPanel>();
+            RoseCardStyle style;
+            style.fill = RoseCardFill::Raised;
+            style.framed = true;
+            auto card = makeRoseCard(t, style);
             card->pickable = false;
-            card->fill(t.raised);
-            card->hair = t.hair;
-            card->framed = true;
             return card;
         };
 

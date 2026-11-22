@@ -136,6 +136,142 @@ namespace eokas::RoseAxion {
         return text;
     }
 
+    void applyRoseCard(PaintPanel& panel, const RoseTheme& t, const RoseCardStyle& style)
+    {
+        const Color fillColor = style.fill == RoseCardFill::Raised ? t.raised : t.paper;
+        panel.fill(fillColor);
+        panel.hair = t.hair;
+        panel.framed = style.framed;
+        panel.hoverLift = style.hoverLift;
+        panel.accent = style.accent;
+        panel.accentW = style.accentW;
+        panel.underline = Color(0.0f, 0.0f, 0.0f, 0.0f);
+        panel.underlineH = 0.0f;
+        if (style.rowDivider)
+        {
+            panel.framed = false;
+            panel.underline = t.hair;
+            panel.underlineH = style.rowDividerH;
+        }
+    }
+
+    void styleRoseListRow(PaintPanel& row, const RoseTheme& t, bool selected, float scale, bool hoverLift)
+    {
+        row.fill(selected ? t.selected : t.paper);
+        row.hair = t.hair;
+        row.framed = false;
+        row.hoverLift = hoverLift && !selected;
+        row.accent = Color(0.0f, 0.0f, 0.0f, 0.0f);
+        row.accentW = 0.0f;
+        row.underline = t.hair;
+        row.underlineH = 1.0f * scale;
+    }
+
+    std::shared_ptr<PaintPanel> makeRoseCard(const RoseTheme& t, const RoseCardStyle& style)
+    {
+        auto card = std::make_shared<PaintPanel>();
+        applyRoseCard(*card, t, style);
+        return card;
+    }
+
+    std::shared_ptr<UIButton> makePrimaryButton(const String& label, const String& font, float size, float minWidth, float minHeight)
+    {
+        const RoseTheme& t = theme();
+        return makeButton(label, font, size, minWidth, minHeight, t.accent, t.inkOnAccent);
+    }
+
+    RoseEditorRowWidths fitRoseEditorRowWidths(float innerW, float scale, float auxNominal, float btnNominal)
+    {
+        RoseEditorRowWidths w;
+        w.gap = 6.0f * scale;
+        w.btnW = btnNominal;
+        w.auxW = auxNominal;
+        const float kMinName = 32.0f * scale;
+        const float kGaps = 4.0f;
+        const float nameCap = kRoseEditorNameMaxPx * scale;
+        auto rowTotal = [&](float nameW)
+        {
+            return nameW + w.auxW + w.btnW * 3.0f + w.gap * kGaps;
+        };
+        while (rowTotal(kMinName) > innerW && w.btnW > 22.0f * scale)
+        {
+            w.btnW -= 2.0f * scale;
+        }
+        while (rowTotal(kMinName) > innerW && w.auxW > 56.0f * scale)
+        {
+            w.auxW -= 4.0f * scale;
+        }
+        float tail = w.auxW + w.btnW * 3.0f + w.gap * kGaps;
+        w.nameW = nameCap;
+        if (tail + w.nameW > innerW)
+        {
+            w.nameW = innerW - tail;
+        }
+        if (w.nameW < kMinName)
+        {
+            w.nameW = kMinName;
+            float overflow = rowTotal(w.nameW) - innerW;
+            if (overflow > 0.0f)
+            {
+                w.nameW -= overflow;
+                if (w.nameW < 20.0f * scale)
+                {
+                    w.nameW = 20.0f * scale;
+                }
+            }
+        }
+        return w;
+    }
+
+    void pinRoseToolButton(UIButton& button, float width, float height)
+    {
+        button.paddingX = 2.0f;
+        button.paddingY = 2.0f;
+        setBox(button, Rect(0.0f, 0.0f, width, height));
+    }
+
+    std::shared_ptr<UIButton> makeRoseRowUpButton(const String& font, float size, float btnW, float height)
+    {
+        const RoseTheme& t = theme();
+        auto button = makeButton(String("\xE2\x86\x91"), font, size + 3.0f, btnW, height, t.raised, t.accentBright);
+        button->border.color = t.line;
+        button->border.thickness = 1.0f;
+        button->hoverFill = hoverOf(t.raised);
+        button->pressedFill = pressOf(t.raised);
+        pinRoseToolButton(*button, btnW, height);
+        return button;
+    }
+
+    std::shared_ptr<UIButton> makeRoseRowDownButton(const String& font, float size, float btnW, float height)
+    {
+        const RoseTheme& t = theme();
+        auto button = makeButton(String("\xE2\x86\x93"), font, size + 3.0f, btnW, height, t.raised, t.accentBright);
+        button->border.color = t.line;
+        button->border.thickness = 1.0f;
+        button->hoverFill = hoverOf(t.raised);
+        button->pressedFill = pressOf(t.raised);
+        pinRoseToolButton(*button, btnW, height);
+        return button;
+    }
+
+    std::shared_ptr<UIButton> makeRoseRowDeleteButton(const String& font, float size, float btnW, float height)
+    {
+        auto button = makeDangerButton(String("\xC3\x97"), font, size + 2.0f, btnW, height);
+        pinRoseToolButton(*button, btnW, height);
+        return button;
+    }
+
+    std::shared_ptr<UIButton> makeSecondaryButton(const String& label, const String& font, float size, float minWidth, float minHeight)
+    {
+        const RoseTheme& t = theme();
+        auto button = makeButton(label, font, size, minWidth, minHeight, t.paper, t.ink);
+        button->border.color = t.line;
+        button->border.thickness = 1.0f;
+        button->hoverFill = hoverOf(t.paper);
+        button->pressedFill = pressOf(t.paper);
+        return button;
+    }
+
     std::shared_ptr<UIButton> makeButton(const String& label, const String& font, float size, float minWidth, float minHeight, const Color& fill, const Color& ink)
     {
         auto button = std::make_shared<UIButton>();
@@ -209,8 +345,8 @@ namespace eokas::RoseAxion {
     {
         auto chip = std::make_shared<UITag>();
         chip->shape.pivot = Vector2(0.0f, 0.0f);
-        chip->paddingX = 8.0f;
-        chip->paddingY = 3.0f;
+        chip->paddingX = 10.0f;
+        chip->paddingY = 4.0f;
         chip->background = fill;
         chip->caption().text = label;
         styleText(chip->caption(), font, size, ink);

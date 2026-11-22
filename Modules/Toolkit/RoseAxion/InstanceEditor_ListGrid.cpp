@@ -586,7 +586,7 @@ if (mDateRow >= 0 || mDateCol >= 0)
         const Color clear(0.0f, 0.0f, 0.0f, 0.0f);
         const String& fontPath = this->font();
         this->shape.pivot = Vector2(0.0f, 0.0f);
-        fillSurface(*this, paper);
+        fillSurface(*this, t.voidBg);
         const float height = shape.size.y;
         mBarH = 0.0f;
         const float pad = 8.0f * s;
@@ -606,7 +606,7 @@ if (mDateRow >= 0 || mDateCol >= 0)
 
         auto view = std::make_shared<UIView>();
         view->shape.pivot = Vector2(0.0f, 0.0f);
-        fillSurface(*view, paper);
+        fillSurface(*view, t.voidBg);
         setBox(view, Rect(0.0f, 0.0f, shape.size.x, viewH));
 
         auto table = std::make_shared<UITable>();

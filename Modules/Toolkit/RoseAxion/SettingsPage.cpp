@@ -37,14 +37,14 @@ namespace eokas::RoseAxion {
             const RoseThemeId id = roseThemeAt(i);
             const RoseTheme& preview = themeById(id);
             const bool on = themeId() == id;
-            auto card = std::make_shared<PaintPanel>();
+            RoseCardStyle cardStyle;
+            cardStyle.fill = RoseCardFill::Paper;
+            cardStyle.framed = true;
+            cardStyle.hoverLift = true;
+            cardStyle.accent = preview.accentBright;
+            cardStyle.accentW = on ? 4.0f * s : 0.0f;
+            auto card = makeRoseCard(preview, cardStyle);
             card->pickable = true;
-            card->hoverLift = true;
-            card->fill(preview.canvas);
-            card->hair = preview.hair;
-            card->framed = true;
-            card->accent = preview.accentBright;
-            card->accentW = on ? 4.0f * s : 0.0f;
             setBox(card, Rect(pad + (cardW + gap) * (float)i, y, cardW, cardH));
 
             auto bar = std::make_shared<UIWidget>();
@@ -53,9 +53,10 @@ namespace eokas::RoseAxion {
             setBox(bar, Rect(0.0f, 0.0f, cardW, 14.0f * s));
             card->attachChild(bar);
 
-            auto hero = std::make_shared<PaintPanel>();
-            hero->fill(preview.paper);
-            hero->hair = preview.hair;
+            RoseCardStyle miniStyle;
+            miniStyle.fill = RoseCardFill::Raised;
+            miniStyle.framed = true;
+            auto hero = makeRoseCard(preview, miniStyle);
             setBox(hero, Rect(12.0f * s, 22.0f * s, cardW - 24.0f * s, 28.0f * s));
             card->attachChild(hero);
 

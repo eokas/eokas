@@ -20,6 +20,10 @@ namespace eokas::RoseAxion {
             return;
         }
         this->detachTypeMenu();
+        if (overlay == nullptr)
+        {
+            mTypeIndex = -2;
+        }
         mOverlay = overlay;
         mHost.overlay = overlay;
     }
@@ -172,7 +176,7 @@ namespace eokas::RoseAxion {
         const String& fontPath = this->font();
         const float width = shape.size.x;
         const float height = shape.size.y;
-        fillSurface(*this, paper);
+        fillSurface(*this, t.voidBg);
         this->shape.pivot = Vector2(0.0f, 0.0f);
 
         float cardW = width;
@@ -202,17 +206,17 @@ namespace eokas::RoseAxion {
 
         auto makeCard = [&]()
         {
-            auto card = std::make_shared<PaintPanel>();
+            RoseCardStyle style;
+            style.fill = RoseCardFill::Raised;
+            style.framed = true;
+            auto card = makeRoseCard(t, style);
             card->pickable = false;
-            card->fill(t.raised);
-            card->hair = t.hair;
-            card->framed = true;
             return card;
         };
 
         auto view = std::make_shared<UIView>();
         view->shape.pivot = Vector2(0.0f, 0.0f);
-        fillSurface(*view, paper);
+        fillSurface(*view, t.voidBg);
         setBox(view, Rect(0.0f, 0.0f, width, height));
 
         auto stack = std::make_shared<UIList>();
@@ -232,15 +236,11 @@ namespace eokas::RoseAxion {
         body->shape.pivot = Vector2(0.0f, 0.0f);
         setBox(body, Rect(0.0f, 0.0f, cardW, 0.0f));
 
-        const float btnW = 32.0f * s;
-        const float optGap = 6.0f * s;
-        const float memberTypeW = 140.0f * s;
-        const float actionsW = memberTypeW + btnW * 3.0f + optGap * 3.0f;
-        float nameW = innerW - actionsW - optGap;
-        if (nameW < 64.0f * s)
-        {
-            nameW = 64.0f * s;
-        }
+        const RoseEditorRowWidths row = fitRoseEditorRowWidths(innerW, s, 120.0f * s, kRoseEditorRowBtnPx * s);
+        const float nameW = row.nameW;
+        const float memberTypeW = row.auxW;
+        const float btnW = row.btnW;
+        const float optGap = row.gap;
 
         auto cols = std::make_shared<UIWidget>();
         cols->shape.pivot = Vector2(0.0f, 0.0f);
@@ -344,7 +344,7 @@ namespace eokas::RoseAxion {
                 onPickType,
                 [openTypeMenu, i]() { openTypeMenu(i); });
 
-            auto up = makeButton("Up", fontPath, smallPx, btnW, fieldH, quiet, ink);
+            auto up = makeRoseRowUpButton(fontPath, smallPx, btnW, fieldH);
             up->onClick = [this, i]()
             {
                 if (mDoc == nullptr || i <= 0)
@@ -354,7 +354,7 @@ namespace eokas::RoseAxion {
                 mDoc->moveSchemaMember(static_cast<u32_t>(i), -1);
                 this->notifyRebuild();
             };
-            auto down = makeButton("Down", fontPath, smallPx, btnW, fieldH, quiet, ink);
+            auto down = makeRoseRowDownButton(fontPath, smallPx, btnW, fieldH);
             down->onClick = [this, i]()
             {
                 if (mDoc == nullptr || i + 1 >= static_cast<int>(mDoc->schemaMemberCount()))
@@ -364,7 +364,7 @@ namespace eokas::RoseAxion {
                 mDoc->moveSchemaMember(static_cast<u32_t>(i), 1);
                 this->notifyRebuild();
             };
-            auto remove = makeDangerButton("Del", fontPath, smallPx, btnW, fieldH);
+            auto remove = makeRoseRowDeleteButton(fontPath, smallPx, btnW, fieldH);
             remove->onClick = [this, i]()
             {
                 if (mDoc == nullptr)
@@ -377,6 +377,8 @@ namespace eokas::RoseAxion {
             line->attachChild(up);
             line->attachChild(down);
             line->attachChild(remove);
+            const float rowW = nameW + memberTypeW + btnW * 3.0f + optGap * 4.0f;
+            setBox(line, Rect(0.0f, 0.0f, rowW, fieldH));
             body->attachChild(line);
         }
         auto add = makeButton("Add Member", fontPath, smallPx, 96.0f * s, fieldH, t.ghost, ink);

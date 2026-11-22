@@ -369,7 +369,7 @@ namespace eokas::RoseAxion {
         auto list = std::make_shared<UIList>();
         list->direction = UIDirection::Vertical;
         list->padding = 4.0f * s;
-        list->spacing = 2.0f * s;
+        list->spacing = 0.0f;
         list->color = clear;
         list->shape.pivot = Vector2(0.0f, 0.0f);
 
@@ -383,19 +383,12 @@ namespace eokas::RoseAxion {
         {
             const bool isActive = hasActive && active == index;
             const bool renaming = mRenameIndex == static_cast<int>(index);
-            auto item = std::make_shared<UIWidget>();
+            auto item = std::make_shared<PaintPanel>();
             item->shape.pivot = Vector2(0.0f, 0.0f);
-            item->color = isActive ? selected : clear;
+            item->pickable = true;
+            styleRoseListRow(*item, t, isActive, s);
             setBox(item, Rect(0.0f, 0.0f, width - 8.0f * s, itemH));
             item->onClick = [this, index]() { this->openInstance(index); };
-            if (isActive)
-            {
-                auto mark = std::make_shared<UIWidget>();
-                mark->pickable = false;
-                mark->color = accent;
-                setBox(mark, Rect(0.0f, 6.0f * s, 3.0f * s, itemH - 12.0f * s));
-                item->attachChild(mark);
-            }
 
             const float nameW = item->shape.size.x - pad * 2.0f - moreW - moreGap;
             String lineTitle = mDoc->instanceName(index);

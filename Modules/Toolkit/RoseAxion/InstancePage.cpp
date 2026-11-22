@@ -407,13 +407,13 @@ namespace eokas::RoseAxion {
             auto stage = std::make_shared<UIWidget>();
             stage->shape.pivot = Vector2(0.0f, 0.0f);
             stage->pickable = false;
-            fillSurface(*stage, t.paper);
+            fillSurface(*stage, t.voidBg);
             setBox(stage, Rect(paneX, 0.0f, paneW, height));
-            auto card = std::make_shared<PaintPanel>();
+            RoseCardStyle hintStyle;
+            hintStyle.fill = RoseCardFill::Paper;
+            hintStyle.framed = true;
+            auto card = makeRoseCard(t, hintStyle);
             card->pickable = false;
-            card->fill(t.paper);
-            card->hair = t.hair;
-            card->framed = true;
             float cardW = paneW - 32.0f * s;
             if (cardW > 320.0f * s)
             {

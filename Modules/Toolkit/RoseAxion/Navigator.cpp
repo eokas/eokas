@@ -269,27 +269,25 @@ namespace eokas::RoseAxion {
         const RoseTheme& t = theme();
         const Color bar = t.bar;
         const Color selected = t.navActive;
-        const Color quiet = t.navIdle;
+        const Color idleClear(0.0f, 0.0f, 0.0f, 0.0f);
         const Color ink = t.ink;
         fillSurface(*this, bar);
         this->shape.pivot = Vector2(0.0f, 0.0f);
 
         using Draw = NavIcon::Draw;
-        auto add = [this, labelPx, iconPx, btnH, selected, quiet, ink, s, &t](const char* label, Draw draw, EditorPage page, UIWidget*& slot)
+        auto add = [this, labelPx, iconPx, btnH, selected, idleClear, ink, s, &t](const char* label, Draw draw, EditorPage page, UIWidget*& slot)
         {
             const bool on = mHost.current == page;
-            const float luma = 0.2126f * selected.r + 0.7152f * selected.g + 0.0722f * selected.b;
-            const Color onInk = (t.light || luma < 0.45f) ? ink : t.inkOnAccent;
-            const Color fill = on ? selected : quiet;
-            const Color glyph = on ? onInk : ink;
+            const Color fill = on ? selected : idleClear;
+            const Color glyph = on ? ink : t.mute;
 
             auto button = std::make_shared<UIButton>();
             button->shape.pivot = Vector2(0.0f, 0.0f);
             button->paddingX = 4.0f * s;
             button->paddingY = 6.0f * s;
             button->background = fill;
-            button->hoverFill = hoverOf(fill);
-            button->pressedFill = pressOf(fill);
+            button->hoverFill = on ? hoverOf(selected) : t.overlayHover;
+            button->pressedFill = on ? pressOf(selected) : t.overlayPress;
 
             auto stack = std::make_shared<NavStack>();
             stack->gap = 2.0f * s;

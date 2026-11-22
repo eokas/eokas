@@ -183,14 +183,6 @@ namespace eokas::RoseAxion {
 
         auto backdrop = std::make_shared<PaintPanel>();
         backdrop->fill(t.voidBg);
-        if (t.glow)
-        {
-            backdrop->orbs = {
-                { width * 0.78f, -40.0f * s, 220.0f * s, t.orbA, 0.2f, true },
-                { width * 0.92f, height * 0.42f, 180.0f * s, t.orbB, 1.7f, true },
-                { -30.0f * s, height * 0.72f, 160.0f * s, t.orbC, 2.9f, true },
-            };
-        }
         setBox(backdrop, Rect(0.0f, 0.0f, width, height));
         this->attachChild(backdrop);
         mBackdrop = backdrop.get();
@@ -205,20 +197,12 @@ namespace eokas::RoseAxion {
         content->pickable = false;
         content->color = clear;
 
-        auto hero = std::make_shared<PaintPanel>();
-        hero->fill(t.paper);
-        hero->hair = t.hair;
-        hero->framed = true;
+        RoseCardStyle heroStyle;
+        heroStyle.fill = RoseCardFill::Paper;
+        heroStyle.framed = true;
+        auto hero = makeRoseCard(t, heroStyle);
         hero->underline = withAlpha(t.accentBright, 0.85f);
         hero->underlineH = 2.0f * s;
-        if (t.glow)
-        {
-            hero->orbs = {
-                { innerW * 0.82f, 18.0f * s, 130.0f * s, withAlpha(t.accentBright, 0.28f), 0.4f, true },
-                { innerW * 0.96f, 110.0f * s, 90.0f * s, withAlpha(t.secondary, 0.22f), 1.8f, true },
-                { innerW * 0.08f, 130.0f * s, 70.0f * s, withAlpha(t.secondary, 0.16f), 2.4f, true },
-            };
-        }
 
         auto markA = std::make_shared<UIWidget>();
         markA->pickable = false;
@@ -267,15 +251,11 @@ namespace eokas::RoseAxion {
         auto sub = makeText(this->documentSubtitle(), fontPath, smallPx, mute, innerW, 20.0f * s);
         sub->layout();
 
-        auto openInstances = makeButton("Open Instances", fontPath, fontPx, 118.0f * s, 36.0f * s, primary, t.inkOnAccent);
+        auto openInstances = makePrimaryButton("Open Instances", fontPath, fontPx, 118.0f * s, 36.0f * s);
         openInstances->onClick = [this]() { this->goTo(EditorPage::Instance); };
-        auto openSchemas = makeButton("Open Schemas", fontPath, fontPx, 118.0f * s, 36.0f * s, t.ghost, ink);
-        openSchemas->hoverFill = withAlpha(cyan, t.washAlpha);
-        openSchemas->pressedFill = withAlpha(cyan, t.washAlpha * 1.6f);
+        auto openSchemas = makeSecondaryButton("Open Schemas", fontPath, fontPx, 118.0f * s, 36.0f * s);
         openSchemas->onClick = [this]() { this->goTo(EditorPage::Schemas); };
-        auto createInstance = makeButton("New Instance", fontPath, fontPx, 118.0f * s, 36.0f * s, t.ghost, ink);
-        createInstance->hoverFill = withAlpha(violet, t.washAlpha);
-        createInstance->pressedFill = withAlpha(violet, t.washAlpha * 1.6f);
+        auto createInstance = makeSecondaryButton("New Instance", fontPath, fontPx, 118.0f * s, 36.0f * s);
         createInstance->onClick = [this]() { this->addInstance(); };
         auto actions = std::make_shared<UIList>();
         actions->direction = UIDirection::Horizontal;
@@ -332,16 +312,16 @@ namespace eokas::RoseAxion {
             statCellW = 80.0f * s;
         }
 
-        auto makeStat = [&](const String& label, const String& value, const Color& accent, std::function<void()> action)
+        auto makeStat = [&](const String& label, const String& value, const Color& accentColor, std::function<void()> action)
         {
-            auto box = std::make_shared<PaintPanel>();
+            RoseCardStyle statStyle;
+            statStyle.fill = RoseCardFill::Paper;
+            statStyle.framed = true;
+            statStyle.hoverLift = true;
+            statStyle.accent = accentColor;
+            statStyle.accentW = 4.0f * s;
+            auto box = makeRoseCard(t, statStyle);
             box->pickable = true;
-            box->hoverLift = true;
-            box->fill(t.paper);
-            box->accent = accent;
-            box->accentW = 4.0f * s;
-            box->hair = t.hair;
-            box->framed = true;
             setBox(box, Rect(0.0f, 0.0f, statCellW, cardH));
             box->onClick = std::move(action);
             const float inset = 18.0f * s;
@@ -382,10 +362,10 @@ namespace eokas::RoseAxion {
             const std::function<String(u32_t)>& nameOf, const std::function<String(u32_t)>& extraOf,
             const std::function<Color(u32_t)>& extraColorOf, const std::function<void(u32_t)>& openOf, const char* emptyHint)
         {
-            auto section = std::make_shared<PaintPanel>();
-            section->fill(t.paper);
-            section->hair = t.hair;
-            section->framed = true;
+            RoseCardStyle sectionStyle;
+            sectionStyle.fill = RoseCardFill::Paper;
+            sectionStyle.framed = true;
+            auto section = makeRoseCard(t, sectionStyle);
 
             const float textX = 16.0f * s;
             auto head = std::make_shared<UIWidget>();
@@ -443,15 +423,7 @@ namespace eokas::RoseAxion {
                     const bool on = count > 1 && hasActive && active == index;
                     auto item = std::make_shared<PaintPanel>();
                     item->pickable = true;
-                    item->hoverLift = true;
-                    if (on)
-                    {
-                        item->fill(t.selected);
-                    }
-                    else
-                    {
-                        item->fill(t.paper);
-                    }
+                    styleRoseListRow(*item, t, on, s);
                     setBox(item, Rect(0.0f, 0.0f, rowW, itemH));
                     item->onClick = [openOf, index]() { openOf(index); };
 

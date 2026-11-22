@@ -563,28 +563,58 @@ namespace eokas::RoseAxion {
 
         if (!mDoc.isOpen())
         {
-            auto splash = std::make_shared<PaintPanel>();
-            splash->fill(t.voidBg);
-            splash->hair = t.hair;
-            if (t.glow)
+            auto stage = std::make_shared<UIWidget>();
+            stage->shape.pivot = Vector2(0.0f, 0.0f);
+            stage->pickable = false;
+            fillSurface(*stage, t.voidBg);
+            setBox(stage, Rect(0.0f, workY, mWidth, workH));
+            root->attachChild(stage);
+
+            const float pad = 28.0f * s;
+            float cardW = mWidth - pad * 2.0f;
+            if (cardW > 520.0f * s)
             {
-                splash->orbs = {
-                    { mWidth * 0.78f, -40.0f * s, 220.0f * s, t.orbA, 0.2f, true },
-                    { mWidth * 0.92f, mHeight * 0.42f, 180.0f * s, t.orbB, 1.7f, true },
-                    { -30.0f * s, mHeight * 0.72f, 160.0f * s, t.orbC, 2.9f, true },
-                };
+                cardW = 520.0f * s;
             }
-            setBox(splash, Rect(0.0f, workY, mWidth, workH));
-            root->attachChild(splash);
-            float textMax = mWidth - 80.0f * s;
-            if (textMax < 200.0f * s)
+            if (cardW < 280.0f * s)
             {
-                textMax = mWidth - 32.0f * s;
+                cardW = mWidth - 32.0f * s;
+                if (cardW < 200.0f * s)
+                {
+                    cardW = 200.0f * s;
+                }
             }
-            auto title = makeText("RoseAxion", mFont, titlePx, ink, textMax, 32.0f * s);
+            const float heroPad = 22.0f * s;
+            const float heroInnerW = cardW - heroPad * 2.0f;
+            const Color cyan = t.accentBright;
+
+            RoseCardStyle heroStyle;
+            heroStyle.fill = RoseCardFill::Paper;
+            heroStyle.framed = true;
+            auto hero = makeRoseCard(t, heroStyle);
+            hero->underline = withAlpha(t.accentBright, 0.85f);
+            hero->underlineH = 2.0f * s;
+
+            auto markA = std::make_shared<UIWidget>();
+            markA->pickable = false;
+            markA->color = cyan;
+            setBox(markA, Rect(0.0f, 0.0f, 10.0f * s, 10.0f * s));
+            auto markB = std::make_shared<UIWidget>();
+            markB->pickable = false;
+            markB->color = t.secondary;
+            setBox(markB, Rect(6.0f * s, 6.0f * s, 10.0f * s, 10.0f * s));
+            auto brand = makeText("ROSEAXION", mFont, bodyPx(s), cyan, heroInnerW, 16.0f * s);
+            brand->layout();
+
+            auto title = makeText("RoseAxion", mFont, titlePx, ink, heroInnerW, 40.0f * s);
             title->layout();
-            auto hint = makeText("Open or create a Library to get started", mFont, fontPx, mute, textMax, 28.0f * s);
+            auto hint = makeText("Open or create a Library to get started", mFont, fontPx, mute, heroInnerW, 28.0f * s);
             hint->layout();
+
+            auto create = makePrimaryButton("New Library", mFont, fontPx, 128.0f * s, 36.0f * s);
+            create->onClick = [this]() { this->newDocument(); };
+            auto open = makeSecondaryButton("Open Library", mFont, fontPx, 128.0f * s, 36.0f * s);
+            open->onClick = [this]() { this->openDocument(); };
             auto actions = std::make_shared<UIList>();
             actions->direction = UIDirection::Horizontal;
             actions->padding = 0.0f;
@@ -592,26 +622,38 @@ namespace eokas::RoseAxion {
             actions->centerCross = true;
             actions->color = clear;
             actions->shape.pivot = Vector2(0.0f, 0.0f);
-            auto create = makeButton("New Library", mFont, fontPx, 128.0f * s, 36.0f * s, accent, t.inkOnAccent);
-            create->onClick = [this]() { this->newDocument(); };
-            auto open = makeButton("Open Library", mFont, fontPx, 128.0f * s, 36.0f * s, quiet, ink);
-            open->onClick = [this]() { this->openDocument(); };
             actions->attachChild(create);
             actions->attachChild(open);
             setBox(actions, Rect(0.0f, 0.0f, 0.0f, 0.0f));
             actions->layout();
-            float clusterH = title->shape.size.y + 10.0f * s + hint->shape.size.y + 24.0f * s + actions->shape.size.y;
-            float clusterY = workY + (workH - clusterH) * 0.5f;
-            if (clusterY < workY + 24.0f * s)
+
+            float y = heroPad;
+            setBox(markA, Rect(heroPad, y + 2.0f * s, 10.0f * s, 10.0f * s));
+            setBox(markB, Rect(heroPad + 6.0f * s, y + 8.0f * s, 10.0f * s, 10.0f * s));
+            setBox(brand, Rect(heroPad + 22.0f * s, y, brand->shape.size.x, brand->shape.size.y));
+            hero->attachChild(markA);
+            hero->attachChild(markB);
+            hero->attachChild(brand);
+            y += 22.0f * s;
+            setBox(title, Rect(heroPad, y, title->shape.size.x, title->shape.size.y));
+            hero->attachChild(title);
+            y += title->shape.size.y + 8.0f * s;
+            setBox(hint, Rect(heroPad, y, hint->shape.size.x, hint->shape.size.y));
+            hero->attachChild(hint);
+            y += hint->shape.size.y + 18.0f * s;
+            setBox(actions, Rect(heroPad, y, actions->shape.size.x, actions->shape.size.y));
+            hero->attachChild(actions);
+            y += actions->shape.size.y + heroPad;
+
+            float cardH = y;
+            float cardX = (mWidth - cardW) * 0.5f;
+            float cardY = workY + (workH - cardH) * 0.5f;
+            if (cardY < workY + 24.0f * s)
             {
-                clusterY = workY + 24.0f * s;
+                cardY = workY + 24.0f * s;
             }
-            setBox(title, Rect((mWidth - title->shape.size.x) * 0.5f, clusterY, title->shape.size.x, title->shape.size.y));
-            setBox(hint, Rect((mWidth - hint->shape.size.x) * 0.5f, clusterY + title->shape.size.y + 10.0f * s, hint->shape.size.x, hint->shape.size.y));
-            setBox(actions, Rect((mWidth - actions->shape.size.x) * 0.5f, clusterY + title->shape.size.y + 10.0f * s + hint->shape.size.y + 24.0f * s, actions->shape.size.x, actions->shape.size.y));
-            root->attachChild(title);
-            root->attachChild(hint);
-            root->attachChild(actions);
+            setBox(hero, Rect(cardX, cardY, cardW, cardH));
+            root->attachChild(hero);
             focus = root.get();
         }
         else

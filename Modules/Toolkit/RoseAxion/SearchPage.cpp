@@ -18,10 +18,15 @@ namespace eokas::RoseAxion {
         fillSurface(*this, t.voidBg);
         this->shape.pivot = Vector2(0.0f, 0.0f);
         const float s = hostScale(mHost.scale);
-        auto hint = makeText("Search coming soon", mHost.font, bodyPx(s), t.mute, 280.0f * s, 24.0f * s);
-        hint->layout();
-        setBox(hint, Rect(24.0f * s, 24.0f * s, hint->shape.size.x, hint->shape.size.y));
-        this->attachChild(hint);
+        const float pad = 28.0f * s;
+        auto title = makeText("Search", mHost.font, titleLgPx(s), t.ink, 400.0f * s, 28.0f * s);
+        title->layout();
+        setBox(title, Rect(pad, pad, title->shape.size.x, title->shape.size.y));
+        this->attachChild(title);
+        auto sub = makeText("Full-text search across instances and schemas is coming in a later release.", mHost.font, bodyPx(s), t.mute, 560.0f * s, 20.0f * s);
+        sub->layout();
+        setBox(sub, Rect(pad, pad + title->shape.size.y + 8.0f * s, sub->shape.size.x, sub->shape.size.y));
+        this->attachChild(sub);
     }
 
     void RoseSearchPage::layout()

@@ -324,15 +324,18 @@ namespace eokas::RoseAxion {
             panelY = 16.0f * s;
         }
 
-        auto panel = std::make_shared<PaintPanel>();
+        RoseCardStyle panelStyle;
+        panelStyle.fill = RoseCardFill::Raised;
+        panelStyle.framed = true;
+        auto panel = makeRoseCard(t, panelStyle);
         panel->pickable = true;
-        panel->fill(t.raised);
-        panel->hair = t.hair;
-        panel->framed = true;
         panel->shape.pivot = Vector2(0.0f, 0.0f);
         setBox(panel, Rect(panelX, panelY, panelW, panelH));
 
-        auto header = std::make_shared<PaintPanel>();
+        RoseCardStyle headStyle;
+        headStyle.fill = RoseCardFill::Paper;
+        headStyle.framed = false;
+        auto header = makeRoseCard(t, headStyle);
         header->pickable = false;
         header->fill(t.header);
         header->underline = t.accent;
