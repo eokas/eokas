@@ -1,4 +1,4 @@
-﻿#include "./Document.h"
+#include "./Document.h"
 #include "./BuildinSchema.h"
 
 #include "Base/IO.h"
@@ -146,13 +146,13 @@ namespace eokas::RoseAxion {
 
         bool isOptionsSchema(RoseSchema* schema)
         {
-            return schema != nullptr && schema->is(RoseSchemaType::Options);
+            return schema != nullptr && schema->is(RoseSchemaKind::Options);
         }
 
         bool isMultiOptionsList(RoseSchema* schema)
         {
             return schema != nullptr
-                && schema->is(RoseSchemaType::List)
+                && schema->is(RoseSchemaKind::List)
                 && isOptionsSchema(schema->getElementSchema());
         }
 
@@ -270,12 +270,12 @@ namespace eokas::RoseAxion {
         }
     }
 
-    void TableDocument::markDirty()
+    void RoseDocument::markDirty()
     {
         mDirty = true;
     }
 
-    void TableDocument::createNew()
+    void RoseDocument::createNew()
     {
         mLibrary = std::make_unique<RoseLibrary>("table");
         this->clearActive();
@@ -301,12 +301,12 @@ namespace eokas::RoseAxion {
         this->setStatus(DocStatus::Ready);
     }
 
-    String TableDocument::librarySizeText() const
+    String RoseDocument::librarySizeText() const
     {
         return String::format("Size: %.3f KB", static_cast<double>(mLoadedLibraryBytes) / 1024.0);
     }
 
-    bool TableDocument::load(const String& path)
+    bool RoseDocument::load(const String& path)
     {
         auto next = std::make_unique<RoseLibrary>("table");
         if (!next->load(path))
@@ -345,7 +345,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::save(const String& path)
+    bool RoseDocument::save(const String& path)
     {
         if (!mOpen || mLibrary == nullptr)
         {
@@ -362,7 +362,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::bind()
+    bool RoseDocument::bind()
     {
         mOpen = false;
         this->clearActive();
@@ -388,7 +388,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::ensureSharedSchemas(bool install)
+    bool RoseDocument::ensureSharedSchemas(bool install)
     {
         if (mLibrary == nullptr)
         {
@@ -407,7 +407,7 @@ namespace eokas::RoseAxion {
             RoseSchema* instanceNames = mLibrary->getSchema("InstanceNames");
             if (instanceNames == nullptr)
             {
-                instanceNames = mLibrary->addSchema(RoseSchemaType::List, "InstanceNames");
+                instanceNames = mLibrary->addSchema(RoseSchemaKind::List, "InstanceNames");
                 if (instanceNames == nullptr)
                 {
                     return false;
@@ -418,13 +418,13 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    void TableDocument::clearActive()
+    void RoseDocument::clearActive()
     {
         mActiveSchema = -1;
         mActiveInstance = -1;
     }
 
-    bool TableDocument::isScaffoldingSchemaName(const String& name) const
+    bool RoseDocument::isScaffoldingSchemaName(const String& name) const
     {
         if (name == "None" || name == "InstanceNames")
         {
@@ -433,17 +433,47 @@ namespace eokas::RoseAxion {
         return name.startsWith("Row_") || name.startsWith("Rows_");
     }
 
-    bool TableDocument::isReservedSchemaName(const String& name) const
+    bool RoseDocument::isReservedSchemaName(const String& name) const
     {
         return isBuildinSchema(name) || this->isScaffoldingSchemaName(name);
     }
 
-    bool TableDocument::isUserSchemaName(const String& name) const
+    bool RoseDocument::isUserSchemaName(const String& name) const
     {
         return !name.isEmpty() && !this->isReservedSchemaName(name);
     }
 
-    RoseSchema* TableDocument::userSchemaAt(u32_t index) const
+    bool RoseDocument::removeSchemaByName(const String& name)
+    {
+        if (mLibrary == nullptr)
+        {
+            return false;
+        }
+        if (isBuildinSchema(name))
+        {
+            return false;
+        }
+        return mLibrary->removeSchema(name);
+    }
+
+    bool RoseDocument::renameSchemaByName(const String& from, const String& to)
+    {
+        if (mLibrary == nullptr || from.isEmpty() || to.isEmpty())
+        {
+            return false;
+        }
+        if (isBuildinSchema(from))
+        {
+            return false;
+        }
+        if (this->isReservedSchemaName(to))
+        {
+            return false;
+        }
+        return mLibrary->renameSchema(from, to);
+    }
+
+    RoseSchema* RoseDocument::userSchemaAt(u32_t index) const
     {
         if (mLibrary == nullptr)
         {
@@ -467,7 +497,7 @@ namespace eokas::RoseAxion {
         return nullptr;
     }
 
-    RoseSchema* TableDocument::activeSchema() const
+    RoseSchema* RoseDocument::activeSchema() const
     {
         if (!this->hasActiveSchema())
         {
@@ -476,7 +506,7 @@ namespace eokas::RoseAxion {
         return this->userSchemaAt(this->activeSchemaIndex());
     }
 
-    u32_t TableDocument::userSchemaCount() const
+    u32_t RoseDocument::userSchemaCount() const
     {
         if (mLibrary == nullptr)
         {
@@ -495,14 +525,14 @@ namespace eokas::RoseAxion {
         return seen;
     }
 
-    bool TableDocument::hasActiveSchema() const
+    bool RoseDocument::hasActiveSchema() const
     {
         return mOpen && mLibrary != nullptr && mActiveSchema >= 0
             && static_cast<u32_t>(mActiveSchema) < this->userSchemaCount()
             && this->userSchemaAt(static_cast<u32_t>(mActiveSchema)) != nullptr;
     }
 
-    bool TableDocument::selectSchema(u32_t index)
+    bool RoseDocument::selectSchema(u32_t index)
     {
         if (!mOpen || index >= this->userSchemaCount())
         {
@@ -512,7 +542,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    String TableDocument::schemaName(u32_t index) const
+    String RoseDocument::schemaName(u32_t index) const
     {
         RoseSchema* schema = this->userSchemaAt(index);
         if (schema == nullptr)
@@ -522,17 +552,17 @@ namespace eokas::RoseAxion {
         return schema->name();
     }
 
-    RoseSchemaType TableDocument::schemaType(u32_t index) const
+    RoseSchemaKind RoseDocument::schemaKind(u32_t index) const
     {
         RoseSchema* schema = this->userSchemaAt(index);
         if (schema == nullptr)
         {
-            return RoseSchemaType::None;
+            return RoseSchemaKind::None;
         }
-        return schema->type();
+        return schema->kind();
     }
 
-    String TableDocument::nextNewSchemaName() const
+    String RoseDocument::nextNewSchemaName() const
     {
         for (u32_t number = 1; ; ++number)
         {
@@ -544,7 +574,7 @@ namespace eokas::RoseAxion {
         }
     }
 
-    bool TableDocument::schemaNameTaken(const String& name, int skipIndex) const
+    bool RoseDocument::schemaNameTaken(const String& name, int skipIndex) const
     {
         u32_t count = this->userSchemaCount();
         for (u32_t index = 0; index < count; ++index)
@@ -561,7 +591,7 @@ namespace eokas::RoseAxion {
         return false;
     }
 
-    bool TableDocument::schemaReaches(RoseSchema* start, RoseSchema* target) const
+    bool RoseDocument::schemaReaches(RoseSchema* start, RoseSchema* target) const
     {
         if (start == nullptr || target == nullptr)
         {
@@ -579,11 +609,11 @@ namespace eokas::RoseAxion {
                 return true;
             }
             seen.insert(node);
-            if (node->is(RoseSchemaType::List))
+            if (node->is(RoseSchemaKind::List))
             {
                 return walk(node->getElementSchema());
             }
-            if (node->is(RoseSchemaType::Struct))
+            if (node->is(RoseSchemaKind::Struct))
             {
                 u32_t members = node->getMemberCount();
                 for (u32_t i = 0; i < members; ++i)
@@ -600,7 +630,7 @@ namespace eokas::RoseAxion {
         return walk(start);
     }
 
-    bool TableDocument::wouldCycle(RoseSchema* from, RoseSchema* to) const
+    bool RoseDocument::wouldCycle(RoseSchema* from, RoseSchema* to) const
     {
         if (from == nullptr || to == nullptr)
         {
@@ -609,7 +639,7 @@ namespace eokas::RoseAxion {
         return this->schemaReaches(to, from);
     }
 
-    bool TableDocument::schemaReferenced(RoseSchema* schema) const
+    bool RoseDocument::schemaReferenced(RoseSchema* schema) const
     {
         if (schema == nullptr || mLibrary == nullptr)
         {
@@ -627,11 +657,11 @@ namespace eokas::RoseAxion {
             {
                 continue;
             }
-            if (other->is(RoseSchemaType::List) && other->getElementSchema() == schema)
+            if (other->is(RoseSchemaKind::List) && other->getElementSchema() == schema)
             {
                 return true;
             }
-            if (other->is(RoseSchemaType::Struct))
+            if (other->is(RoseSchemaKind::Struct))
             {
                 u32_t members = other->getMemberCount();
                 for (u32_t m = 0; m < members; ++m)
@@ -647,7 +677,7 @@ namespace eokas::RoseAxion {
         return false;
     }
 
-    String TableDocument::nextMemberName(RoseSchema* schema) const
+    String RoseDocument::nextMemberName(RoseSchema* schema) const
     {
         for (u32_t number = 1; ; ++number)
         {
@@ -659,7 +689,7 @@ namespace eokas::RoseAxion {
         }
     }
 
-    RoseSchema* TableDocument::resolveAssignableType(const String& typeName, RoseSchema* current) const
+    RoseSchema* RoseDocument::resolveAssignableType(const String& typeName, RoseSchema* current) const
     {
         if (mLibrary == nullptr || typeName.isEmpty())
         {
@@ -681,27 +711,27 @@ namespace eokas::RoseAxion {
         return nullptr;
     }
 
-    bool TableDocument::addUserSchema(RoseSchemaType type)
+    bool RoseDocument::addUserSchema(RoseSchemaKind kind)
     {
         if (!mOpen || mLibrary == nullptr)
         {
             this->setStatus(DocStatus::CannotCreateSchema);
             return false;
         }
-        if (type != RoseSchemaType::Struct && type != RoseSchemaType::List
-            && type != RoseSchemaType::Options)
+        if (kind != RoseSchemaKind::Struct && kind != RoseSchemaKind::List
+            && kind != RoseSchemaKind::Options)
         {
             this->setStatus(DocStatus::CannotCreateSchema);
             return false;
         }
         String name = this->nextNewSchemaName();
-        RoseSchema* schema = mLibrary->addSchema(type, name);
+        RoseSchema* schema = mLibrary->addSchema(kind, name);
         if (schema == nullptr)
         {
             this->setStatus(DocStatus::CannotCreateSchema);
             return false;
         }
-        if (type == RoseSchemaType::List)
+        if (kind == RoseSchemaKind::List)
         {
             schema->setElementSchema(mString);
         }
@@ -715,7 +745,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::renameUserSchema(u32_t index, const String& name)
+    bool RoseDocument::renameUserSchema(u32_t index, const String& name)
     {
         if (!mOpen || mLibrary == nullptr || index >= this->userSchemaCount())
         {
@@ -747,7 +777,7 @@ namespace eokas::RoseAxion {
             return false;
         }
         String from = schema->name();
-        if (!mLibrary->renameSchema(from, next))
+        if (!this->renameSchemaByName(from, next))
         {
             this->setStatus(DocStatus::SchemaNameTaken);
             return false;
@@ -757,7 +787,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::deleteUserSchema(u32_t index)
+    bool RoseDocument::deleteUserSchema(u32_t index)
     {
         if (!mOpen || mLibrary == nullptr || index >= this->userSchemaCount())
         {
@@ -774,7 +804,7 @@ namespace eokas::RoseAxion {
             return false;
         }
         String name = schema->name();
-        if (!mLibrary->removeSchema(name))
+        if (!this->removeSchemaByName(name))
         {
             this->setStatus(DocStatus::CannotDeleteSchema);
             return false;
@@ -800,17 +830,17 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    u32_t TableDocument::schemaMemberCount() const
+    u32_t RoseDocument::schemaMemberCount() const
     {
         RoseSchema* schema = this->activeSchema();
-        if (schema == nullptr || !schema->is(RoseSchemaType::Struct))
+        if (schema == nullptr || !schema->is(RoseSchemaKind::Struct))
         {
             return 0;
         }
         return schema->getMemberCount();
     }
 
-    String TableDocument::schemaMemberName(u32_t memberIndex) const
+    String RoseDocument::schemaMemberName(u32_t memberIndex) const
     {
         RoseSchema* schema = this->activeSchema();
         if (schema == nullptr || memberIndex >= schema->getMemberCount())
@@ -825,7 +855,7 @@ namespace eokas::RoseAxion {
         return member->name;
     }
 
-    String TableDocument::schemaMemberTypeName(u32_t memberIndex) const
+    String RoseDocument::schemaMemberTypeName(u32_t memberIndex) const
     {
         RoseSchema* schema = this->activeSchema();
         if (schema == nullptr || memberIndex >= schema->getMemberCount())
@@ -840,10 +870,10 @@ namespace eokas::RoseAxion {
         return member->schema->name();
     }
 
-    bool TableDocument::addSchemaMember()
+    bool RoseDocument::addSchemaMember()
     {
         RoseSchema* schema = this->activeSchema();
-        if (schema == nullptr || !schema->is(RoseSchemaType::Struct) || mString == nullptr)
+        if (schema == nullptr || !schema->is(RoseSchemaKind::Struct) || mString == nullptr)
         {
             return false;
         }
@@ -857,10 +887,10 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::renameSchemaMember(u32_t memberIndex, const String& name)
+    bool RoseDocument::renameSchemaMember(u32_t memberIndex, const String& name)
     {
         RoseSchema* schema = this->activeSchema();
-        if (schema == nullptr || !schema->is(RoseSchemaType::Struct) || memberIndex >= schema->getMemberCount())
+        if (schema == nullptr || !schema->is(RoseSchemaKind::Struct) || memberIndex >= schema->getMemberCount())
         {
             return false;
         }
@@ -890,10 +920,10 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::setSchemaMemberType(u32_t memberIndex, const String& typeName)
+    bool RoseDocument::setSchemaMemberType(u32_t memberIndex, const String& typeName)
     {
         RoseSchema* schema = this->activeSchema();
-        if (schema == nullptr || !schema->is(RoseSchemaType::Struct) || memberIndex >= schema->getMemberCount())
+        if (schema == nullptr || !schema->is(RoseSchemaKind::Struct) || memberIndex >= schema->getMemberCount())
         {
             return false;
         }
@@ -916,10 +946,10 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::moveSchemaMember(u32_t memberIndex, int delta)
+    bool RoseDocument::moveSchemaMember(u32_t memberIndex, int delta)
     {
         RoseSchema* schema = this->activeSchema();
-        if (schema == nullptr || !schema->is(RoseSchemaType::Struct) || delta == 0)
+        if (schema == nullptr || !schema->is(RoseSchemaKind::Struct) || delta == 0)
         {
             return false;
         }
@@ -945,10 +975,10 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::deleteSchemaMember(u32_t memberIndex)
+    bool RoseDocument::deleteSchemaMember(u32_t memberIndex)
     {
         RoseSchema* schema = this->activeSchema();
-        if (schema == nullptr || !schema->is(RoseSchemaType::Struct) || memberIndex >= schema->getMemberCount())
+        if (schema == nullptr || !schema->is(RoseSchemaKind::Struct) || memberIndex >= schema->getMemberCount())
         {
             return false;
         }
@@ -963,10 +993,10 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    String TableDocument::schemaElementTypeName() const
+    String RoseDocument::schemaElementTypeName() const
     {
         RoseSchema* schema = this->activeSchema();
-        if (schema == nullptr || !schema->is(RoseSchemaType::List))
+        if (schema == nullptr || !schema->is(RoseSchemaKind::List))
         {
             return String::empty;
         }
@@ -978,10 +1008,10 @@ namespace eokas::RoseAxion {
         return element->name();
     }
 
-    bool TableDocument::setSchemaElementType(const String& typeName)
+    bool RoseDocument::setSchemaElementType(const String& typeName)
     {
         RoseSchema* schema = this->activeSchema();
-        if (schema == nullptr || !schema->is(RoseSchemaType::List))
+        if (schema == nullptr || !schema->is(RoseSchemaKind::List))
         {
             return false;
         }
@@ -996,7 +1026,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    std::vector<String> TableDocument::schemaAssignableTypeNames() const
+    std::vector<String> RoseDocument::schemaAssignableKindNames() const
     {
         std::vector<String> names;
         if (mLibrary == nullptr)
@@ -1027,7 +1057,7 @@ namespace eokas::RoseAxion {
         return names;
     }
 
-    std::vector<String> TableDocument::columnTypeNames() const
+    std::vector<String> RoseDocument::columnTypeNames() const
     {
         std::vector<String> names;
         for (u32_t i = 0; i < buildinSchemaCount(); ++i)
@@ -1046,17 +1076,17 @@ namespace eokas::RoseAxion {
         return names;
     }
 
-    bool TableDocument::isListType(const String& typeName) const
+    bool RoseDocument::isListType(const String& typeName) const
     {
         if (!this->isNestedColumnType(typeName))
         {
             return false;
         }
         RoseSchema* schema = this->storageForType(typeName);
-        return schema != nullptr && schema->is(RoseSchemaType::List);
+        return schema != nullptr && schema->is(RoseSchemaKind::List);
     }
 
-    NestedField TableDocument::fieldFromStorage(RoseSchema* storage, const String& id, const String& name) const
+    NestedField RoseDocument::fieldFromStorage(RoseSchema* storage, const String& id, const String& name) const
     {
         NestedField field;
         field.id = id;
@@ -1064,14 +1094,14 @@ namespace eokas::RoseAxion {
         field.schemaName = storage != nullptr ? storage->name() : String("String");
         field.kind = this->fieldKindForColumnType(field.schemaName);
         field.options = fieldOptionsFromSchema(optionsSchemaOf(storage));
-        field.nestedStruct = storage != nullptr && storage->is(RoseSchemaType::Struct);
+        field.nestedStruct = storage != nullptr && storage->is(RoseSchemaKind::Struct);
         field.nestedList = this->isListType(field.schemaName);
         return field;
     }
 
-    String TableDocument::displayFromValue(RoseValue* field, const NestedField& info) const
+    String RoseDocument::displayFromValue(RoseValue* field, const NestedField& info) const
     {
-        if (field == nullptr || field->schema == nullptr || field->schema->is(RoseSchemaType::None))
+        if (field == nullptr || field->schema == nullptr || field->schema->is(RoseSchemaKind::None))
         {
             return String::empty;
         }
@@ -1087,17 +1117,17 @@ namespace eokas::RoseAxion {
         {
             return joinSelected(this->labelsFromValue(field, info));
         }
-        if (field->schema->is(RoseSchemaType::Int))
+        if (field->schema->is(RoseSchemaKind::Int))
         {
             i64_t value = 0;
             return mLibrary->get(field, value) ? String::format("%lld", static_cast<long long>(value)) : String::empty;
         }
-        if (field->schema->is(RoseSchemaType::Float))
+        if (field->schema->is(RoseSchemaKind::Float))
         {
             f64_t value = 0;
             return mLibrary->get(field, value) ? String::format("%.15g", value) : String::empty;
         }
-        if (field->schema->is(RoseSchemaType::Bool))
+        if (field->schema->is(RoseSchemaKind::Bool))
         {
             bool value = false;
             if (!mLibrary->get(field, value))
@@ -1138,19 +1168,19 @@ namespace eokas::RoseAxion {
         return value;
     }
 
-    String TableDocument::textFromValue(RoseValue* field, const NestedField& info) const
+    String RoseDocument::textFromValue(RoseValue* field, const NestedField& info) const
     {
         return this->displayFromValue(field, info);
     }
 
-    std::vector<String> TableDocument::labelsFromValue(RoseValue* field, const NestedField& info) const
+    std::vector<String> RoseDocument::labelsFromValue(RoseValue* field, const NestedField& info) const
     {
         std::vector<String> names;
-        if (field == nullptr || field->schema == nullptr || field->schema->is(RoseSchemaType::None))
+        if (field == nullptr || field->schema == nullptr || field->schema->is(RoseSchemaKind::None))
         {
             return {};
         }
-        if (field->schema->is(RoseSchemaType::List))
+        if (field->schema->is(RoseSchemaKind::List))
         {
             u32_t count = mLibrary->count(field);
             for (u32_t index = 0; index < count; ++index)
@@ -1178,7 +1208,7 @@ namespace eokas::RoseAxion {
         return this->filterLabels(labels, info.options);
     }
 
-    RoseValue* TableDocument::makeStoredValue(FieldKind kind, const String& schemaName, const std::vector<FieldOption>& options, const String& text, bool nested)
+    RoseValue* RoseDocument::makeStoredValue(FieldKind kind, const String& schemaName, const std::vector<FieldOption>& options, const String& text, bool nested)
     {
         if (mLibrary == nullptr)
         {
@@ -1242,7 +1272,7 @@ namespace eokas::RoseAxion {
         return made;
     }
 
-    bool TableDocument::writeFieldValue(RoseValue* parent, const NestedHop& hop, const NestedField& info, const String& text)
+    bool RoseDocument::writeFieldValue(RoseValue* parent, const NestedHop& hop, const NestedField& info, const String& text)
     {
         if (parent == nullptr || mLibrary == nullptr)
         {
@@ -1254,10 +1284,10 @@ namespace eokas::RoseAxion {
             return true;
         }
         String trimmed = trimCopy(text);
-        if (!hop.list && parent->schema != nullptr && parent->schema->is(RoseSchemaType::Struct))
+        if (!hop.list && parent->schema != nullptr && parent->schema->is(RoseSchemaKind::Struct))
         {
             RoseValue* slot = this->fieldAt(parent, hop.member);
-            if (slot != nullptr && slot->schema != nullptr && slot->schema->is(RoseSchemaType::None))
+            if (slot != nullptr && slot->schema != nullptr && slot->schema->is(RoseSchemaKind::None))
             {
                 RoseValue* made = this->makeStoredValue(info.kind, info.schemaName, info.options, text, false);
                 if (made == nullptr)
@@ -1266,7 +1296,7 @@ namespace eokas::RoseAxion {
                 }
                 return mLibrary->set(parent, hop.member, made);
             }
-            if (slot != nullptr && slot->schema != nullptr && !slot->schema->is(RoseSchemaType::None))
+            if (slot != nullptr && slot->schema != nullptr && !slot->schema->is(RoseSchemaKind::None))
             {
                 if (trimmed.isEmpty())
                 {
@@ -1277,11 +1307,11 @@ namespace eokas::RoseAxion {
                     }
                     return mLibrary->set(parent, hop.member, none);
                 }
-                if (slot->schema->is(RoseSchemaType::String))
+                if (slot->schema->is(RoseSchemaKind::String))
                 {
                     return mLibrary->set(slot, canonicalText(info.kind, trimmed));
                 }
-                if (slot->schema->is(RoseSchemaType::Int))
+                if (slot->schema->is(RoseSchemaKind::Int))
                 {
                     i64_t number = 0;
                     if (!parseInteger(trimmed, number))
@@ -1290,7 +1320,7 @@ namespace eokas::RoseAxion {
                     }
                     return mLibrary->set(slot, number);
                 }
-                if (slot->schema->is(RoseSchemaType::Float))
+                if (slot->schema->is(RoseSchemaKind::Float))
                 {
                     f64_t number = 0;
                     if (!parseFloat(trimmed, number))
@@ -1299,7 +1329,7 @@ namespace eokas::RoseAxion {
                     }
                     return mLibrary->set(slot, number);
                 }
-                if (slot->schema->is(RoseSchemaType::Bool))
+                if (slot->schema->is(RoseSchemaKind::Bool))
                 {
                     bool flag = false;
                     if (!parseBool(trimmed, flag))
@@ -1322,7 +1352,7 @@ namespace eokas::RoseAxion {
         return mLibrary->set(parent, hop.member, made);
     }
 
-    void TableDocument::writeFieldLabels(RoseValue* parent, const NestedHop& hop, const NestedField& info, const std::vector<String>& labels)
+    void RoseDocument::writeFieldLabels(RoseValue* parent, const NestedHop& hop, const NestedField& info, const std::vector<String>& labels)
     {
         if (parent == nullptr || mLibrary == nullptr)
         {
@@ -1377,15 +1407,15 @@ namespace eokas::RoseAxion {
         }
     }
 
-    std::vector<FieldOption> TableDocument::schemaOptions() const
+    std::vector<FieldOption> RoseDocument::schemaOptions() const
     {
         return fieldOptionsFromSchema(this->activeSchema());
     }
 
-    bool TableDocument::setSchemaOptions(const std::vector<FieldOption>& options)
+    bool RoseDocument::setSchemaOptions(const std::vector<FieldOption>& options)
     {
         RoseSchema* schema = this->activeSchema();
-        if (schema == nullptr || !schema->is(RoseSchemaType::Options))
+        if (schema == nullptr || !schema->is(RoseSchemaKind::Options))
         {
             return false;
         }
@@ -1404,7 +1434,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    FieldKind TableDocument::fieldKindForColumnType(const String& typeName) const
+    FieldKind RoseDocument::fieldKindForColumnType(const String& typeName) const
     {
         String name = canonicalizeColumnType(typeName);
         if (mLibrary != nullptr)
@@ -1425,7 +1455,7 @@ namespace eokas::RoseAxion {
         return fieldKindFromSchemaName(name);
     }
 
-    RoseSchema* TableDocument::storageForType(const String& typeName) const
+    RoseSchema* RoseDocument::storageForType(const String& typeName) const
     {
         String name = canonicalizeColumnType(typeName);
         if (mLibrary == nullptr)
@@ -1436,7 +1466,7 @@ namespace eokas::RoseAxion {
         return schema != nullptr ? schema : mString;
     }
 
-    bool TableDocument::isNestedColumnType(const String& typeName) const
+    bool RoseDocument::isNestedColumnType(const String& typeName) const
     {
         String name = canonicalizeColumnType(typeName);
         if (isBuildinSchema(name))
@@ -1452,20 +1482,20 @@ namespace eokas::RoseAxion {
         {
             return false;
         }
-        return schema->is(RoseSchemaType::Struct) || schema->is(RoseSchemaType::List);
+        return schema->is(RoseSchemaKind::Struct) || schema->is(RoseSchemaKind::List);
     }
 
-    RoseSchema* TableDocument::noneSchema()
+    RoseSchema* RoseDocument::noneSchema()
     {
         RoseSchema* schema = mLibrary->getSchema("None");
         if (schema == nullptr)
         {
-            schema = mLibrary->addSchema(RoseSchemaType::None, "None");
+            schema = mLibrary->addSchema(RoseSchemaKind::None, "None");
         }
         return schema;
     }
 
-    RoseValue* TableDocument::makeNone()
+    RoseValue* RoseDocument::makeNone()
     {
         RoseSchema* none = this->noneSchema();
         RoseValue* made = mLibrary->make(mString);
@@ -1477,13 +1507,13 @@ namespace eokas::RoseAxion {
         return made;
     }
 
-    RoseValue* TableDocument::fieldAt(RoseValue* object, const String& field) const
+    RoseValue* RoseDocument::fieldAt(RoseValue* object, const String& field) const
     {
         if (mLibrary == nullptr || object == nullptr || object->schema == nullptr)
         {
             return nullptr;
         }
-        if (!object->schema->is(RoseSchemaType::Struct))
+        if (!object->schema->is(RoseSchemaKind::Struct))
         {
             return nullptr;
         }
@@ -1497,7 +1527,7 @@ namespace eokas::RoseAxion {
         }
     }
 
-    std::vector<String> TableDocument::filterLabels(const std::vector<String>& labels, const std::vector<FieldOption>& options) const
+    std::vector<String> RoseDocument::filterLabels(const std::vector<String>& labels, const std::vector<FieldOption>& options) const
     {
         std::vector<String> out;
         for (const FieldOption& option : options)
@@ -1514,7 +1544,7 @@ namespace eokas::RoseAxion {
         return out;
     }
 
-    bool TableDocument::ensureInstancesRegistry()
+    bool RoseDocument::ensureInstancesRegistry()
     {
         if (mLibrary == nullptr || mString == nullptr)
         {
@@ -1528,7 +1558,7 @@ namespace eokas::RoseAxion {
         RoseSchema* listSchema = mLibrary->getSchema("InstanceNames");
         if (listSchema == nullptr)
         {
-            listSchema = mLibrary->addSchema(RoseSchemaType::List, "InstanceNames");
+            listSchema = mLibrary->addSchema(RoseSchemaKind::List, "InstanceNames");
             if (listSchema == nullptr)
             {
                 return false;
@@ -1544,12 +1574,12 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::isReservedRootName(const String& name) const
+    bool RoseDocument::isReservedRootName(const String& name) const
     {
         return name == "tables" || name == "instances";
     }
 
-    String TableDocument::instanceKeyAt(u32_t index) const
+    String RoseDocument::instanceKeyAt(u32_t index) const
     {
         if (mLibrary == nullptr || mInstances == nullptr || index >= mLibrary->count(mInstances))
         {
@@ -1563,7 +1593,7 @@ namespace eokas::RoseAxion {
         return key;
     }
 
-    u32_t TableDocument::instanceCount() const
+    u32_t RoseDocument::instanceCount() const
     {
         if (mLibrary == nullptr || mInstances == nullptr)
         {
@@ -1572,18 +1602,18 @@ namespace eokas::RoseAxion {
         return mLibrary->count(mInstances);
     }
 
-    bool TableDocument::hasActiveInstance() const
+    bool RoseDocument::hasActiveInstance() const
     {
         return mOpen && mLibrary != nullptr && mActiveInstance >= 0
             && static_cast<u32_t>(mActiveInstance) < this->instanceCount();
     }
 
-    u32_t TableDocument::activeInstanceIndex() const
+    u32_t RoseDocument::activeInstanceIndex() const
     {
         return mActiveInstance < 0 ? 0 : static_cast<u32_t>(mActiveInstance);
     }
 
-    bool TableDocument::selectInstance(u32_t index)
+    bool RoseDocument::selectInstance(u32_t index)
     {
         if (!mOpen || index >= this->instanceCount())
         {
@@ -1593,12 +1623,12 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    String TableDocument::instanceName(u32_t index) const
+    String RoseDocument::instanceName(u32_t index) const
     {
         return this->instanceKeyAt(index);
     }
 
-    RoseValue* TableDocument::instanceValue(u32_t index) const
+    RoseValue* RoseDocument::instanceValue(u32_t index) const
     {
         if (mLibrary == nullptr)
         {
@@ -1612,7 +1642,7 @@ namespace eokas::RoseAxion {
         return mLibrary->get(key);
     }
 
-    RoseValue* TableDocument::activeInstanceValue() const
+    RoseValue* RoseDocument::activeInstanceValue() const
     {
         if (!this->hasActiveInstance())
         {
@@ -1621,7 +1651,7 @@ namespace eokas::RoseAxion {
         return this->instanceValue(static_cast<u32_t>(mActiveInstance));
     }
 
-    String TableDocument::instanceSchemaName(u32_t index) const
+    String RoseDocument::instanceSchemaName(u32_t index) const
     {
         RoseValue* value = this->instanceValue(index);
         if (value == nullptr || value->schema == nullptr)
@@ -1631,7 +1661,7 @@ namespace eokas::RoseAxion {
         return value->schema->name();
     }
 
-    bool TableDocument::instanceNameTaken(const String& name, int skipIndex) const
+    bool RoseDocument::instanceNameTaken(const String& name, int skipIndex) const
     {
         String next = name.trim();
         if (next.isEmpty() || this->isReservedRootName(next))
@@ -1655,7 +1685,7 @@ namespace eokas::RoseAxion {
         return existing != nullptr && existing != self;
     }
 
-    String TableDocument::nextNewInstanceName() const
+    String RoseDocument::nextNewInstanceName() const
     {
         for (u32_t number = 1; number < 100000; ++number)
         {
@@ -1668,7 +1698,7 @@ namespace eokas::RoseAxion {
         return String("Instance");
     }
 
-    bool TableDocument::addInstance(const String& schemaName)
+    bool RoseDocument::addInstance(const String& schemaName)
     {
         if (!mOpen || mLibrary == nullptr || !this->ensureInstancesRegistry())
         {
@@ -1700,7 +1730,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::renameInstance(u32_t index, const String& name)
+    bool RoseDocument::renameInstance(u32_t index, const String& name)
     {
         if (!mOpen || mLibrary == nullptr || index >= this->instanceCount())
         {
@@ -1739,7 +1769,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::deleteInstance(u32_t index)
+    bool RoseDocument::deleteInstance(u32_t index)
     {
         if (!mOpen || mLibrary == nullptr || index >= this->instanceCount())
         {
@@ -1769,7 +1799,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    NestedField TableDocument::instanceRootField() const
+    NestedField RoseDocument::instanceRootField() const
     {
         RoseValue* value = this->activeInstanceValue();
         if (value == nullptr || value->schema == nullptr)
@@ -1779,7 +1809,7 @@ namespace eokas::RoseAxion {
         return this->fieldFromStorage(value->schema, String::empty, String::empty);
     }
 
-    String TableDocument::instanceText() const
+    String RoseDocument::instanceText() const
     {
         RoseValue* value = this->activeInstanceValue();
         if (value == nullptr)
@@ -1790,7 +1820,7 @@ namespace eokas::RoseAxion {
         return this->textFromValue(value, info);
     }
 
-    bool TableDocument::setInstanceText(const String& text)
+    bool RoseDocument::setInstanceText(const String& text)
     {
         RoseValue* root = this->activeInstanceValue();
         if (!mOpen || root == nullptr || mLibrary == nullptr || root->schema == nullptr)
@@ -1835,15 +1865,15 @@ namespace eokas::RoseAxion {
         String before = this->instanceText();
         if (trimmed.isEmpty())
         {
-            if (root->schema->is(RoseSchemaType::Int))
+            if (root->schema->is(RoseSchemaKind::Int))
             {
                 mLibrary->set(root, static_cast<i64_t>(0));
             }
-            else if (root->schema->is(RoseSchemaType::Float))
+            else if (root->schema->is(RoseSchemaKind::Float))
             {
                 mLibrary->set(root, static_cast<f64_t>(0));
             }
-            else if (root->schema->is(RoseSchemaType::Bool))
+            else if (root->schema->is(RoseSchemaKind::Bool))
             {
                 mLibrary->set(root, false);
             }
@@ -1881,7 +1911,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    std::vector<String> TableDocument::instanceLabels() const
+    std::vector<String> RoseDocument::instanceLabels() const
     {
         RoseValue* value = this->activeInstanceValue();
         if (value == nullptr)
@@ -1891,7 +1921,7 @@ namespace eokas::RoseAxion {
         return this->labelsFromValue(value, this->instanceRootField());
     }
 
-    bool TableDocument::setInstanceLabels(const std::vector<String>& labels)
+    bool RoseDocument::setInstanceLabels(const std::vector<String>& labels)
     {
         RoseValue* root = this->activeInstanceValue();
         if (!mOpen || root == nullptr || mLibrary == nullptr)
@@ -1914,7 +1944,7 @@ namespace eokas::RoseAxion {
             this->markDirty();
             return true;
         }
-        if (info.kind != FieldKind::MultiOption || root->schema == nullptr || !root->schema->is(RoseSchemaType::List))
+        if (info.kind != FieldKind::MultiOption || root->schema == nullptr || !root->schema->is(RoseSchemaKind::List))
         {
             return false;
         }
@@ -1939,7 +1969,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    RoseSchema* TableDocument::instanceSchemaAtPath(const std::vector<NestedHop>& path) const
+    RoseSchema* RoseDocument::instanceSchemaAtPath(const std::vector<NestedHop>& path) const
     {
         RoseValue* value = this->activeInstanceValue();
         if (value == nullptr || value->schema == nullptr)
@@ -1955,14 +1985,14 @@ namespace eokas::RoseAxion {
             }
             if (hop.list)
             {
-                if (!schema->is(RoseSchemaType::List))
+                if (!schema->is(RoseSchemaKind::List))
                 {
                     return nullptr;
                 }
                 schema = schema->getElementSchema();
                 continue;
             }
-            if (!schema->is(RoseSchemaType::Struct))
+            if (!schema->is(RoseSchemaKind::Struct))
             {
                 return nullptr;
             }
@@ -1976,7 +2006,7 @@ namespace eokas::RoseAxion {
         return schema;
     }
 
-    NestedField TableDocument::instanceLeafAtPath(const std::vector<NestedHop>& path) const
+    NestedField RoseDocument::instanceLeafAtPath(const std::vector<NestedHop>& path) const
     {
         if (path.empty())
         {
@@ -1991,7 +2021,7 @@ namespace eokas::RoseAxion {
         const NestedHop& hop = path.back();
         if (hop.list)
         {
-            if (!parentSchema->is(RoseSchemaType::List))
+            if (!parentSchema->is(RoseSchemaKind::List))
             {
                 return NestedField();
             }
@@ -2000,7 +2030,7 @@ namespace eokas::RoseAxion {
             field.listItem = true;
             return field;
         }
-        if (!parentSchema->is(RoseSchemaType::Struct))
+        if (!parentSchema->is(RoseSchemaKind::Struct))
         {
             return NestedField();
         }
@@ -2012,7 +2042,7 @@ namespace eokas::RoseAxion {
         return this->fieldFromStorage(member->schema, member->name, member->name);
     }
 
-    RoseValue* TableDocument::instanceValueAtPath(const std::vector<NestedHop>& path) const
+    RoseValue* RoseDocument::instanceValueAtPath(const std::vector<NestedHop>& path) const
     {
         RoseValue* current = this->activeInstanceValue();
         if (current == nullptr)
@@ -2027,7 +2057,7 @@ namespace eokas::RoseAxion {
             }
             if (hop.list)
             {
-                if (current->schema == nullptr || !current->schema->is(RoseSchemaType::List))
+                if (current->schema == nullptr || !current->schema->is(RoseSchemaKind::List))
                 {
                     return nullptr;
                 }
@@ -2046,7 +2076,7 @@ namespace eokas::RoseAxion {
         return current;
     }
 
-    RoseValue* TableDocument::instanceEnsureAtPath(const std::vector<NestedHop>& path)
+    RoseValue* RoseDocument::instanceEnsureAtPath(const std::vector<NestedHop>& path)
     {
         RoseValue* root = this->activeInstanceValue();
         if (!mOpen || root == nullptr || root->schema == nullptr || mLibrary == nullptr)
@@ -2060,7 +2090,7 @@ namespace eokas::RoseAxion {
                 return nullptr;
             }
             RoseValue* slot = this->fieldAt(parent, field);
-            if (slot == nullptr || slot->schema == nullptr || slot->schema->is(RoseSchemaType::None)
+            if (slot == nullptr || slot->schema == nullptr || slot->schema->is(RoseSchemaKind::None)
                 || slot->schema != want)
             {
                 RoseValue* made = mLibrary->make(want);
@@ -2083,7 +2113,7 @@ namespace eokas::RoseAxion {
             }
             if (hop.list)
             {
-                if (!walk->is(RoseSchemaType::List))
+                if (!walk->is(RoseSchemaKind::List))
                 {
                     return nullptr;
                 }
@@ -2097,7 +2127,7 @@ namespace eokas::RoseAxion {
                 {
                     item = nullptr;
                 }
-                if (item == nullptr || item->schema == nullptr || item->schema->is(RoseSchemaType::None)
+                if (item == nullptr || item->schema == nullptr || item->schema->is(RoseSchemaKind::None)
                     || item->schema != element)
                 {
                     RoseValue* made = mLibrary->make(element);
@@ -2127,7 +2157,7 @@ namespace eokas::RoseAxion {
                 walk = element;
                 continue;
             }
-            if (!walk->is(RoseSchemaType::Struct))
+            if (!walk->is(RoseSchemaKind::Struct))
             {
                 return nullptr;
             }
@@ -2142,7 +2172,7 @@ namespace eokas::RoseAxion {
         return current;
     }
 
-    RoseValue* TableDocument::instanceEnsureParentAtPath(const std::vector<NestedHop>& path)
+    RoseValue* RoseDocument::instanceEnsureParentAtPath(const std::vector<NestedHop>& path)
     {
         if (path.empty())
         {
@@ -2152,20 +2182,20 @@ namespace eokas::RoseAxion {
         return this->instanceEnsureAtPath(parent);
     }
 
-    u32_t TableDocument::instanceStructMemberCount() const
+    u32_t RoseDocument::instanceStructMemberCount() const
     {
         RoseValue* value = this->activeInstanceValue();
-        if (value == nullptr || value->schema == nullptr || !value->schema->is(RoseSchemaType::Struct))
+        if (value == nullptr || value->schema == nullptr || !value->schema->is(RoseSchemaKind::Struct))
         {
             return 0;
         }
         return value->schema->getMemberCount();
     }
 
-    NestedField TableDocument::instanceStructMember(u32_t memberIndex) const
+    NestedField RoseDocument::instanceStructMember(u32_t memberIndex) const
     {
         RoseValue* value = this->activeInstanceValue();
-        if (value == nullptr || value->schema == nullptr || !value->schema->is(RoseSchemaType::Struct)
+        if (value == nullptr || value->schema == nullptr || !value->schema->is(RoseSchemaKind::Struct)
             || memberIndex >= value->schema->getMemberCount())
         {
             return NestedField();
@@ -2178,20 +2208,20 @@ namespace eokas::RoseAxion {
         return this->fieldFromStorage(member->schema, member->name, member->name);
     }
 
-    u32_t TableDocument::instanceNestedFieldCount(const std::vector<NestedHop>& path) const
+    u32_t RoseDocument::instanceNestedFieldCount(const std::vector<NestedHop>& path) const
     {
         RoseSchema* schema = this->instanceSchemaAtPath(path);
-        if (schema == nullptr || !schema->is(RoseSchemaType::Struct))
+        if (schema == nullptr || !schema->is(RoseSchemaKind::Struct))
         {
             return 0;
         }
         return schema->getMemberCount();
     }
 
-    NestedField TableDocument::instanceNestedField(const std::vector<NestedHop>& path, u32_t index) const
+    NestedField RoseDocument::instanceNestedField(const std::vector<NestedHop>& path, u32_t index) const
     {
         RoseSchema* schema = this->instanceSchemaAtPath(path);
-        if (schema == nullptr || !schema->is(RoseSchemaType::Struct) || index >= schema->getMemberCount())
+        if (schema == nullptr || !schema->is(RoseSchemaKind::Struct) || index >= schema->getMemberCount())
         {
             return NestedField();
         }
@@ -2203,27 +2233,27 @@ namespace eokas::RoseAxion {
         return this->fieldFromStorage(member->schema, member->name, member->name);
     }
 
-    NestedField TableDocument::instanceNestedListElement(const std::vector<NestedHop>& path) const
+    NestedField RoseDocument::instanceNestedListElement(const std::vector<NestedHop>& path) const
     {
         RoseSchema* schema = this->instanceSchemaAtPath(path);
-        if (schema == nullptr || !schema->is(RoseSchemaType::List))
+        if (schema == nullptr || !schema->is(RoseSchemaKind::List))
         {
             return NestedField();
         }
         return this->fieldFromStorage(schema->getElementSchema(), String::empty, String::empty);
     }
 
-    u32_t TableDocument::instanceNestedListCount(const std::vector<NestedHop>& path) const
+    u32_t RoseDocument::instanceNestedListCount(const std::vector<NestedHop>& path) const
     {
         RoseValue* list = this->instanceValueAtPath(path);
-        if (list == nullptr || list->schema == nullptr || !list->schema->is(RoseSchemaType::List))
+        if (list == nullptr || list->schema == nullptr || !list->schema->is(RoseSchemaKind::List))
         {
             return 0;
         }
         return mLibrary->count(list);
     }
 
-    String TableDocument::instanceStructText(const std::vector<NestedHop>& path) const
+    String RoseDocument::instanceStructText(const std::vector<NestedHop>& path) const
     {
         if (path.empty())
         {
@@ -2232,7 +2262,7 @@ namespace eokas::RoseAxion {
         return this->textFromValue(this->instanceValueAtPath(path), this->instanceLeafAtPath(path));
     }
 
-    bool TableDocument::setInstanceStructText(const std::vector<NestedHop>& path, const String& text)
+    bool RoseDocument::setInstanceStructText(const std::vector<NestedHop>& path, const String& text)
     {
         if (!mOpen || path.empty())
         {
@@ -2256,7 +2286,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    std::vector<String> TableDocument::instanceStructLabels(const std::vector<NestedHop>& path) const
+    std::vector<String> RoseDocument::instanceStructLabels(const std::vector<NestedHop>& path) const
     {
         if (path.empty())
         {
@@ -2265,7 +2295,7 @@ namespace eokas::RoseAxion {
         return this->labelsFromValue(this->instanceValueAtPath(path), this->instanceLeafAtPath(path));
     }
 
-    bool TableDocument::setInstanceStructLabels(const std::vector<NestedHop>& path, const std::vector<String>& labels)
+    bool RoseDocument::setInstanceStructLabels(const std::vector<NestedHop>& path, const std::vector<String>& labels)
     {
         if (!mOpen || path.empty())
         {
@@ -2282,10 +2312,10 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::instanceStructListInsert(const std::vector<NestedHop>& path, u32_t index)
+    bool RoseDocument::instanceStructListInsert(const std::vector<NestedHop>& path, u32_t index)
     {
         RoseSchema* schema = this->instanceSchemaAtPath(path);
-        if (schema == nullptr || !schema->is(RoseSchemaType::List))
+        if (schema == nullptr || !schema->is(RoseSchemaKind::List))
         {
             return false;
         }
@@ -2317,10 +2347,10 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::instanceStructListRemove(const std::vector<NestedHop>& path, u32_t index)
+    bool RoseDocument::instanceStructListRemove(const std::vector<NestedHop>& path, u32_t index)
     {
         RoseValue* list = this->instanceValueAtPath(path);
-        if (list == nullptr || list->schema == nullptr || !list->schema->is(RoseSchemaType::List))
+        if (list == nullptr || list->schema == nullptr || !list->schema->is(RoseSchemaKind::List))
         {
             return false;
         }
@@ -2333,20 +2363,20 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    u32_t TableDocument::instanceListCount() const
+    u32_t RoseDocument::instanceListCount() const
     {
         RoseValue* value = this->activeInstanceValue();
-        if (value == nullptr || value->schema == nullptr || !value->schema->is(RoseSchemaType::List))
+        if (value == nullptr || value->schema == nullptr || !value->schema->is(RoseSchemaKind::List))
         {
             return 0;
         }
         return mLibrary->count(value);
     }
 
-    bool TableDocument::instanceListInsert(u32_t index)
+    bool RoseDocument::instanceListInsert(u32_t index)
     {
         RoseValue* root = this->activeInstanceValue();
-        if (!mOpen || root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaType::List)
+        if (!mOpen || root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaKind::List)
             || mLibrary == nullptr)
         {
             return false;
@@ -2374,10 +2404,10 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    bool TableDocument::instanceListRemove(u32_t index)
+    bool RoseDocument::instanceListRemove(u32_t index)
     {
         RoseValue* root = this->activeInstanceValue();
-        if (root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaType::List))
+        if (root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaKind::List))
         {
             return false;
         }
@@ -2390,10 +2420,10 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    u32_t TableDocument::instanceListColumnCount() const
+    u32_t RoseDocument::instanceListColumnCount() const
     {
         RoseValue* root = this->activeInstanceValue();
-        if (root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaType::List))
+        if (root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaKind::List))
         {
             return 0;
         }
@@ -2402,17 +2432,17 @@ namespace eokas::RoseAxion {
         {
             return 0;
         }
-        if (element->is(RoseSchemaType::Struct))
+        if (element->is(RoseSchemaKind::Struct))
         {
             return element->getMemberCount();
         }
         return 1;
     }
 
-    NestedField TableDocument::instanceListColumn(u32_t col) const
+    NestedField RoseDocument::instanceListColumn(u32_t col) const
     {
         RoseValue* root = this->activeInstanceValue();
-        if (root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaType::List))
+        if (root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaKind::List))
         {
             return NestedField();
         }
@@ -2421,7 +2451,7 @@ namespace eokas::RoseAxion {
         {
             return NestedField();
         }
-        if (element->is(RoseSchemaType::Struct))
+        if (element->is(RoseSchemaKind::Struct))
         {
             if (col >= element->getMemberCount())
             {
@@ -2441,7 +2471,7 @@ namespace eokas::RoseAxion {
         return this->fieldFromStorage(element, String::empty, String("Value"));
     }
 
-    String TableDocument::instanceListCellText(u32_t row, u32_t col) const
+    String RoseDocument::instanceListCellText(u32_t row, u32_t col) const
     {
         RoseValue* root = this->activeInstanceValue();
         if (root == nullptr || row >= this->instanceListCount())
@@ -2463,7 +2493,7 @@ namespace eokas::RoseAxion {
             return String::empty;
         }
         RoseSchema* element = root->schema->getElementSchema();
-        if (element != nullptr && element->is(RoseSchemaType::Struct))
+        if (element != nullptr && element->is(RoseSchemaKind::Struct))
         {
             if (col >= element->getMemberCount())
             {
@@ -2480,10 +2510,10 @@ namespace eokas::RoseAxion {
         return this->textFromValue(item, info);
     }
 
-    bool TableDocument::setInstanceListCellText(u32_t row, u32_t col, const String& text)
+    bool RoseDocument::setInstanceListCellText(u32_t row, u32_t col, const String& text)
     {
         RoseValue* root = this->activeInstanceValue();
-        if (!mOpen || root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaType::List)
+        if (!mOpen || root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaKind::List)
             || row >= this->instanceListCount())
         {
             return false;
@@ -2503,7 +2533,7 @@ namespace eokas::RoseAxion {
         }
         RoseSchema* element = root->schema->getElementSchema();
         NestedField info = this->instanceListColumn(col);
-        if (element != nullptr && element->is(RoseSchemaType::Struct))
+        if (element != nullptr && element->is(RoseSchemaKind::Struct))
         {
             if (col >= element->getMemberCount())
             {
@@ -2514,7 +2544,7 @@ namespace eokas::RoseAxion {
             {
                 return false;
             }
-            if (item->schema == nullptr || item->schema->is(RoseSchemaType::None) || item->schema != element)
+            if (item->schema == nullptr || item->schema->is(RoseSchemaKind::None) || item->schema != element)
             {
                 RoseValue* made = mLibrary->make(element);
                 if (made == nullptr)
@@ -2545,7 +2575,7 @@ namespace eokas::RoseAxion {
         return true;
     }
 
-    std::vector<String> TableDocument::instanceListCellLabels(u32_t row, u32_t col) const
+    std::vector<String> RoseDocument::instanceListCellLabels(u32_t row, u32_t col) const
     {
         RoseValue* root = this->activeInstanceValue();
         if (root == nullptr || row >= this->instanceListCount())
@@ -2567,7 +2597,7 @@ namespace eokas::RoseAxion {
             return {};
         }
         RoseSchema* element = root->schema->getElementSchema();
-        if (element != nullptr && element->is(RoseSchemaType::Struct))
+        if (element != nullptr && element->is(RoseSchemaKind::Struct))
         {
             if (col >= element->getMemberCount())
             {
@@ -2584,10 +2614,10 @@ namespace eokas::RoseAxion {
         return this->labelsFromValue(item, info);
     }
 
-    bool TableDocument::setInstanceListCellLabels(u32_t row, u32_t col, const std::vector<String>& labels)
+    bool RoseDocument::setInstanceListCellLabels(u32_t row, u32_t col, const std::vector<String>& labels)
     {
         RoseValue* root = this->activeInstanceValue();
-        if (!mOpen || root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaType::List)
+        if (!mOpen || root == nullptr || root->schema == nullptr || !root->schema->is(RoseSchemaKind::List)
             || row >= this->instanceListCount())
         {
             return false;
@@ -2607,7 +2637,7 @@ namespace eokas::RoseAxion {
         }
         RoseSchema* element = root->schema->getElementSchema();
         NestedField info = this->instanceListColumn(col);
-        if (element != nullptr && element->is(RoseSchemaType::Struct))
+        if (element != nullptr && element->is(RoseSchemaKind::Struct))
         {
             if (col >= element->getMemberCount())
             {
@@ -2618,7 +2648,7 @@ namespace eokas::RoseAxion {
             {
                 return false;
             }
-            if (item->schema == nullptr || item->schema->is(RoseSchemaType::None) || item->schema != element)
+            if (item->schema == nullptr || item->schema->is(RoseSchemaKind::None) || item->schema != element)
             {
                 RoseValue* made = mLibrary->make(element);
                 if (made == nullptr)

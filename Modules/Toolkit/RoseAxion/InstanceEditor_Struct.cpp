@@ -79,7 +79,7 @@ namespace eokas::RoseAxion {
 
     }
 
-    void RoseInstanceEditor_Struct::bind(TableDocument& doc, const Host& host)
+    void RoseInstanceEditor_Struct::bind(RoseDocument& doc, const Host& host)
     {
         mDoc = &doc;
         mHost = host;

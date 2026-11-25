@@ -29,7 +29,7 @@ namespace eokas::RoseAxion {
             float* sharedOutlinerW = nullptr;
         };
 
-        void bind(TableDocument& doc, const Host& host);
+        void bind(RoseDocument& doc, const Host& host);
         void setOverlay(UIWidget* overlay);
         void reset();
         void resetOutliner();
@@ -57,7 +57,7 @@ namespace eokas::RoseAxion {
         RoseInstanceDesigner::Host designerHost() const;
         RoseInstanceOutliner::Host outlinerHost() const;
 
-        TableDocument* mDoc = nullptr;
+        RoseDocument* mDoc = nullptr;
         Host mHost;
         std::shared_ptr<RoseInstanceOutliner> mOutliner;
         std::shared_ptr<RoseInstanceDesigner> mDesigner;

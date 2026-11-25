@@ -43,7 +43,7 @@ namespace eokas::RoseAxion {
             TemporalParts date;
         };
 
-        void bind(TableDocument& doc, const Host& host);
+        void bind(RoseDocument& doc, const Host& host);
         void setOverlay(UIWidget* overlay);
         void reset();
         void rebuild();
@@ -69,7 +69,7 @@ namespace eokas::RoseAxion {
         void commitScalarBool(bool value);
         void commitScalarLabels(const std::vector<String>& labels);
 
-        TableDocument* mDoc = nullptr;
+        RoseDocument* mDoc = nullptr;
         Host mHost;
         UIView* mView = nullptr;
         UIWidget* mFocus = nullptr;

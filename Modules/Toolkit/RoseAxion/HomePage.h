@@ -23,7 +23,7 @@ namespace eokas::RoseAxion {
             std::function<void(EditorPage)> selectPage;
         };
 
-        void bind(TableDocument& doc, const Host& host);
+        void bind(RoseDocument& doc, const Host& host);
         void reset();
         void rebuild();
         void layout() override;
@@ -39,7 +39,7 @@ namespace eokas::RoseAxion {
         String documentTitle() const;
         String documentSubtitle() const;
 
-        TableDocument* mDoc = nullptr;
+        RoseDocument* mDoc = nullptr;
         Host mHost;
         UIWidget* mBackdrop = nullptr;
         UIView* mView = nullptr;

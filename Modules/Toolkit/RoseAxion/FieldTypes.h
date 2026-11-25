@@ -1,4 +1,4 @@
-﻿#ifndef _EOKAS_ROSE_AXION_FIELD_TYPES_H_
+#ifndef _EOKAS_ROSE_AXION_FIELD_TYPES_H_
 #define _EOKAS_ROSE_AXION_FIELD_TYPES_H_
 
 #include "./Header.h"
@@ -42,7 +42,7 @@ namespace eokas::RoseAxion {
     FieldKind fieldKindFromSchemaName(const String& name);
     String canonicalizeColumnType(const String& stored);
     String schemaLabel(const String& schemaName);
-    const char* schemaTypeLabel(RoseSchemaType type);
+    const char* schemaKindLabel(RoseSchemaKind type);
     String fontWarmupText();
 
     String trimCopy(const String& text);

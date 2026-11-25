@@ -40,7 +40,7 @@ namespace eokas::RoseAxion {
             TemporalParts date;
         };
 
-        void bind(TableDocument& doc, const Host& host);
+        void bind(RoseDocument& doc, const Host& host);
         void setOverlay(UIWidget* overlay);
         void reset();
         void rebuild();
@@ -69,7 +69,7 @@ namespace eokas::RoseAxion {
         void beginValueEdit(ValueEditState::Kind kind, const std::vector<NestedHop>& path, const NestedField& info, const String& shown);
         bool editingField(ValueEditState::Kind kind, const std::vector<NestedHop>& path) const;
 
-        TableDocument* mDoc = nullptr;
+        RoseDocument* mDoc = nullptr;
         Host mHost;
         UIView* mView = nullptr;
         UIWidget* mFocus = nullptr;

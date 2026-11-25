@@ -31,7 +31,7 @@ namespace eokas::RoseAxion {
             UIWidget* overlay = nullptr;
         };
 
-        void bind(TableDocument& doc, const Host& host);
+        void bind(RoseDocument& doc, const Host& host);
         void setOverlay(UIWidget* overlay);
         void reset();
         void rebuild();
@@ -65,7 +65,7 @@ namespace eokas::RoseAxion {
         bool isReadOnlyColumn(u32_t col) const;
         void clearOverlayEditors();
 
-        TableDocument* mDoc = nullptr;
+        RoseDocument* mDoc = nullptr;
         Host mHost;
         UIView* mView = nullptr;
         UITable* mTable = nullptr;

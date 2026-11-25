@@ -7,7 +7,7 @@
 
 namespace eokas::RoseAxion {
 
-    void RoseSchemaPage::bind(TableDocument& doc, const Host& host)
+    void RoseSchemaPage::bind(RoseDocument& doc, const Host& host)
     {
         mDoc = &doc;
         mHost = host;

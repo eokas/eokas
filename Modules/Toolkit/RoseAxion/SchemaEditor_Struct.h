@@ -3,7 +3,7 @@
 
 #include "./Document.h"
 #include "./Host.h"
-#include "./SchemaTypeDrop.h"
+#include "./SchemaKindDrop.h"
 
 #include "UI/UIWidget.h"
 
@@ -21,7 +21,7 @@ namespace eokas::RoseAxion {
             UIWidget* overlay = nullptr;
         };
 
-        void bind(TableDocument& doc, const Host& host);
+        void bind(RoseDocument& doc, const Host& host);
         void setOverlay(UIWidget* overlay);
         void reset();
         void rebuild();
@@ -40,13 +40,13 @@ namespace eokas::RoseAxion {
         void applyMemberType(u32_t memberIndex, const String& typeName);
         void detachTypeMenu();
 
-        TableDocument* mDoc = nullptr;
+        RoseDocument* mDoc = nullptr;
         Host mHost;
         UIView* mView = nullptr;
         UIWidget* mFocus = nullptr;
         UIWidget* mOverlay = nullptr;
-        RoseSchemaTypeMenu mTypeMenu;
-        int mTypeIndex = -2;
+        RoseSchemaKindMenu mKindMenu;
+        int mKindIndex = -2;
         int mRenameIndex = -1;
         int mFocusMemberIndex = -1;
         String mRenameSeed;

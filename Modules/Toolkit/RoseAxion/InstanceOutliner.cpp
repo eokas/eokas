@@ -12,7 +12,7 @@
 
 namespace eokas::RoseAxion {
 
-    void RoseInstanceOutliner::bind(TableDocument& doc, const Host& host)
+    void RoseInstanceOutliner::bind(RoseDocument& doc, const Host& host)
     {
         mDoc = &doc;
         mHost = host;

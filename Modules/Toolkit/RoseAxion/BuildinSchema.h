@@ -1,4 +1,4 @@
-﻿#ifndef _EOKAS_ROSE_AXION_BUILDIN_SCHEMA_H_
+#ifndef _EOKAS_ROSE_AXION_BUILDIN_SCHEMA_H_
 #define _EOKAS_ROSE_AXION_BUILDIN_SCHEMA_H_
 
 #include "./Header.h"
@@ -9,14 +9,14 @@ namespace eokas::RoseAxion {
 
     struct BuildinSchema
     {
-        RoseSchemaType type;
+        RoseSchemaKind kind;
         const char* name;
     };
 
     bool isBuildinSchema(const String& name);
     u32_t buildinSchemaCount();
     const char* buildinSchemaName(u32_t index);
-    RoseSchemaType buildinSchemaType(u32_t index);
+    RoseSchemaKind buildinSchemaKind(u32_t index);
     bool ensureBuildinSchemas(RoseLibrary& library);
 
 }

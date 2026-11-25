@@ -1,11 +1,13 @@
-﻿#include "Unit.h"
+#include "Unit.h"
 #include "Rose/RoseSchema.h"
 #include "Rose/RoseValue.h"
+#include "RoseTestUtil.h"
 
 using namespace eokas;
 
 EOKAS_TEST_CASE(value_heap_primitives) {
     RoseSchemaHeap schemas;
+    seedPrimitiveSchemas(schemas);
     RoseValueHeap values(schemas);
 
     RoseValue* flt = values.make(3.5);
@@ -46,12 +48,13 @@ EOKAS_TEST_CASE(value_heap_primitives) {
 
 EOKAS_TEST_CASE(value_heap_schema_dependency) {
     RoseSchemaHeap schemas;
+    seedPrimitiveSchemas(schemas);
     RoseValueHeap values(schemas);
     RoseSchema* text = schemas.get("String");
     RoseSchema* integer = schemas.get("Int");
-    RoseSchema* orphan = schemas.add(RoseSchemaType::Struct, "Orphan");
+    RoseSchema* orphan = schemas.add(RoseSchemaKind::Struct, "Orphan");
 
-    RoseSchema* row = schemas.add(RoseSchemaType::Struct, "Row");
+    RoseSchema* row = schemas.add(RoseSchemaKind::Struct, "Row");
     row->addMember("name", text);
     row->addMember("age", integer);
 
@@ -62,7 +65,7 @@ EOKAS_TEST_CASE(value_heap_schema_dependency) {
     EOKAS_EXPECT(!values.doesValueDependOnSchema(record, orphan));
     EOKAS_EXPECT(!values.doesValueDependOnSchema(record, nullptr));
 
-    RoseSchema* nums = schemas.add(RoseSchemaType::List, "Nums");
+    RoseSchema* nums = schemas.add(RoseSchemaKind::List, "Nums");
     nums->setElementSchema(integer);
     RoseValue* list = values.make(nums);
     RoseValue* n = values.make(1);

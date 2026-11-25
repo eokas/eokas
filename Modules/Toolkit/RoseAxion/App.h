@@ -72,7 +72,7 @@ namespace eokas::RoseAxion {
         float mScale = 1.0f;
         bool mRebuild = true;
         bool mRebuildingUi = false;
-        TableDocument mDoc;
+        RoseDocument mDoc;
         std::shared_ptr<RoseEditor> mEditor;
 
         ConfirmKind mConfirm = ConfirmKind::None;

@@ -1,22 +1,22 @@
-﻿#include "./BuildinSchema.h"
+#include "./BuildinSchema.h"
 
 namespace eokas::RoseAxion {
 
     namespace {
 
         const BuildinSchema kBuildinSchemas[] = {
-            { RoseSchemaType::Int, "Int" },
-            { RoseSchemaType::Float, "Float" },
-            { RoseSchemaType::Bool, "Bool" },
-            { RoseSchemaType::String, "String" },
-            { RoseSchemaType::String, "Date" },
-            { RoseSchemaType::String, "Time" },
-            { RoseSchemaType::String, "DateTime" },
-            { RoseSchemaType::String, "URL" },
-            { RoseSchemaType::String, "Email" },
-            { RoseSchemaType::String, "Color" },
-            { RoseSchemaType::String, "FilePath" },
-            { RoseSchemaType::String, "FolderPath" },
+            { RoseSchemaKind::Int, "Int" },
+            { RoseSchemaKind::Float, "Float" },
+            { RoseSchemaKind::Bool, "Bool" },
+            { RoseSchemaKind::String, "String" },
+            { RoseSchemaKind::String, "Date" },
+            { RoseSchemaKind::String, "Time" },
+            { RoseSchemaKind::String, "DateTime" },
+            { RoseSchemaKind::String, "URL" },
+            { RoseSchemaKind::String, "Email" },
+            { RoseSchemaKind::String, "Color" },
+            { RoseSchemaKind::String, "FilePath" },
+            { RoseSchemaKind::String, "FolderPath" },
         };
 
         const u32_t kBuildinSchemaCount = static_cast<u32_t>(sizeof(kBuildinSchemas) / sizeof(kBuildinSchemas[0]));
@@ -49,13 +49,13 @@ namespace eokas::RoseAxion {
         return kBuildinSchemas[index].name;
     }
 
-    RoseSchemaType buildinSchemaType(u32_t index)
+    RoseSchemaKind buildinSchemaKind(u32_t index)
     {
         if (index >= kBuildinSchemaCount)
         {
-            return RoseSchemaType::None;
+            return RoseSchemaKind::None;
         }
-        return kBuildinSchemas[index].type;
+        return kBuildinSchemas[index].kind;
     }
 
     bool ensureBuildinSchemas(RoseLibrary& library)
@@ -66,9 +66,9 @@ namespace eokas::RoseAxion {
             RoseSchema* schema = library.getSchema(item.name);
             if (schema == nullptr)
             {
-                schema = library.addSchema(item.type, String(item.name));
+                schema = library.addSchema(item.kind, String(item.name));
             }
-            if (schema == nullptr || schema->type() != item.type)
+            if (schema == nullptr || schema->kind() != item.kind)
             {
                 return false;
             }

@@ -137,7 +137,7 @@ namespace eokas {
         
         std::vector<String> strings;
         
-        u32_t indexOf(RoseValue* val);
+        u32_t indexOf(RoseValue* val) const;
         
         RoseValue* make(i32_t val);
         RoseValue* make(i64_t val);

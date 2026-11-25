@@ -1,4 +1,4 @@
-﻿#ifndef _EOKAS_ROSE_AXION_SCHEMA_OUTLINER_H_
+#ifndef _EOKAS_ROSE_AXION_SCHEMA_OUTLINER_H_
 #define _EOKAS_ROSE_AXION_SCHEMA_OUTLINER_H_
 
 #include "./Document.h"
@@ -24,7 +24,7 @@ namespace eokas::RoseAxion {
             std::function<void(int)> confirmDeleteSchema;
         };
 
-        void bind(TableDocument& doc, const Host& host);
+        void bind(RoseDocument& doc, const Host& host);
         void setOverlay(UIWidget* overlay);
         void reset();
         void rebuild();
@@ -39,13 +39,13 @@ namespace eokas::RoseAxion {
         const String& font() const;
         float scale() const;
         void openSchema(u32_t index);
-        void addSchema(RoseSchemaType type);
+        void addSchema(RoseSchemaKind kind);
         void beginRename(u32_t index);
         void finishRename(const String& text);
         void cancelRename();
         void placeOverlayEditors();
 
-        TableDocument* mDoc = nullptr;
+        RoseDocument* mDoc = nullptr;
         Host mHost;
         UIWidget* mHeader = nullptr;
         UIView* mView = nullptr;

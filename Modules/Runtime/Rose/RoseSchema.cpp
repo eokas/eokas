@@ -1,22 +1,51 @@
-﻿#include "./RoseSchema.h"
+#include "./RoseSchema.h"
 
 #include <cstddef>
 
 namespace eokas
 {
-    RoseSchema::RoseSchema(RoseSchemaType type, const String &name)
-        : mType(type)
+    RoseSchemaKind RoseSchema::transferTokenToKind(const String& token)
+    {
+        if (token == "None") return RoseSchemaKind::None;
+        if (token == "Int") return RoseSchemaKind::Int;
+        if (token == "Float") return RoseSchemaKind::Float;
+        if (token == "Bool") return RoseSchemaKind::Bool;
+        if (token == "String") return RoseSchemaKind::String;
+        if (token == "List") return RoseSchemaKind::List;
+        if (token == "Struct") return RoseSchemaKind::Struct;
+        if (token == "Options") return RoseSchemaKind::Options;
+        return RoseSchemaKind::None;
+    }
+
+    String RoseSchema::transferKindToToken(RoseSchemaKind kind)
+    {
+        switch (kind)
+        {
+        case RoseSchemaKind::None: return "None";
+        case RoseSchemaKind::Int: return "Int";
+        case RoseSchemaKind::Float: return "Float";
+        case RoseSchemaKind::Bool: return "Bool";
+        case RoseSchemaKind::String: return "String";
+        case RoseSchemaKind::List: return "List";
+        case RoseSchemaKind::Struct: return "Struct";
+        case RoseSchemaKind::Options: return "Options";
+        default: return "";
+        }
+    }
+
+    RoseSchema::RoseSchema(RoseSchemaKind kind, const String &name)
+        : mKind(kind)
           , mName(name)
           , mBody{}
     {
-        if (mType == RoseSchemaType::List)
+        if (mKind == RoseSchemaKind::List)
         {
             mBody.listBody = new ListBody();
-        } else if (mType == RoseSchemaType::Struct)
+        } else if (mKind == RoseSchemaKind::Struct)
         {
             mBody.structBody = new StructBody();
         }
-        else if (mType == RoseSchemaType::Options)
+        else if (mKind == RoseSchemaKind::Options)
         {
             mBody.optionsBody = new OptionsBody();
         }
@@ -24,15 +53,15 @@ namespace eokas
 
     RoseSchema::~RoseSchema()
     {
-        if (mType == RoseSchemaType::List)
+        if (mKind == RoseSchemaKind::List)
         {
             _DeletePointer(mBody.listBody);
         }
-        if (mType == RoseSchemaType::Struct)
+        if (mKind == RoseSchemaKind::Struct)
         {
             _DeletePointer(mBody.structBody);
         }
-        if (mType == RoseSchemaType::Options)
+        if (mKind == RoseSchemaKind::Options)
         {
             _DeletePointer(mBody.optionsBody);
         }
@@ -40,19 +69,19 @@ namespace eokas
 
     bool RoseSchema::operator==(const RoseSchema &other) const
     {
-        return mType == other.mType && mName == other.mName;
+        return mKind == other.mKind && mName == other.mName;
     }
 
     bool RoseSchema::operator!=(const RoseSchema &other) const
     {
-        return mType != other.mType || mName != other.mName;
+        return mKind != other.mKind || mName != other.mName;
     }
 
     void RoseSchema::setElementSchema(RoseSchema *schema)
     {
         if (schema == this)
             return;
-        if (mType == RoseSchemaType::List)
+        if (mKind == RoseSchemaKind::List)
         {
             mBody.listBody->element = schema;
         }
@@ -60,7 +89,7 @@ namespace eokas
 
     RoseSchema *RoseSchema::getElementSchema() const
     {
-        if (mType == RoseSchemaType::List)
+        if (mKind == RoseSchemaKind::List)
         {
             return mBody.listBody->element;
         }
@@ -69,7 +98,7 @@ namespace eokas
 
     bool RoseSchema::addMember(const String &name, RoseSchema *schema)
     {
-        if (mType != RoseSchemaType::Struct)
+        if (mKind != RoseSchemaKind::Struct)
             return false;
         if (name.isEmpty() || this->getMember(name) != nullptr)
             return false;
@@ -82,7 +111,7 @@ namespace eokas
 
     bool RoseSchema::setMember(const String &name, RoseSchema *schema)
     {
-        if (mType != RoseSchemaType::Struct)
+        if (mKind != RoseSchemaKind::Struct)
             return false;
         if (name.isEmpty())
             return false;
@@ -98,7 +127,7 @@ namespace eokas
 
     void RoseSchema::delMember(const String &name)
     {
-        if (mType != RoseSchemaType::Struct)
+        if (mKind != RoseSchemaKind::Struct)
             return;
 
         auto iter = mBody.structBody->members.begin();
@@ -115,7 +144,7 @@ namespace eokas
 
     RoseSchema::Member *RoseSchema::getMember(const String &name)
     {
-        if (mType != RoseSchemaType::Struct)
+        if (mKind != RoseSchemaKind::Struct)
             return nullptr;
 
         for (auto &mem: mBody.structBody->members)
@@ -128,21 +157,21 @@ namespace eokas
 
     RoseSchema::Member *RoseSchema::getMember(u32_t index)
     {
-        if (mType != RoseSchemaType::Struct)
+        if (mKind != RoseSchemaKind::Struct)
             return nullptr;
         return &mBody.structBody->members.at(index);
     }
 
     u32_t RoseSchema::getMemberCount()
     {
-        if (mType != RoseSchemaType::Struct)
+        if (mKind != RoseSchemaKind::Struct)
             return 0;
         return u32_t(mBody.structBody->members.size());
     }
 
     u32_t RoseSchema::getMemberIndex(const String &name)
     {
-        if (mType != RoseSchemaType::Struct)
+        if (mKind != RoseSchemaKind::Struct)
             return -1;
         const auto &members = mBody.structBody->members;
         for (u32_t i = 0; i < u32_t(members.size()); i++)
@@ -157,7 +186,7 @@ namespace eokas
 
     bool RoseSchema::addOption(const String &name, u32_t color)
     {
-        if (mType != RoseSchemaType::Options)
+        if (mKind != RoseSchemaKind::Options)
             return false;
         if (name.isEmpty() || this->getOption(name) != nullptr)
             return false;
@@ -170,7 +199,7 @@ namespace eokas
 
     bool RoseSchema::setOption(const String &name, u32_t color)
     {
-        if (mType != RoseSchemaType::Options)
+        if (mKind != RoseSchemaKind::Options)
             return false;
         if (name.isEmpty())
             return false;
@@ -186,7 +215,7 @@ namespace eokas
 
     void RoseSchema::delOption(const String &name)
     {
-        if (mType != RoseSchemaType::Options)
+        if (mKind != RoseSchemaKind::Options)
             return;
 
         auto &options = mBody.optionsBody->options;
@@ -204,7 +233,7 @@ namespace eokas
 
     RoseSchema::Option *RoseSchema::getOption(const String &name)
     {
-        if (mType != RoseSchemaType::Options)
+        if (mKind != RoseSchemaKind::Options)
             return nullptr;
 
         for (auto &opt: mBody.optionsBody->options)
@@ -217,21 +246,21 @@ namespace eokas
 
     RoseSchema::Option *RoseSchema::getOption(u32_t index)
     {
-        if (mType != RoseSchemaType::Options)
+        if (mKind != RoseSchemaKind::Options)
             return nullptr;
         return &mBody.optionsBody->options.at(index);
     }
 
     u32_t RoseSchema::getOptionCount()
     {
-        if (mType != RoseSchemaType::Options)
+        if (mKind != RoseSchemaKind::Options)
             return 0;
         return u32_t(mBody.optionsBody->options.size());
     }
 
     u32_t RoseSchema::getOptionIndex(const String &name)
     {
-        if (mType != RoseSchemaType::Options)
+        if (mKind != RoseSchemaKind::Options)
             return -1;
         const auto &options = mBody.optionsBody->options;
         for (u32_t i = 0; i < u32_t(options.size()); i++)
@@ -247,10 +276,6 @@ namespace eokas
     RoseSchemaHeap::RoseSchemaHeap()
         : mSchemas()
     {
-        this->add(RoseSchemaType::Int, "Int");
-        this->add(RoseSchemaType::Float, "Float");
-        this->add(RoseSchemaType::Bool, "Bool");
-        this->add(RoseSchemaType::String, "String");
     }
 
     RoseSchemaHeap::~RoseSchemaHeap()
@@ -259,7 +284,7 @@ namespace eokas
         _DeleteList(mSchemas);
     }
 
-    RoseSchema *RoseSchemaHeap::add(RoseSchemaType type, const String &name)
+    RoseSchema *RoseSchemaHeap::add(RoseSchemaKind kind, const String &name)
     {
         auto iter = mSchemaMap.find(name);
         if (iter != mSchemaMap.end())
@@ -267,7 +292,7 @@ namespace eokas
 
         u32_t index = u32_t(mSchemas.size());
         RoseSchema *&schema = mSchemas.emplace_back();
-        schema = new RoseSchema(type, name);
+        schema = new RoseSchema(kind, name);
 
         mSchemaMap.insert(std::make_pair(name, index));
 

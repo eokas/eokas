@@ -1,18 +1,18 @@
-﻿#include "./InstanceKind.h"
+#include "./InstanceKind.h"
 #include "./FieldTypes.h"
 
 namespace eokas::RoseAxion {
 
-    bool isOptionsSchemaType(const RoseSchema* schema)
+    bool isOptionsSchemaKind(const RoseSchema* schema)
     {
-        return schema != nullptr && schema->is(RoseSchemaType::Options);
+        return schema != nullptr && schema->is(RoseSchemaKind::Options);
     }
 
     bool isMultiOptionsListSchema(const RoseSchema* schema)
     {
         return schema != nullptr
-            && schema->is(RoseSchemaType::List)
-            && isOptionsSchemaType(schema->getElementSchema());
+            && schema->is(RoseSchemaKind::List)
+            && isOptionsSchemaKind(schema->getElementSchema());
     }
 
     RoseInstanceKind classifyInstanceKind(const RoseSchema* schema)
@@ -21,7 +21,7 @@ namespace eokas::RoseAxion {
         {
             return RoseInstanceKind::Unsupported;
         }
-        if (schema->is(RoseSchemaType::Struct))
+        if (schema->is(RoseSchemaKind::Struct))
         {
             return RoseInstanceKind::Struct;
         }
@@ -29,23 +29,23 @@ namespace eokas::RoseAxion {
         {
             return RoseInstanceKind::ListOptions;
         }
-        if (schema->is(RoseSchemaType::List))
+        if (schema->is(RoseSchemaKind::List))
         {
             return RoseInstanceKind::ListElement;
         }
-        if (isOptionsSchemaType(schema))
+        if (isOptionsSchemaKind(schema))
         {
             return RoseInstanceKind::Options;
         }
-        if (schema->is(RoseSchemaType::Int))
+        if (schema->is(RoseSchemaKind::Int))
         {
             return RoseInstanceKind::Int;
         }
-        if (schema->is(RoseSchemaType::Float))
+        if (schema->is(RoseSchemaKind::Float))
         {
             return RoseInstanceKind::Float;
         }
-        if (schema->is(RoseSchemaType::Bool))
+        if (schema->is(RoseSchemaKind::Bool))
         {
             return RoseInstanceKind::Boolean;
         }

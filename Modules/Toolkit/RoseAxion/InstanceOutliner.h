@@ -24,7 +24,7 @@ namespace eokas::RoseAxion {
             std::function<void(int)> confirmDeleteInstance;
         };
 
-        void bind(TableDocument& doc, const Host& host);
+        void bind(RoseDocument& doc, const Host& host);
         void setOverlay(UIWidget* overlay);
         void reset();
         void rebuild();
@@ -44,7 +44,7 @@ namespace eokas::RoseAxion {
         void cancelRename();
         void placeOverlayEditors();
 
-        TableDocument* mDoc = nullptr;
+        RoseDocument* mDoc = nullptr;
         Host mHost;
         UIWidget* mHeader = nullptr;
         UIWidget* mAddButton = nullptr;

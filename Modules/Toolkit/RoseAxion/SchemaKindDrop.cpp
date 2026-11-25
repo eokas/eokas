@@ -1,4 +1,4 @@
-#include "./SchemaTypeDrop.h"
+#include "./SchemaKindDrop.h"
 #include "./FieldTypes.h"
 #include "./Theme.h"
 #include "./UiKit.h"
@@ -11,7 +11,7 @@
 
 namespace eokas::RoseAxion {
 
-    void RoseSchemaTypeDrop::layout()
+    void RoseSchemaKindDrop::layout()
     {
         if (!visible)
         {
@@ -31,7 +31,7 @@ namespace eokas::RoseAxion {
         this->placeChild(label, Vector2(floorf(paddingX + 0.5f), floorf(y + 0.5f)));
     }
 
-    void RoseSchemaTypeDrop::render(UIPrimitive& primitive)
+    void RoseSchemaKindDrop::render(UIPrimitive& primitive)
     {
         if (!visible)
         {
@@ -84,35 +84,35 @@ namespace eokas::RoseAxion {
         UIWidget::render(primitive);
     }
 
-    void RoseSchemaTypeMenu::close(UIWidget* overlay)
+    void RoseSchemaKindMenu::close(UIWidget* overlay)
     {
         if (overlay != nullptr && mMenu != nullptr)
         {
             overlay->detachChild(mMenu);
         }
         mMenu = nullptr;
-        mTypeAnchor = nullptr;
-        mTypeSlot = -2;
+        mKindAnchor = nullptr;
+        mKindSlot = -2;
     }
 
-    bool RoseSchemaTypeMenu::visible() const
+    bool RoseSchemaKindMenu::visible() const
     {
         return mMenu != nullptr && mMenu->visible;
     }
 
-    void RoseSchemaTypeMenu::place(UIWidget* overlay)
+    void RoseSchemaKindMenu::place(UIWidget* overlay)
     {
-        if (overlay == nullptr || mMenu == nullptr || !mMenu->visible || mTypeAnchor == nullptr)
+        if (overlay == nullptr || mMenu == nullptr || !mMenu->visible || mKindAnchor == nullptr)
         {
             return;
         }
-        placePopup(*overlay, *mMenu, mTypeAnchor->screenBounds());
+        placePopup(*overlay, *mMenu, mKindAnchor->screenBounds());
     }
 
-    void RoseSchemaTypeMenu::open(
+    void RoseSchemaKindMenu::open(
         UIWidget& anchor,
-        int typeSlot,
-        TableDocument& doc,
+        int kindSlot,
+        RoseDocument& doc,
         const RoseUiHost& host,
         float scale,
         UIWidget* overlay,
@@ -124,7 +124,7 @@ namespace eokas::RoseAxion {
         }
         const float s = hostScale(scale);
         const String& fontPath = host.font;
-        auto entries = schemaAssignableTypeEntries(doc, onPick);
+        auto entries = schemaAssignableKindEntries(doc, onPick);
         auto menu = std::make_shared<UIMenu>();
         menu->direction = UIDirection::Vertical;
         stylePopupMenu(*menu, s);
@@ -150,17 +150,17 @@ namespace eokas::RoseAxion {
         }
         overlay->attachChild(menu);
         mMenu = menu.get();
-        mTypeAnchor = &anchor;
-        mTypeSlot = typeSlot;
+        mKindAnchor = &anchor;
+        mKindSlot = kindSlot;
         placePopup(*overlay, *menu, anchor.screenBounds());
     }
 
-    std::vector<std::pair<String, std::function<void()>>> schemaAssignableTypeEntries(
-        TableDocument& doc,
+    std::vector<std::pair<String, std::function<void()>>> schemaAssignableKindEntries(
+        RoseDocument& doc,
         const std::function<void(const String&)>& onPick)
     {
         std::vector<std::pair<String, std::function<void()>>> entries;
-        std::vector<String> names = doc.schemaAssignableTypeNames();
+        std::vector<String> names = doc.schemaAssignableKindNames();
         for (const String& name : names)
         {
             entries.push_back({ schemaLabel(name), [onPick, name]() { onPick(name); } });
@@ -168,10 +168,10 @@ namespace eokas::RoseAxion {
         return entries;
     }
 
-    RoseSchemaTypeDrop* attachSchemaTypeDrop(
+    RoseSchemaKindDrop* attachSchemaKindDrop(
         UIWidget& row,
         const String& typeName,
-        int typeSlot,
+        int kindSlot,
         int activeSlot,
         float x,
         float y,
@@ -183,16 +183,16 @@ namespace eokas::RoseAxion {
         const Color& ink,
         const Color& mute,
         const RoseTheme& t,
-        TableDocument& doc,
+        RoseDocument& doc,
         const RoseUiHost& host,
         UIWidget* overlay,
-        RoseSchemaTypeMenu& menu,
+        RoseSchemaKindMenu& menu,
         const std::function<void(const String&)>& onPick,
         const std::function<void()>& onOpenMenu)
     {
         const float s = hostScale(scale);
         const Color field = t.field;
-        auto drop = std::make_shared<RoseSchemaTypeDrop>();
+        auto drop = std::make_shared<RoseSchemaKindDrop>();
         drop->shape.pivot = Vector2(0.0f, 0.0f);
         drop->field = field;
         drop->hoverFill = hoverOf(field);
@@ -201,7 +201,7 @@ namespace eokas::RoseAxion {
         drop->border.thickness = 1.0f;
         drop->chevron = mute;
         drop->paddingX = 8.0f * s;
-        drop->open = activeSlot == typeSlot;
+        drop->open = activeSlot == kindSlot;
         setBox(drop, Rect(x, y, dropW, fieldH));
         String caption = schemaLabel(typeName);
         if (caption.isEmpty())
@@ -211,15 +211,15 @@ namespace eokas::RoseAxion {
         auto label = makeText(caption, fontPath, smallPx, ink, dropW - 28.0f * s, 20.0f * s);
         label->pickable = false;
         drop->attachChild(label);
-        RoseSchemaTypeDrop* raw = drop.get();
-        drop->onClick = [raw, typeSlot, &menu, &doc, host, scale, overlay, onPick, onOpenMenu]()
+        RoseSchemaKindDrop* raw = drop.get();
+        drop->onClick = [raw, kindSlot, &menu, &doc, host, scale, overlay, onPick, onOpenMenu]()
         {
             onOpenMenu();
             raw->open = true;
-            menu.open(*raw, typeSlot, doc, host, scale, overlay, onPick);
+            menu.open(*raw, kindSlot, doc, host, scale, overlay, onPick);
         };
         row.attachChild(drop);
-        if (activeSlot == typeSlot)
+        if (activeSlot == kindSlot)
         {
             menu.setAnchor(raw);
         }

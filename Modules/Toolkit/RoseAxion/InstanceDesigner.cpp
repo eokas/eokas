@@ -1,4 +1,4 @@
-﻿#include "./InstanceDesigner.h"
+#include "./InstanceDesigner.h"
 #include "./InstanceKind.h"
 #include "./InstanceEditor_ListGrid.h"
 #include "./InstanceEditor_Struct.h"
@@ -27,7 +27,7 @@ namespace eokas::RoseAxion {
 
     }
 
-    void RoseInstanceDesigner::bind(TableDocument& doc, const Host& host)
+    void RoseInstanceDesigner::bind(RoseDocument& doc, const Host& host)
     {
         mDoc = &doc;
         mHost = host;
@@ -560,16 +560,16 @@ namespace eokas::RoseAxion {
 
         RoseValue* value = mDoc->activeInstanceValue();
         RoseInstanceKind kind = classifyInstanceKind(value != nullptr ? value->schema : nullptr);
-        RoseSchemaType schemaType = RoseSchemaType::String;
+        RoseSchemaKind schemaKind = RoseSchemaKind::String;
         if (value != nullptr && value->schema != nullptr)
         {
-            schemaType = value->schema->type();
+            schemaKind = value->schema->kind();
         }
         u32_t activeIndex = mDoc->activeInstanceIndex();
         String schemaCaption = schemaLabel(mDoc->instanceSchemaName(activeIndex));
         if (schemaCaption.isEmpty())
         {
-            schemaCaption = String(schemaTypeLabel(schemaType));
+            schemaCaption = String(schemaKindLabel(schemaKind));
         }
         if (schemaCaption.isEmpty())
         {

@@ -31,7 +31,7 @@ namespace eokas::RoseAxion {
             std::function<bool()> ctrlDown;
         };
 
-        void bind(TableDocument& doc, const Host& host);
+        void bind(RoseDocument& doc, const Host& host);
         void reset();
         void resetOutliner();
         void resetSchema();
@@ -57,7 +57,7 @@ namespace eokas::RoseAxion {
         RoseSettingsPage::Host settingsHost() const;
         void placeChildren();
 
-        TableDocument* mDoc = nullptr;
+        RoseDocument* mDoc = nullptr;
         Host mHost;
         EditorPage mPageKind = EditorPage::Instance;
         std::shared_ptr<RoseNavigator> mNavigator;

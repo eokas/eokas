@@ -1,4 +1,4 @@
-﻿#include "./RoseValue.h"
+#include "./RoseValue.h"
 #include "./RoseSchema.h"
 
 namespace eokas
@@ -11,7 +11,7 @@ namespace eokas
         this->clear();
     }
 
-    u32_t RoseValueHeap::indexOf(RoseValue *val)
+    u32_t RoseValueHeap::indexOf(RoseValue *val) const
     {
         for (size_t index = 0; index < values.size(); index++)
         {
@@ -73,28 +73,28 @@ namespace eokas
         if (schema == nullptr)
             return nullptr;
 
-        if (schema->type() == RoseSchemaType::Int)
+        if (schema->kind() == RoseSchemaKind::Int)
         {
             RoseValue &value = this->values.emplace_back();
             value.set(schema, 0);
             return &value;
         }
 
-        if (schema->type() == RoseSchemaType::Float)
+        if (schema->kind() == RoseSchemaKind::Float)
         {
             RoseValue &value = this->values.emplace_back();
             value.set(schema, 0.0);
             return &value;
         }
 
-        if (schema->type() == RoseSchemaType::Bool)
+        if (schema->kind() == RoseSchemaKind::Bool)
         {
             RoseValue &value = this->values.emplace_back();
             value.set(schema, 0);
             return &value;
         }
 
-        if (schema->is(RoseSchemaType::String) || schema->is(RoseSchemaType::Options))
+        if (schema->is(RoseSchemaKind::String) || schema->is(RoseSchemaKind::Options))
         {
             size_t index = this->strings.size();
             String &str = this->strings.emplace_back("");
@@ -105,7 +105,7 @@ namespace eokas
             return &value;
         }
 
-        if (schema->type() == RoseSchemaType::List)
+        if (schema->kind() == RoseSchemaKind::List)
         {
             size_t index = this->lists.size();
             RoseList &list = this->lists.emplace_back();
@@ -116,7 +116,7 @@ namespace eokas
             return &value;
         }
 
-        if (schema->type() == RoseSchemaType::Struct)
+        if (schema->kind() == RoseSchemaKind::Struct)
         {
             size_t index = this->objects.size();
             this->objects.emplace_back();
@@ -141,7 +141,7 @@ namespace eokas
     {
         if (list == nullptr)
             return 0;
-        if (!list->schema->is(RoseSchemaType::List))
+        if (!list->schema->is(RoseSchemaKind::List))
             return 0;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return 0;
@@ -154,7 +154,7 @@ namespace eokas
     {
         if (list == nullptr)
             return nullptr;
-        if (!list->schema->is(RoseSchemaType::List))
+        if (!list->schema->is(RoseSchemaKind::List))
             return nullptr;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return nullptr;
@@ -166,7 +166,7 @@ namespace eokas
     {
         if (list == nullptr)
             return false;
-        if (!list->schema->is(RoseSchemaType::List))
+        if (!list->schema->is(RoseSchemaKind::List))
             return false;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return false;
@@ -179,7 +179,7 @@ namespace eokas
     {
         if (list == nullptr || val == nullptr)
             return false;
-        if (!list->schema->is(RoseSchemaType::List))
+        if (!list->schema->is(RoseSchemaKind::List))
             return false;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return false;
@@ -192,7 +192,7 @@ namespace eokas
     {
         if (list == nullptr)
             return false;
-        if (!list->schema->is(RoseSchemaType::List))
+        if (!list->schema->is(RoseSchemaKind::List))
             return false;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return false;
@@ -204,7 +204,7 @@ namespace eokas
     {
         if (list == nullptr || val == nullptr)
             return false;
-        if (!list->schema->is(RoseSchemaType::List))
+        if (!list->schema->is(RoseSchemaKind::List))
             return false;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return false;
@@ -218,7 +218,7 @@ namespace eokas
     {
         if (list == nullptr)
             return false;
-        if (!list->schema->is(RoseSchemaType::List))
+        if (!list->schema->is(RoseSchemaKind::List))
             return false;
         if (list->value.i64 < 0 || list->value.i64 >= this->lists.size())
             return false;
@@ -230,7 +230,7 @@ namespace eokas
     {
         if (object == nullptr)
             return nullptr;
-        if (!object->schema->is(RoseSchemaType::Struct))
+        if (!object->schema->is(RoseSchemaKind::Struct))
             return nullptr;
         if (object->value.i64 < 0 || object->value.i64 >= this->objects.size())
             return nullptr;
@@ -242,7 +242,7 @@ namespace eokas
     {
         if (object == nullptr || val == nullptr)
             return false;
-        if (!object->schema->is(RoseSchemaType::Struct))
+        if (!object->schema->is(RoseSchemaKind::Struct))
             return false;
         if (object->value.i64 < 0 || object->value.i64 >= this->objects.size())
             return false;
@@ -254,7 +254,7 @@ namespace eokas
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(RoseSchemaType::Int))
+        if (!ptr->schema->is(RoseSchemaKind::Int))
             return false;
         val = (i32_t) ptr->value.i64;
         return true;
@@ -264,7 +264,7 @@ namespace eokas
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(RoseSchemaType::Int))
+        if (!ptr->schema->is(RoseSchemaKind::Int))
             return false;
         val = ptr->value.i64;
         return true;
@@ -274,7 +274,7 @@ namespace eokas
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(RoseSchemaType::Float))
+        if (!ptr->schema->is(RoseSchemaKind::Float))
             return false;
         val = ptr->value.f64;
         return true;
@@ -284,7 +284,7 @@ namespace eokas
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(RoseSchemaType::Bool))
+        if (!ptr->schema->is(RoseSchemaKind::Bool))
             return false;
         val = ptr->value.i64 != 0;
         return true;
@@ -294,7 +294,7 @@ namespace eokas
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(RoseSchemaType::String) && !ptr->schema->is(RoseSchemaType::Options))
+        if (!ptr->schema->is(RoseSchemaKind::String) && !ptr->schema->is(RoseSchemaKind::Options))
             return false;
         i64_t index = ptr->value.i64;
         if (index < 0 || index >= this->strings.size())
@@ -307,7 +307,7 @@ namespace eokas
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(RoseSchemaType::Int))
+        if (!ptr->schema->is(RoseSchemaKind::Int))
             return false;
         ptr->value.i64 = val;
         return true;
@@ -317,7 +317,7 @@ namespace eokas
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(RoseSchemaType::Int))
+        if (!ptr->schema->is(RoseSchemaKind::Int))
             return false;
         ptr->value.i64 = val;
         return true;
@@ -327,7 +327,7 @@ namespace eokas
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(RoseSchemaType::Float))
+        if (!ptr->schema->is(RoseSchemaKind::Float))
             return false;
         ptr->value.f64 = val;
         return true;
@@ -337,7 +337,7 @@ namespace eokas
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(RoseSchemaType::Bool))
+        if (!ptr->schema->is(RoseSchemaKind::Bool))
             return false;
         ptr->value.i64 = val ? 1 : 0;
         return true;
@@ -347,7 +347,7 @@ namespace eokas
     {
         if (ptr == nullptr)
             return false;
-        if (!ptr->schema->is(RoseSchemaType::String) && !ptr->schema->is(RoseSchemaType::Options))
+        if (!ptr->schema->is(RoseSchemaKind::String) && !ptr->schema->is(RoseSchemaKind::Options))
             return false;
 
         size_t index = this->strings.size();
@@ -374,7 +374,7 @@ namespace eokas
         if (value == nullptr)
             return false;
 
-        if (!value->schema->is(RoseSchemaType::List))
+        if (!value->schema->is(RoseSchemaKind::List))
             return false;
         if (value->value.i64 < 0 || value->value.i64 >= this->lists.size())
             return false;
@@ -402,8 +402,8 @@ namespace eokas
             return true;
         }
 
-        const RoseSchemaType type = value->schema->type();
-        if (type == RoseSchemaType::List)
+        const RoseSchemaKind type = value->schema->kind();
+        if (type == RoseSchemaKind::List)
         {
             const i64_t index = value->value.i64;
             if (index < 0 || static_cast<size_t>(index) >= this->lists.size())
@@ -421,7 +421,7 @@ namespace eokas
             return false;
         }
 
-        if (type == RoseSchemaType::Struct)
+        if (type == RoseSchemaKind::Struct)
         {
             const i64_t index = value->value.i64;
             if (index < 0 || static_cast<size_t>(index) >= this->objects.size())

@@ -1,6 +1,10 @@
-﻿#include "./RoseLibrary.h"
+#include "./RoseLibrary.h"
 #include "./RoseSchema.h"
 #include "./RoseValue.h"
+#include "./RoseSource.h"
+#include "./RoseBinary.h"
+#include "Base/Stream.h"
+#include "Base/IO.h"
 
 #include <vector>
 
@@ -17,326 +21,106 @@ namespace eokas
         mRoot.clear();
     }
 
+    void RoseLibrary::clear()
+    {
+        mRoot.clear();
+        mValueHeap.clear();
+        while (mSchemaHeap.count() > 0)
+        {
+            RoseSchema* schema = mSchemaHeap.get(mSchemaHeap.count() - 1);
+            if (schema == nullptr)
+            {
+                break;
+            }
+            mSchemaHeap.remove(schema->name());
+        }
+    }
+
     bool RoseLibrary::load(const String &filePath)
     {
-        FileStream file = File::open(filePath, "rb");
-        if (!file.isOpen())
+        const String ext = File::fileExtension(filePath);
+        if (ext == sourceFileExt)
         {
-            return false;
+            FileStream file = File::open(filePath, "rb");
+            if (!file.isOpen())
+            {
+                return false;
+            }
+            TextStream stream(file);
+            return this->load(stream);
         }
-
-        BinaryStream stream(file);
-        return this->load(stream);
+        if (ext == binaryFileExt)
+        {
+            FileStream file = File::open(filePath, "rb");
+            if (!file.isOpen())
+            {
+                return false;
+            }
+            BinaryStream stream(file);
+            return this->load(stream);
+        }
+        return false;
     }
 
     bool RoseLibrary::save(const String &filePath)
     {
-        FileStream file = File::open(filePath, "wb");
-        if (!file.isOpen())
+        const String ext = File::fileExtension(filePath);
+        if (ext == sourceFileExt)
         {
-            return false;
+            FileStream file = File::open(filePath, "wb");
+            if (!file.isOpen())
+            {
+                return false;
+            }
+            TextStream stream(file);
+            return this->save(stream);
         }
-
-        BinaryStream stream(file);
-        return this->save(stream);
+        if (ext == binaryFileExt)
+        {
+            FileStream file = File::open(filePath, "wb");
+            if (!file.isOpen())
+            {
+                return false;
+            }
+            BinaryStream stream(file);
+            return this->save(stream);
+        }
+        return false;
     }
 
     bool RoseLibrary::load(BinaryStream &stream)
     {
-        static const String MAGIC = "ROSE";
-
-        if (!stream.isOpen())
-        {
-            return false;
-        }
-
-        String magic{};
-        if (!stream.read(magic))
-            return false;
-        i32_t fileVersion = 0;
-        if (!stream.read(fileVersion))
-            return false;
-        if (magic != MAGIC || fileVersion != RoseLibrary::version)
-            return false;
-
-        u32_t schemaCount = 0;
-        if (!stream.read(schemaCount)) return false;
-
-        struct PendingListElement
-        {
-            RoseSchema *schema;
-            u32_t elementSchemaIndex;
-        };
-        struct PendingStructMember
-        {
-            RoseSchema *owner;
-            String name;
-            u32_t schemaIndex;
-        };
-        std::vector<PendingListElement> pendingLists;
-        std::vector<PendingStructMember> pendingMembers;
-        pendingLists.reserve(schemaCount);
-        pendingMembers.reserve(schemaCount * 2);
-
-        for (u32_t schemaIndex = 0; schemaIndex < schemaCount; schemaIndex++)
-        {
-            RoseSchemaType type;
-            if (!stream.read(type)) return false;
-            String name;
-            if (!stream.read(name)) return false;
-
-            RoseSchema *schema = mSchemaHeap.add(type, name);
-            if (schema == nullptr)
-            {
-                schema = mSchemaHeap.get(name);
-            }
-            if (schema == nullptr)
-            {
-                return false;
-            }
-
-            if (type == RoseSchemaType::List)
-            {
-                u32_t elementSchemaIndex = -1;
-                if (!stream.read(elementSchemaIndex)) return false;
-                pendingLists.push_back({schema, elementSchemaIndex});
-            } 
-            else if (type == RoseSchemaType::Struct)
-            {
-                u32_t memberCount = 0;
-                if (!stream.read(memberCount)) return false;
-                for (u32_t memberIndex = 0; memberIndex < memberCount; memberIndex++)
-                {
-                    String memberName;
-                    u32_t memberSchemaIndex = -1;
-                    if (!stream.read(memberName)) return false;
-                    if (!stream.read(memberSchemaIndex)) return false;
-                    pendingMembers.push_back({schema, memberName, memberSchemaIndex});
-                }
-            }
-            else if (type == RoseSchemaType::Options)
-            {
-                u32_t optionCount = 0;
-                if (!stream.read(optionCount)) return false;
-                for (u32_t optionIndex = 0; optionIndex < optionCount; optionIndex++)
-                {
-                    String optionName;
-                    u32_t color = 0;
-                    if (!stream.read(optionName)) return false;
-                    if (!stream.read(color)) return false;
-                    if (!schema->addOption(optionName, color))
-                        return false;
-                }
-            }
-        }
-
-        for (const PendingListElement &entry : pendingLists)
-        {
-            RoseSchema *elementSchema = mSchemaHeap.get(entry.elementSchemaIndex);
-            if (elementSchema == nullptr)
-            {
-                return false;
-            }
-            entry.schema->setElementSchema(elementSchema);
-        }
-        for (const PendingStructMember &member : pendingMembers)
-        {
-            RoseSchema *memberSchema = mSchemaHeap.get(member.schemaIndex);
-            if (memberSchema == nullptr)
-            {
-                return false;
-            }
-            if (!member.owner->addMember(member.name, memberSchema))
-            {
-                return false;
-            }
-        }
-
-        auto readValue = [this](BinaryStream &stream, RoseValue &value)-> bool
-        {
-            u32_t schemaIndex = -1;
-            u64_t valueU64 = 0;
-            if (!stream.read(schemaIndex)) return false;
-            if (!stream.read(valueU64)) return false;
-            value.schema = mSchemaHeap.get(schemaIndex);
-            value.value.u64 = valueU64;
-            return true;
-        };
-
-        auto readValueList = [this, &readValue](BinaryStream &stream, auto &list)-> bool
-        {
-            u32_t count = -1;
-            if (!stream.read(count)) return false;
-            for (u32_t index = 0; index < count; index++)
-            {
-                RoseValue &value = list.emplace_back();
-                if (!readValue(stream, value))
-                    return false;
-            }
-            return true;
-        };
-
-        auto readValueMap = [this, &readValue](BinaryStream &stream, std::map<String, RoseValue> &map)-> bool
-        {
-            u32_t count = -1;
-            if (!stream.read(count)) return false;
-            for (u32_t index = 0; index < count; index++)
-            {
-                String name;
-                if (!stream.read(name)) return false;
-                RoseValue &value = map[name];
-                if (!readValue(stream, value)) return false;
-            }
-            return true;
-        };
-
-        if (!readValueList(stream, mValueHeap.values))
-        {
-            return false;
-        }
-
-        u32_t listCount = 0;
-        if (!stream.read(listCount)) return false;
-        for (u32_t index = 0; index < listCount; index++)
-        {
-            RoseList &list = mValueHeap.lists.emplace_back();
-            if (!readValueList(stream, list.elements)) return false;
-        }
-
-        u32_t objectCount = 0;
-        if (!stream.read(objectCount)) return false;
-        for (u32_t index = 0; index < objectCount; index++)
-        {
-            RoseObject &obj = mValueHeap.objects.emplace_back();
-            if (!readValueMap(stream, obj.members)) return false;
-        }
-
-        u32_t stringCount = 0;
-        if (!stream.read(stringCount)) return false;
-        for (u32_t index = 0; index < stringCount; index++)
-        {
-            String &str = mValueHeap.strings.emplace_back();
-            if (!stream.read(str)) return false;
-        }
-
-        u32_t rootCount = 0;
-        if (!stream.read(rootCount)) return false;
-        for (u32_t index = 0; index < rootCount; index++)
-        {
-            String name;
-            if (!stream.read(name)) return false;
-            u32_t valueIndex = -1;
-            if (!stream.read(valueIndex)) return false;
-            mRoot[name] = &mValueHeap.values.at(valueIndex);
-        }
-
-        return true;
+        RoseBinaryParser parser;
+        return parser.parse(*this, stream);
     }
 
     bool RoseLibrary::save(BinaryStream &stream)
     {
-        static const String MAGIC_TOKEN = "ROSE";
-
-        if (!stream.isOpen())
-        {
-            return false;
-        }
-
-        stream.write(MAGIC_TOKEN);
-        stream.write(RoseLibrary::version);
-
-        stream.write(mSchemaHeap.count());
-        for (u32_t index = 0; index < mSchemaHeap.count(); index++)
-        {
-            RoseSchema *schema = mSchemaHeap.get(index);
-
-            RoseSchemaType type = schema->type();
-            stream.write(type);
-
-            const String &name = schema->name();
-            stream.write(name);
-
-            if (type == RoseSchemaType::List)
-            {
-                RoseSchema *elementSchema = schema->getElementSchema();
-                stream.write(mSchemaHeap.indexOf(elementSchema->name()));
-            } else if (type == RoseSchemaType::Struct)
-            {
-                u32_t memberCount = schema->getMemberCount();
-                stream.write(memberCount);
-                for (u32_t memberIndex = 0; memberIndex < memberCount; memberIndex++)
-                {
-                    auto *member = schema->getMember(memberIndex);
-                    stream.write(member->name);
-                    stream.write(mSchemaHeap.indexOf(member->schema->name()));
-                }
-            }
-            else if (type == RoseSchemaType::Options)
-            {
-                u32_t optionCount = schema->getOptionCount();
-                stream.write(optionCount);
-                for (u32_t i = 0; i < optionCount; ++i)
-                {
-                    RoseSchema::Option* option = schema->getOption(i);
-                    stream.write(option->name);
-                    stream.write(option->color);
-                }
-            }
-        }
-
-        auto saveValueList = [this](BinaryStream &stream, const auto &list)
-        {
-            stream.write(u32_t(list.size()));
-            for (const auto &value: list)
-            {
-                stream.write(mSchemaHeap.indexOf(value.schema->name()));
-                stream.write(value.value.u64);
-            }
-        };
-        auto saveValueMap = [this](BinaryStream &stream, const std::map<String, RoseValue> &map)
-        {
-            stream.write(u32_t(map.size()));
-            for (auto &pair: map)
-            {
-                stream.write(pair.first);
-                stream.write(mSchemaHeap.indexOf(pair.second.schema->name()));
-                stream.write(pair.second.value.u64);
-            }
-        };
-
-        saveValueList(stream, mValueHeap.values);
-
-        stream.write(u32_t(mValueHeap.lists.size()));
-        for (RoseList &list: mValueHeap.lists)
-        {
-            saveValueList(stream, list.elements);
-        }
-
-        stream.write(u32_t(mValueHeap.objects.size()));
-        for (RoseObject &obj: mValueHeap.objects)
-        {
-            saveValueMap(stream, obj.members);
-        }
-
-        stream.write(u32_t(mValueHeap.strings.size()));
-        for (const String &str: mValueHeap.strings)
-        {
-            stream.write(str);
-        }
-
-        stream.write(u32_t(mRoot.size()));
-        for (auto &pair: mRoot)
-        {
-            stream.write(pair.first);
-            stream.write(mValueHeap.indexOf(pair.second));
-        }
-
-        return true;
+        RoseBinaryGenerator generator;
+        return generator.generate(*this, stream);
     }
 
-    RoseSchema *RoseLibrary::addSchema(RoseSchemaType type, const String &name)
+    bool RoseLibrary::load(TextStream& stream)
     {
-        return mSchemaHeap.add(type, name);
+        String text;
+        char c = '\0';
+        while (stream.read(c))
+        {
+            text.append(c);
+        }
+        RoseSourceParser parser;
+        return parser.parse(*this, text);
+    }
+
+    bool RoseLibrary::save(TextStream& stream)
+    {
+        RoseSourceGenerator generator;
+        return generator.generate(*this, stream);
+    }
+
+    RoseSchema *RoseLibrary::addSchema(RoseSchemaKind kind, const String &name)
+    {
+        return mSchemaHeap.add(kind, name);
     }
 
     RoseSchema *RoseLibrary::getSchema(const String &name) const
@@ -443,6 +227,23 @@ namespace eokas
     RoseValue *RoseLibrary::make(const String &val)
     {
         return mValueHeap.make(val);
+    }
+
+    RoseValue* RoseLibrary::makeNone()
+    {
+        RoseSchema* none = getSchema("None");
+        if (none == nullptr)
+        {
+            none = addSchema(RoseSchemaKind::None, "None");
+        }
+        if (none == nullptr)
+        {
+            return nullptr;
+        }
+        RoseValue& slot = mValueHeap.values.emplace_back();
+        slot.schema = none;
+        slot.value.u64 = 0;
+        return &slot;
     }
 
     bool RoseLibrary::get(RoseValue *ptr, i32_t &val)

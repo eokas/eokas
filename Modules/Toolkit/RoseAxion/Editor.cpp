@@ -153,7 +153,7 @@ namespace eokas::RoseAxion {
         return mInstancePage.get();
     }
 
-    void RoseEditor::bind(TableDocument& doc, const Host& host)
+    void RoseEditor::bind(RoseDocument& doc, const Host& host)
     {
         mDoc = &doc;
         mHost = host;

@@ -1,4 +1,4 @@
-﻿#include "./SchemaDesigner.h"
+#include "./SchemaDesigner.h"
 #include "./FieldEditors.h"
 #include "./FieldTypes.h"
 #include "./Theme.h"
@@ -9,7 +9,7 @@
 
 namespace eokas::RoseAxion {
 
-    void RoseSchemaDesigner::bind(TableDocument& doc, const Host& host)
+    void RoseSchemaDesigner::bind(RoseDocument& doc, const Host& host)
     {
         mDoc = &doc;
         mHost = host;
@@ -299,9 +299,9 @@ namespace eokas::RoseAxion {
         return false;
     }
 
-    void RoseSchemaDesigner::attachTypeEditor(RoseSchemaType kind, float width, float editorY, float editorH)
+    void RoseSchemaDesigner::attachTypeEditor(RoseSchemaKind kind, float width, float editorY, float editorH)
     {
-        if (kind == RoseSchemaType::Struct)
+        if (kind == RoseSchemaKind::Struct)
         {
             if (!mEditorStruct)
             {
@@ -315,7 +315,7 @@ namespace eokas::RoseAxion {
             mEditorStruct->rebuild();
             this->attachChild(mEditorStruct);
         }
-        else if (kind == RoseSchemaType::List)
+        else if (kind == RoseSchemaKind::List)
         {
             if (!mEditorList)
             {
@@ -329,7 +329,7 @@ namespace eokas::RoseAxion {
             mEditorList->rebuild();
             this->attachChild(mEditorList);
         }
-        else if (kind == RoseSchemaType::Options)
+        else if (kind == RoseSchemaKind::Options)
         {
             if (!mEditorOptions)
             {
@@ -374,7 +374,7 @@ namespace eokas::RoseAxion {
         this->shape.pivot = Vector2(0.0f, 0.0f);
 
         const u32_t activeIndex = mDoc->activeSchemaIndex();
-        const RoseSchemaType kind = mDoc->schemaType(activeIndex);
+        const RoseSchemaKind kind = mDoc->schemaKind(activeIndex);
 
         auto makeCard = [&]()
         {
@@ -393,7 +393,7 @@ namespace eokas::RoseAxion {
         }
 
         auto titleCard = makeCard();
-        auto chip = makeChip(schemaTypeLabel(kind), fontPath, titlePx, withAlpha(accent, t.washAlpha), accent);
+        auto chip = makeChip(schemaKindLabel(kind), fontPath, titlePx, withAlpha(accent, t.washAlpha), accent);
         chip->pickable = false;
         float chipW = chip->shape.size.x;
         float chipH = chip->shape.size.y;

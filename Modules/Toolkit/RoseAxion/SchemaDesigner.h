@@ -1,4 +1,4 @@
-﻿#ifndef _EOKAS_ROSE_AXION_SCHEMA_DESIGNER_H_
+#ifndef _EOKAS_ROSE_AXION_SCHEMA_DESIGNER_H_
 #define _EOKAS_ROSE_AXION_SCHEMA_DESIGNER_H_
 
 #include "./Document.h"
@@ -21,7 +21,7 @@ namespace eokas::RoseAxion {
             UIWidget* overlay = nullptr;
         };
 
-        void bind(TableDocument& doc, const Host& host);
+        void bind(RoseDocument& doc, const Host& host);
         void setOverlay(UIWidget* overlay);
         void reset();
         void rebuild();
@@ -43,9 +43,9 @@ namespace eokas::RoseAxion {
         RoseSchemaEditor_Struct::Host structHost() const;
         RoseSchemaEditor_List::Host listHost() const;
         RoseSchemaEditor_Options::Host optionsHost() const;
-        void attachTypeEditor(RoseSchemaType kind, float width, float editorY, float editorH);
+        void attachTypeEditor(RoseSchemaKind kind, float width, float editorY, float editorH);
 
-        TableDocument* mDoc = nullptr;
+        RoseDocument* mDoc = nullptr;
         Host mHost;
         std::shared_ptr<RoseSchemaEditor_Struct> mEditorStruct;
         std::shared_ptr<RoseSchemaEditor_List> mEditorList;

@@ -1,5 +1,5 @@
-#ifndef _EOKAS_ROSE_AXION_SCHEMA_TYPE_DROP_H_
-#define _EOKAS_ROSE_AXION_SCHEMA_TYPE_DROP_H_
+#ifndef _EOKAS_ROSE_AXION_SCHEMA_KIND_DROP_H_
+#define _EOKAS_ROSE_AXION_SCHEMA_KIND_DROP_H_
 
 #include "./Document.h"
 #include "./Host.h"
@@ -13,7 +13,7 @@
 
 namespace eokas::RoseAxion {
 
-    class RoseSchemaTypeDrop : public UIWidget
+    class RoseSchemaKindDrop : public UIWidget
     {
     public:
         Color field;
@@ -28,38 +28,38 @@ namespace eokas::RoseAxion {
         void render(UIPrimitive& primitive) override;
     };
 
-    class RoseSchemaTypeMenu
+    class RoseSchemaKindMenu
     {
     public:
         void close(UIWidget* overlay);
         bool visible() const;
-        int activeSlot() const { return mTypeSlot; }
+        int activeSlot() const { return mKindSlot; }
         UIWidget* menu() const { return mMenu; }
-        UIWidget* anchor() const { return mTypeAnchor; }
-        void setAnchor(UIWidget* anchor) { mTypeAnchor = anchor; }
+        UIWidget* anchor() const { return mKindAnchor; }
+        void setAnchor(UIWidget* anchor) { mKindAnchor = anchor; }
         void place(UIWidget* overlay);
         void open(
             UIWidget& anchor,
-            int typeSlot,
-            TableDocument& doc,
+            int kindSlot,
+            RoseDocument& doc,
             const RoseUiHost& host,
             float scale,
             UIWidget* overlay,
             const std::function<void(const String&)>& onPick);
     private:
         UIWidget* mMenu = nullptr;
-        UIWidget* mTypeAnchor = nullptr;
-        int mTypeSlot = -2;
+        UIWidget* mKindAnchor = nullptr;
+        int mKindSlot = -2;
     };
 
-    std::vector<std::pair<String, std::function<void()>>> schemaAssignableTypeEntries(
-        TableDocument& doc,
+    std::vector<std::pair<String, std::function<void()>>> schemaAssignableKindEntries(
+        RoseDocument& doc,
         const std::function<void(const String&)>& onPick);
 
-    RoseSchemaTypeDrop* attachSchemaTypeDrop(
+    RoseSchemaKindDrop* attachSchemaKindDrop(
         UIWidget& row,
         const String& typeName,
-        int typeSlot,
+        int kindSlot,
         int activeSlot,
         float x,
         float y,
@@ -71,10 +71,10 @@ namespace eokas::RoseAxion {
         const Color& ink,
         const Color& mute,
         const RoseTheme& theme,
-        TableDocument& doc,
+        RoseDocument& doc,
         const RoseUiHost& host,
         UIWidget* overlay,
-        RoseSchemaTypeMenu& menu,
+        RoseSchemaKindMenu& menu,
         const std::function<void(const String&)>& onPick,
         const std::function<void()>& onOpenMenu);
 

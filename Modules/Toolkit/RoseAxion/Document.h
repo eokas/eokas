@@ -1,4 +1,4 @@
-﻿#ifndef _EOKAS_ROSE_AXION_DOCUMENT_H_
+#ifndef _EOKAS_ROSE_AXION_DOCUMENT_H_
 #define _EOKAS_ROSE_AXION_DOCUMENT_H_
 
 #include "./FieldTypes.h"
@@ -72,7 +72,7 @@ namespace eokas::RoseAxion {
         bool listItem = false;
     };
 
-    class TableDocument
+    class RoseDocument
     {
     public:
         bool isOpen() const { return mOpen; }
@@ -94,8 +94,8 @@ namespace eokas::RoseAxion {
         u32_t activeSchemaIndex() const { return mActiveSchema < 0 ? 0 : static_cast<u32_t>(mActiveSchema); }
         bool selectSchema(u32_t index);
         String schemaName(u32_t index) const;
-        RoseSchemaType schemaType(u32_t index) const;
-        bool addUserSchema(RoseSchemaType type);
+        RoseSchemaKind schemaKind(u32_t index) const;
+        bool addUserSchema(RoseSchemaKind kind);
         bool renameUserSchema(u32_t index, const String& name);
         bool deleteUserSchema(u32_t index);
 
@@ -110,7 +110,7 @@ namespace eokas::RoseAxion {
 
         String schemaElementTypeName() const;
         bool setSchemaElementType(const String& typeName);
-        std::vector<String> schemaAssignableTypeNames() const;
+        std::vector<String> schemaAssignableKindNames() const;
         std::vector<String> columnTypeNames() const;
         std::vector<FieldOption> schemaOptions() const;
         bool setSchemaOptions(const std::vector<FieldOption>& options);
@@ -188,6 +188,8 @@ namespace eokas::RoseAxion {
         bool isReservedSchemaName(const String& name) const;
         bool isScaffoldingSchemaName(const String& name) const;
         bool isUserSchemaName(const String& name) const;
+        bool removeSchemaByName(const String& name);
+        bool renameSchemaByName(const String& from, const String& to);
 
         bool ensureInstancesRegistry();
         bool isReservedRootName(const String& name) const;

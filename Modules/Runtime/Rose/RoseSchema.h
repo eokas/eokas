@@ -1,10 +1,10 @@
-﻿#pragma once
+#pragma once
 #include "./Header.h"
 #include "./RoseValue.h"
 
 namespace eokas
 {
-    enum class RoseSchemaType
+    enum class RoseSchemaKind
     {
         None,
         Int,
@@ -46,16 +46,19 @@ namespace eokas
             std::vector<Option> options = {};
         };
         
-        RoseSchema(RoseSchemaType type, const String& name);
+        RoseSchema(RoseSchemaKind kind, const String& name);
         virtual ~RoseSchema();
         
         bool operator==(const RoseSchema& other) const;
         bool operator!=(const RoseSchema& other) const;
 
-        RoseSchemaType type() const { return mType; }
+        RoseSchemaKind kind() const { return mKind; }
         String name() const { return mName; }
         void setName(const String& name) { mName = name; }
-        bool is(RoseSchemaType type) const { return mType == type; }
+        bool is(RoseSchemaKind kind) const { return mKind == kind; }
+
+        static RoseSchemaKind transferTokenToKind(const String& token);
+        static String transferKindToToken(RoseSchemaKind kind);
 
         void setElementSchema(RoseSchema* schema);
         RoseSchema* getElementSchema() const;
@@ -77,7 +80,7 @@ namespace eokas
         u32_t getOptionIndex(const String& name);
 
     private:
-        RoseSchemaType mType;
+        RoseSchemaKind mKind;
         String mName;
         union
         {
@@ -93,7 +96,7 @@ namespace eokas
         RoseSchemaHeap();
         virtual ~RoseSchemaHeap();
         
-        RoseSchema* add(RoseSchemaType type, const String& name);
+        RoseSchema* add(RoseSchemaKind kind, const String& name);
         RoseSchema* get(const String& name) const;
         RoseSchema* get(u32_t index) const;
         u32_t count() const;

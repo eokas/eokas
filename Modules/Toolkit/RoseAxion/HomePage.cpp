@@ -1,4 +1,4 @@
-﻿#include "./HomePage.h"
+#include "./HomePage.h"
 #include "./Theme.h"
 #include "./UiKit.h"
 
@@ -11,7 +11,7 @@
 
 namespace eokas::RoseAxion {
 
-    void RoseHomePage::bind(TableDocument& doc, const Host& host)
+    void RoseHomePage::bind(RoseDocument& doc, const Host& host)
     {
         mDoc = &doc;
         mHost = host;
@@ -503,10 +503,10 @@ namespace eokas::RoseAxion {
             "No instances yet");
         auto schemas = makeSection("Schemas", violet, colW, schemaCount, mDoc->hasActiveSchema(), mDoc->activeSchemaIndex(),
             [this](u32_t index) { return mDoc->schemaName(index); },
-            [this](u32_t index) { return String(schemaTypeLabel(mDoc->schemaType(index))); },
+            [this](u32_t index) { return String(schemaKindLabel(mDoc->schemaKind(index))); },
             [this, cyan, violet](u32_t index)
             {
-                return mDoc->schemaType(index) == RoseSchemaType::List ? cyan : violet;
+                return mDoc->schemaKind(index) == RoseSchemaKind::List ? cyan : violet;
             },
             [this](u32_t index) { this->openSchema(index); },
             "No schemas yet");

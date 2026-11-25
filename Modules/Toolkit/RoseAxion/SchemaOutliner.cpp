@@ -1,4 +1,4 @@
-﻿#include "./SchemaOutliner.h"
+#include "./SchemaOutliner.h"
 #include "./FieldEditors.h"
 #include "./FieldTypes.h"
 #include "./Theme.h"
@@ -13,7 +13,7 @@
 
 namespace eokas::RoseAxion {
 
-    void RoseSchemaOutliner::bind(TableDocument& doc, const Host& host)
+    void RoseSchemaOutliner::bind(RoseDocument& doc, const Host& host)
     {
         mDoc = &doc;
         mHost = host;
@@ -168,14 +168,14 @@ namespace eokas::RoseAxion {
         }
     }
 
-    void RoseSchemaOutliner::addSchema(RoseSchemaType type)
+    void RoseSchemaOutliner::addSchema(RoseSchemaKind kind)
     {
         if (mDoc == nullptr)
         {
             return;
         }
         this->cancelRename();
-        if (mDoc->addUserSchema(type))
+        if (mDoc->addUserSchema(kind))
         {
             this->notifyRebuild();
         }
@@ -366,9 +366,9 @@ namespace eokas::RoseAxion {
                 return;
             }
             showPopup(*add, {
-                {schemaTypeLabel(RoseSchemaType::Struct), [this]() { this->addSchema(RoseSchemaType::Struct); }},
-                {schemaTypeLabel(RoseSchemaType::List), [this]() { this->addSchema(RoseSchemaType::List); }},
-                {schemaTypeLabel(RoseSchemaType::Options), [this]() { this->addSchema(RoseSchemaType::Options); }},
+                {schemaKindLabel(RoseSchemaKind::Struct), [this]() { this->addSchema(RoseSchemaKind::Struct); }},
+                {schemaKindLabel(RoseSchemaKind::List), [this]() { this->addSchema(RoseSchemaKind::List); }},
+                {schemaKindLabel(RoseSchemaKind::Options), [this]() { this->addSchema(RoseSchemaKind::Options); }},
             });
         };
         header->attachChild(add);

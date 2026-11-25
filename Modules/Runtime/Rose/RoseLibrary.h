@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "./Header.h"
 #include "./RoseValue.h"
@@ -6,23 +6,40 @@
 
 namespace eokas
 {
+    class TextStream;
+    class RoseSourceParser;
+    class RoseSourceGenerator;
+    class RoseBinaryParser;
+    class RoseBinaryGenerator;
+
     class RoseLibrary
     {
+        friend class RoseBinaryParser;
+        friend class RoseBinaryGenerator;
+
     public:
         static constexpr i32_t version = 5;
+        static inline const String binaryFileExt{".rose"};
+        static inline const String sourceFileExt{".roset"};
 
         RoseLibrary(const String& name);
         virtual ~RoseLibrary();
         
+        void clear();
+
         const String& name() const { return mName; }
-        
+        void setName(const String& name) { mName = name; }
+
         bool load(const String& filePath);
         bool save(const String& filePath);
         
         bool load(BinaryStream& stream);
         bool save(BinaryStream& stream);
+
+        bool load(TextStream& stream);
+        bool save(TextStream& stream);
         
-        RoseSchema* addSchema(RoseSchemaType type, const String& name);
+        RoseSchema* addSchema(RoseSchemaKind kind, const String& name);
         RoseSchema* getSchema(const String& name) const;
         RoseSchema* getSchema(u32_t index) const;
         u32_t getSchemaCount() const;
@@ -41,6 +58,7 @@ namespace eokas
         RoseValue* make(f64_t val);
         RoseValue* make(bool val);
         RoseValue* make(const String& val);
+        RoseValue* makeNone();
 
         bool get(RoseValue* ptr, i32_t& val);
         bool get(RoseValue* ptr, i64_t& val);
@@ -67,10 +85,8 @@ namespace eokas
         void set(const String& name, f64_t val);
         void set(const String& name, bool val);
         void set(const String& name, const String& val);
-        
-        
-        u32_t count(RoseValue* list);
 
+        u32_t count(RoseValue* list);
         RoseValue* get(RoseValue* list, u32_t index);
         bool get(RoseValue* list, u32_t index, i32_t& val);
         bool get(RoseValue* list, u32_t index, i64_t& val);
@@ -120,10 +136,8 @@ namespace eokas
         
     private:
         String mName;
-
         RoseSchemaHeap mSchemaHeap;
         RoseValueHeap mValueHeap;
-
         std::map<String, RoseValue*> mRoot;
     };
 }
