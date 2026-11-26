@@ -1,7 +1,10 @@
-#ifndef _EOKAS_ROSE_AXION_FIELD_EDITORS_H_
-#define _EOKAS_ROSE_AXION_FIELD_EDITORS_H_
+#ifndef _EOKAS_ROSE_AXION_VALUE_EDITORS_H_
+#define _EOKAS_ROSE_AXION_VALUE_EDITORS_H_
 
-#include "./FieldTypes.h"
+#include "./Document.h"
+#include "./BuildinSchema.h"
+#include "./SchemaOptions.h"
+#include "./SchemaValue.h"
 #include "./UiKit.h"
 
 #include "UI/Main.h"
@@ -12,20 +15,36 @@
 
 namespace eokas::RoseAxion {
 
-    bool optionKind(FieldKind kind);
-    bool temporalKind(FieldKind kind);
-    bool pathKind(FieldKind kind);
-    bool pickerKind(FieldKind kind);
+    enum class OverlayEditKind
+    {
+        None,
+        Option,
+        Date,
+        Color,
+        Json,
+    };
+
+    struct OverlayValueEditState
+    {
+        OverlayEditKind kind = OverlayEditKind::None;
+        std::vector<NestedHop> path;
+        String schemaName = "String";
+        bool multiOption = false;
+        std::vector<SchemaOption> options;
+        TemporalParts date;
+        String jsonText;
+    };
+
     bool boolFromText(const String& text);
     Color invertRgb(const Color& color);
     Color optionChipColor(const String& hex);
-    float fieldTextPad(float scale);
+    float valueTextPad(float scale);
 
     void bindEscape(UIWidget& widget, const std::function<void()>& onEscape);
-    void centerFieldText(const std::shared_ptr<UIText>& text, float x, float width, float cellH, float scale);
+    void centerValueText(const std::shared_ptr<UIText>& text, float x, float width, float cellH, float scale);
 
     void styleToggle(UIToggle& toggle);
-    void styleCellInput(
+    void styleValueInput(
         UIInput& input,
         const Color& fill,
         float scale,
@@ -73,8 +92,7 @@ namespace eokas::RoseAxion {
         UIWidget& hit,
         const Vector2& hitSize,
         float scale,
-        FieldKind kind,
-        const std::vector<FieldOption>& options,
+        const std::vector<SchemaOption>& options,
         const std::vector<String>& labels,
         const String& font,
         float smallPx,
@@ -99,7 +117,7 @@ namespace eokas::RoseAxion {
         const Color& color);
 
     std::shared_ptr<UIMenu> makeOptionMenu(
-        const std::vector<FieldOption>& options,
+        const std::vector<SchemaOption>& options,
         const std::vector<String>& selectedLabels,
         float scale,
         const String& font,
@@ -109,8 +127,8 @@ namespace eokas::RoseAxion {
         const std::function<void(const String& label)>& onPick,
         const std::function<void()>& onDismiss);
 
-    void initTemporalParts(FieldKind kind, const String& shown, TemporalParts& parts);
-    String formatTemporal(FieldKind kind, const TemporalParts& parts);
+    void initTemporalParts(const String& schemaName, const String& shown, TemporalParts& parts);
+    String formatTemporal(const String& schemaName, const TemporalParts& parts);
 
     struct DatePanelWidgets
     {
@@ -119,7 +137,7 @@ namespace eokas::RoseAxion {
     };
 
     DatePanelWidgets makeDatePanel(
-        FieldKind kind,
+        const String& schemaName,
         const TemporalParts& initial,
         float scale,
         const String& font,
@@ -149,6 +167,26 @@ namespace eokas::RoseAxion {
         const std::function<void(const Color&)>& onCommit,
         const std::function<void()>& onClear,
         const std::function<void()>& onClose,
+        const std::function<void()>& onEscape);
+
+    struct JsonPanelWidgets
+    {
+        std::shared_ptr<UIWidget> panel;
+        UIInput* input = nullptr;
+        std::shared_ptr<UIText> errorLabel;
+        UIWidget* focus = nullptr;
+    };
+
+    JsonPanelWidgets makeJsonPanel(
+        const String& initial,
+        float scale,
+        const String& font,
+        float fontPx,
+        float smallPx,
+        const std::function<void(const String&)>& writeClipboard,
+        const std::function<String()>& readClipboard,
+        const std::function<void(const String& text)>& onCommit,
+        const std::function<void()>& onDismiss,
         const std::function<void()>& onEscape);
 
 }

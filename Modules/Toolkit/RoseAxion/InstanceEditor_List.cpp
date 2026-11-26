@@ -1,5 +1,5 @@
-#include "./InstanceEditor_ListGrid.h"
-#include "./FieldEditors.h"
+#include "./InstanceEditor_List.h"
+#include "./ValueEditors.h"
 #include "./Theme.h"
 #include "./UiKit.h"
 
@@ -63,13 +63,13 @@ namespace eokas::RoseAxion {
 
     }
 
-    void RoseInstanceEditor_ListGrid::bind(RoseDocument& doc, const Host& host)
+    void RoseInstanceEditor_List::bind(RoseDocument& doc, const Host& host)
     {
         mDoc = &doc;
         mHost = host;
     }
 
-    void RoseInstanceEditor_ListGrid::clearOverlayEditors()
+    void RoseInstanceEditor_List::clearOverlayEditors()
     {
         UIWidget* overlay = mOverlay != nullptr ? mOverlay : mHost.overlay;
         if (overlay != nullptr)
@@ -90,19 +90,25 @@ namespace eokas::RoseAxion {
             {
                 overlay->detachChild(mColorPanel);
             }
+            if (mJsonPanel != nullptr)
+            {
+                overlay->detachChild(mJsonPanel);
+            }
         }
         mEditInput = nullptr;
         mPickMenu = nullptr;
         mDatePanel = nullptr;
         mColorPanel = nullptr;
+        mJsonPanel = nullptr;
         mColorPicker = nullptr;
         mEditAnchor = nullptr;
         mPickAnchor = nullptr;
         mDateAnchor = nullptr;
         mColorAnchor = nullptr;
+        mJsonAnchor = nullptr;
     }
 
-    void RoseInstanceEditor_ListGrid::setOverlay(UIWidget* overlay)
+    void RoseInstanceEditor_List::setOverlay(UIWidget* overlay)
     {
         if (mOverlay == overlay)
         {
@@ -113,22 +119,22 @@ namespace eokas::RoseAxion {
         mHost.overlay = overlay;
     }
 
-    bool RoseInstanceEditor_ListGrid::hasPopupEdit() const
+    bool RoseInstanceEditor_List::hasPopupEdit() const
     {
-        return mEdit != EditKind::None || mPickRow >= 0 || mDateRow >= 0 || mColorRow >= 0;
+        return mEdit != EditKind::None || mPickRow >= 0 || mDateRow >= 0 || mColorRow >= 0 || mJsonRow >= 0;
     }
 
-    const String& RoseInstanceEditor_ListGrid::font() const
+    const String& RoseInstanceEditor_List::font() const
     {
         return mHost.font;
     }
 
-    float RoseInstanceEditor_ListGrid::scale() const
+    float RoseInstanceEditor_List::scale() const
     {
         return hostScale(mHost.scale);
     }
 
-    void RoseInstanceEditor_ListGrid::notifyRebuild()
+    void RoseInstanceEditor_List::notifyRebuild()
     {
         if (mHost.requestRebuild)
         {
@@ -136,12 +142,12 @@ namespace eokas::RoseAxion {
         }
     }
 
-    void RoseInstanceEditor_ListGrid::refreshUi()
+    void RoseInstanceEditor_List::refreshUi()
     {
         this->notifyRebuild();
     }
 
-    void RoseInstanceEditor_ListGrid::reset()
+    void RoseInstanceEditor_List::reset()
     {
         mSelect = SelectKind::Cell;
         mSelectRow = 0;
@@ -154,6 +160,8 @@ namespace eokas::RoseAxion {
         mPickCol = -1;
         mColorRow = -1;
         mColorCol = -1;
+        mJsonRow = -1;
+        mJsonCol = -1;
         mClickHeader = false;
         mClickRow = -1;
         mClickCol = -1;
@@ -167,21 +175,22 @@ namespace eokas::RoseAxion {
         mPickAnchor = nullptr;
         mDateAnchor = nullptr;
         mColorAnchor = nullptr;
+        mJsonAnchor = nullptr;
         mFocus = nullptr;
         this->detachChildren();
     }
 
-    float RoseInstanceEditor_ListGrid::scrollX() const
+    float RoseInstanceEditor_List::scrollX() const
     {
         return mView != nullptr ? mView->scrollX() : mKeepX;
     }
 
-    float RoseInstanceEditor_ListGrid::scrollY() const
+    float RoseInstanceEditor_List::scrollY() const
     {
         return mView != nullptr ? mView->scrollY() : mKeepY;
     }
 
-    void RoseInstanceEditor_ListGrid::setScroll(float x, float y)
+    void RoseInstanceEditor_List::setScroll(float x, float y)
     {
         mKeepX = x;
         mKeepY = y;
@@ -191,7 +200,7 @@ namespace eokas::RoseAxion {
         }
     }
 
-    void RoseInstanceEditor_ListGrid::layout()
+    void RoseInstanceEditor_List::layout()
     {
         if (!visible)
         {
@@ -211,7 +220,7 @@ namespace eokas::RoseAxion {
         UIWidget::layout();
     }
 
-    void RoseInstanceEditor_ListGrid::placeOverlayEditors()
+    void RoseInstanceEditor_List::placeOverlayEditors()
     {
         if (mOverlay == nullptr)
         {
@@ -233,20 +242,24 @@ namespace eokas::RoseAxion {
         {
             placeOnOverlay(*mOverlay, *mColorPanel, mColorAnchor->screenBounds(), true);
         }
+        if (mJsonPanel != nullptr && mJsonAnchor != nullptr)
+        {
+            placeOnOverlay(*mOverlay, *mJsonPanel, mJsonAnchor->screenBounds(), true);
+        }
     }
 
 
-    bool RoseInstanceEditor_ListGrid::isReadOnlyColumn(u32_t col) const
+    bool RoseInstanceEditor_List::isReadOnlyColumn(u32_t col) const
     {
         if (mDoc == nullptr)
         {
             return true;
         }
-        NestedField info = mDoc->instanceListColumn(col);
+        InstanceMember info = mDoc->instanceListColumn(col);
         return info.nestedStruct || info.nestedList;
     }
 
-    void RoseInstanceEditor_ListGrid::clampState()
+    void RoseInstanceEditor_List::clampState()
     {
         if (mDoc == nullptr || !mDoc->isOpen())
         {
@@ -287,15 +300,17 @@ namespace eokas::RoseAxion {
             mSelect = SelectKind::Cell;
         }
         if (mDateRow >= rows || mDateCol >= cols) { mDateRow = -1; mDateCol = -1; }
-        else if (mDateCol >= 0 && cols > 0 && !temporalKind(mDoc->instanceListColumn(static_cast<u32_t>(mDateCol)).kind)) { mDateRow = -1; mDateCol = -1; }
+        else if (mDateCol >= 0 && cols > 0 && !isTemporalSchemaName(mDoc->instanceListColumn(static_cast<u32_t>(mDateCol)).schemaName)) { mDateRow = -1; mDateCol = -1; }
         if (mPickRow >= rows || mPickCol >= cols) { mPickRow = -1; mPickCol = -1; }
         if (mColorRow >= rows || mColorCol >= cols) { mColorRow = -1; mColorCol = -1; }
-        else if (mColorCol >= 0 && cols > 0 && mDoc->instanceListColumn(static_cast<u32_t>(mColorCol)).kind != FieldKind::Color) { mColorRow = -1; mColorCol = -1; }
+        else if (mColorCol >= 0 && cols > 0 && !isColorSchemaName(mDoc->instanceListColumn(static_cast<u32_t>(mColorCol)).schemaName)) { mColorRow = -1; mColorCol = -1; }
+        if (mJsonRow >= rows || mJsonCol >= cols) { mJsonRow = -1; mJsonCol = -1; }
+        else if (mJsonCol >= 0 && cols > 0 && !isJsonSchemaName(mDoc->instanceListColumn(static_cast<u32_t>(mJsonCol)).schemaName)) { mJsonRow = -1; mJsonCol = -1; }
         if (mEdit == EditKind::Cell && (rows <= 0 || cols <= 0 || mEditRow >= rows || mEditCol >= cols)) mEdit = EditKind::None;
-        if (mEdit == EditKind::Cell && cols > 0 && pickerKind(mDoc->instanceListColumn(static_cast<u32_t>(mEditCol)).kind)) mEdit = EditKind::None;
+        if (mEdit == EditKind::Cell && cols > 0 && pickerEditorForSchemaName(mDoc->instanceListColumn(static_cast<u32_t>(mEditCol)).schemaName, nullptr)) mEdit = EditKind::None;
     }
 
-    void RoseInstanceEditor_ListGrid::finishEdit(const String& text, int rowDelta, int colDelta)
+    void RoseInstanceEditor_List::finishEdit(const String& text, int rowDelta, int colDelta)
     {
         if (mEdit == EditKind::None || mDoc == nullptr || !mDoc->isOpen())
         {
@@ -322,7 +337,7 @@ namespace eokas::RoseAxion {
         this->refreshUi();
     }
 
-    void RoseInstanceEditor_ListGrid::beginEdit(int row, int col, const String& seed)
+    void RoseInstanceEditor_List::beginEdit(int row, int col, const String& seed)
     {
         if (mDoc == nullptr || !mDoc->isOpen())
         {
@@ -332,15 +347,29 @@ namespace eokas::RoseAxion {
         {
             return;
         }
-        FieldKind kind = mDoc->instanceListColumn(static_cast<u32_t>(col)).kind;
+        InstanceMember column = mDoc->instanceListColumn(static_cast<u32_t>(col));
+        const String& schemaName = column.schemaName;
         mSelect = SelectKind::Cell;
         mSelectRow = row;
         mSelectCol = col;
         mEdit = EditKind::None;
-        if (temporalKind(kind))
+        if (isJsonSchemaName(schemaName))
+        {
+            mJsonRow = row;
+            mJsonCol = col;
+            mDateRow = -1;
+            mDateCol = -1;
+            mColorRow = -1;
+            mColorCol = -1;
+            mPickRow = -1;
+            mPickCol = -1;
+            this->refreshUi();
+            return;
+        }
+        if (isTemporalSchemaName(schemaName))
         {
             TemporalParts parts;
-            initTemporalParts(kind, mDoc->instanceListCellText(static_cast<u32_t>(row), static_cast<u32_t>(col)), parts);
+            initTemporalParts(schemaName, mDoc->instanceListCellText(static_cast<u32_t>(row), static_cast<u32_t>(col)), parts);
             mDateYear = parts.year;
             mDateMonth = parts.month;
             mDateDay = parts.day;
@@ -351,12 +380,14 @@ namespace eokas::RoseAxion {
             mDateCol = col;
             mColorRow = -1;
             mColorCol = -1;
+            mJsonRow = -1;
+            mJsonCol = -1;
             mPickRow = -1;
             mPickCol = -1;
             this->refreshUi();
             return;
         }
-        if (kind == FieldKind::Color)
+        if (isColorSchemaName(schemaName))
         {
             if (mColorRow == row && mColorCol == col)
             {
@@ -367,16 +398,18 @@ namespace eokas::RoseAxion {
             mColorCol = col;
             mDateRow = -1;
             mDateCol = -1;
+            mJsonRow = -1;
+            mJsonCol = -1;
             mPickRow = -1;
             mPickCol = -1;
             this->refreshUi();
             return;
         }
-        if (kind == FieldKind::Boolean)
+        if (isBoolSchemaName(schemaName))
         {
             return;
         }
-        if (pathKind(kind))
+        if (isPathSchemaName(schemaName))
         {
             mPickRow = -1;
             mPickCol = -1;
@@ -384,13 +417,15 @@ namespace eokas::RoseAxion {
             mDateCol = -1;
             mColorRow = -1;
             mColorCol = -1;
+            mJsonRow = -1;
+            mJsonCol = -1;
             String current = mDoc->instanceListCellText(static_cast<u32_t>(row), static_cast<u32_t>(col));
             String picked = String::empty;
-            if (kind == FieldKind::FilePath && mHost.pickFilePath)
+            if (isFilePathSchemaName(schemaName) && mHost.pickFilePath)
             {
                 picked = mHost.pickFilePath(current);
             }
-            else if (kind == FieldKind::FolderPath && mHost.pickFolderPath)
+            else if (isFolderPathSchemaName(schemaName) && mHost.pickFolderPath)
             {
                 picked = mHost.pickFolderPath(current);
             }
@@ -401,7 +436,7 @@ namespace eokas::RoseAxion {
             this->refreshUi();
             return;
         }
-        if (optionKind(kind))
+        if (column.singleOption || column.multiOption)
         {
             mPickRow = row;
             mPickCol = col;
@@ -409,6 +444,8 @@ namespace eokas::RoseAxion {
             mDateCol = -1;
             mColorRow = -1;
             mColorCol = -1;
+            mJsonRow = -1;
+            mJsonCol = -1;
             this->refreshUi();
             return;
         }
@@ -422,10 +459,12 @@ namespace eokas::RoseAxion {
         mDateCol = -1;
         mColorRow = -1;
         mColorCol = -1;
+        mJsonRow = -1;
+        mJsonCol = -1;
         this->refreshUi();
     }
 
-    void RoseInstanceEditor_ListGrid::selectCell(int row, int col)
+    void RoseInstanceEditor_List::selectCell(int row, int col)
     {
         auto now = std::chrono::steady_clock::now();
         bool repeat = !mClickHeader && mClickRow == row && mClickCol == col && now - mClickTime < std::chrono::milliseconds(450);
@@ -451,7 +490,7 @@ namespace eokas::RoseAxion {
     }
 
 
-    void RoseInstanceEditor_ListGrid::setBoolCell(int row, int col, bool value)
+    void RoseInstanceEditor_List::setBoolCell(int row, int col, bool value)
     {
         if (mDoc == nullptr || !mDoc->isOpen())
         {
@@ -467,7 +506,7 @@ namespace eokas::RoseAxion {
         this->refreshUi();
     }
 
-    void RoseInstanceEditor_ListGrid::toggleBoolCell(int row, int col)
+    void RoseInstanceEditor_List::toggleBoolCell(int row, int col)
     {
         if (mDoc == nullptr || !mDoc->isOpen())
         {
@@ -476,7 +515,7 @@ namespace eokas::RoseAxion {
         this->setBoolCell(row, col, !boolFromText(mDoc->instanceListCellText(static_cast<u32_t>(row), static_cast<u32_t>(col))));
     }
 
-    void RoseInstanceEditor_ListGrid::selectAll()
+    void RoseInstanceEditor_List::selectAll()
     {
         if (mDoc == nullptr || !mDoc->isOpen())
         {
@@ -492,7 +531,7 @@ namespace eokas::RoseAxion {
         this->refreshUi();
     }
 
-    bool RoseInstanceEditor_ListGrid::handleEscape()
+    bool RoseInstanceEditor_List::handleEscape()
     {
 if (mDateRow >= 0 || mDateCol >= 0)
         {
@@ -513,6 +552,13 @@ if (mDateRow >= 0 || mDateCol >= 0)
             this->refreshUi();
             return true;
         }
+        if (mJsonRow >= 0 || mJsonCol >= 0)
+        {
+            mJsonRow = -1;
+            mJsonCol = -1;
+            this->refreshUi();
+            return true;
+        }
         if (mEdit != EditKind::None)
         {
             mEdit = EditKind::None;
@@ -529,12 +575,12 @@ if (mDateRow >= 0 || mDateCol >= 0)
         return false;
     }
 
-    bool RoseInstanceEditor_ListGrid::colorDropping() const
+    bool RoseInstanceEditor_List::colorDropping() const
     {
         return mColorPicker != nullptr && mColorPicker->eyeDropping();
     }
 
-    void RoseInstanceEditor_ListGrid::sampleColorDropper(float x, float y, bool commit)
+    void RoseInstanceEditor_List::sampleColorDropper(float x, float y, bool commit)
     {
         if (mColorPicker != nullptr)
         {
@@ -542,7 +588,7 @@ if (mDateRow >= 0 || mDateCol >= 0)
         }
     }
 
-    void RoseInstanceEditor_ListGrid::cancelColorDropper()
+    void RoseInstanceEditor_List::cancelColorDropper()
     {
         if (mColorPicker != nullptr)
         {
@@ -556,7 +602,7 @@ if (mDateRow >= 0 || mDateCol >= 0)
 
 
 
-    void RoseInstanceEditor_ListGrid::rebuild()
+    void RoseInstanceEditor_List::rebuild()
     {
         this->clearOverlayEditors();
         this->detachChildren();
@@ -675,7 +721,7 @@ if (mDateRow >= 0 || mDateCol >= 0)
         };
         auto centerText = [&](const std::shared_ptr<UIText>& text, float x, float width, float cellH)
         {
-            centerFieldText(text, x, width, cellH, s);
+            centerValueText(text, x, width, cellH, s);
         };
 
         UIWidget* overlayRaw = overlay;
@@ -755,7 +801,7 @@ if (mDateRow >= 0 || mDateCol >= 0)
 
         for (int col = 0; col < cols; ++col)
         {
-            NestedField info = mDoc->instanceListColumn(static_cast<u32_t>(col));
+            InstanceMember info = mDoc->instanceListColumn(static_cast<u32_t>(col));
             bool columnSelected = mSelect == SelectKind::Column && mSelectCol == col;
             Color headFill = (columnSelected || allSelected) ? selected : headerBg;
             Vector2 hitSize = innerBox(0, col + 1, colWs[static_cast<size_t>(col)], rowH);
@@ -880,14 +926,14 @@ mDoc->instanceListInsert(static_cast<u32_t>(row + 1));
 
             for (int col = 0; col < cols; ++col)
             {
-                NestedField info = mDoc->instanceListColumn(static_cast<u32_t>(col));
+                InstanceMember info = mDoc->instanceListColumn(static_cast<u32_t>(col));
                 bool cellSelected = mSelect == SelectKind::Cell && mSelectRow == row && mSelectCol == col;
                 bool columnSelected = mSelect == SelectKind::Column && mSelectCol == col;
                 bool editing = mEdit == EditKind::Cell && mEditRow == row && mEditCol == col;
                 String shown = mDoc->instanceListCellText(static_cast<u32_t>(row), static_cast<u32_t>(col));
                 Color fill = paper;
                 Color textColor = ink;
-                if (info.kind == FieldKind::Url && !shown.isEmpty())
+                if (isUrlSchemaName(info.schemaName) && !shown.isEmpty())
                 {
                     textColor = url;
                 }
@@ -900,7 +946,7 @@ mDoc->instanceListInsert(static_cast<u32_t>(row + 1));
                 hit->focusable = true;
                 hit->onClick = [this, row, col, info]()
                 {
-                    if (mHost.ctrlDown && mHost.ctrlDown() && info.kind == FieldKind::Url && mHost.openExternal)
+                    if (mHost.ctrlDown && mHost.ctrlDown() && isUrlSchemaName(info.schemaName) && mHost.openExternal)
                     {
                         String link = mDoc->instanceListCellText(static_cast<u32_t>(row), static_cast<u32_t>(col));
                         if (!link.isEmpty())
@@ -911,7 +957,7 @@ mDoc->instanceListInsert(static_cast<u32_t>(row + 1));
                     }
                     this->selectCell(row, col);
                 };
-                hit->onKeyPress = [this, row, col, kind = info.kind](const UIKeyEvent& event)
+                hit->onKeyPress = [this, row, col, schemaName = info.schemaName](const UIKeyEvent& event)
                 {
                     const UIKeyCode key = event.key;
                     const bool ctrl = event.ctrl;
@@ -942,7 +988,7 @@ if (ctrl && key == UIKeyCode::C)
                     if (key == UIKeyCode::Right || key == UIKeyCode::Tab) { mSelectCol = clampi(col + 1, 0, static_cast<int>(mDoc->instanceListColumnCount()) - 1); mSelectRow = row; mSelect = SelectKind::Cell; this->refreshUi(); return; }
                     if (key == UIKeyCode::Up) { mSelectRow = clampi(row - 1, 0, static_cast<int>(mDoc->instanceListCount()) - 1); mSelectCol = col; mSelect = SelectKind::Cell; this->refreshUi(); return; }
                     if (key == UIKeyCode::Down) { mSelectRow = clampi(row + 1, 0, static_cast<int>(mDoc->instanceListCount()) - 1); mSelectCol = col; mSelect = SelectKind::Cell; this->refreshUi(); return; }
-                    if (kind == FieldKind::Boolean && (key == UIKeyCode::Enter || key == UIKeyCode::F2 || key == UIKeyCode::Space))
+                    if (isBoolSchemaName(schemaName) && (key == UIKeyCode::Enter || key == UIKeyCode::F2 || key == UIKeyCode::Space))
                     {
                         this->toggleBoolCell(row, col);
                         return;
@@ -958,15 +1004,15 @@ this->beginEdit(row, col, mDoc->instanceListCellText(static_cast<u32_t>(row), st
                         this->refreshUi();
                     }
                 };
-                hit->onKeyChar = [this, row, col, kind = info.kind, readOnly = info.nestedStruct || info.nestedList](uint32_t character)
+                hit->onKeyChar = [this, row, col, schemaName = info.schemaName, readOnly = info.nestedStruct || info.nestedList](uint32_t character)
                 {
-                    if (readOnly || character < 32 || character == 127 || pickerKind(kind))
+                    if (readOnly || character < 32 || character == 127 || pickerEditorForSchemaName(schemaName, nullptr))
                     {
                         return;
                     }
                     this->beginEdit(row, col, UIFont::encodeUtf8(character));
                 };
-                if (info.kind == FieldKind::Boolean)
+                if (isBoolSchemaName(info.schemaName))
                 {
                     auto toggle = makeBoolToggle(s, hitSize, boolFromText(shown));
                     toggle->onValueChanged = [this, row, col](bool value)
@@ -975,10 +1021,10 @@ this->beginEdit(row, col, mDoc->instanceListCellText(static_cast<u32_t>(row), st
                     };
                     hit->attachChild(toggle);
                 }
-                else if (optionKind(info.kind))
+                else if (info.singleOption || info.multiOption)
                 {
                     std::vector<String> labels;
-                    if (info.kind == FieldKind::MultiOption)
+                    if (info.multiOption)
                     {
                         labels = mDoc->instanceListCellLabels(static_cast<u32_t>(row), static_cast<u32_t>(col));
                     }
@@ -986,10 +1032,10 @@ this->beginEdit(row, col, mDoc->instanceListCellText(static_cast<u32_t>(row), st
                     {
                         labels.push_back(shown);
                     }
-                    attachOptionTags(*hit, hitSize, s, info.kind, info.options, labels, fontPath, smallPx,
-                        [this, row, col, kind = info.kind](const String& label)
+                    attachOptionTags(*hit, hitSize, s, info.options, labels, fontPath, smallPx,
+                        [this, row, col, info](const String& label)
                         {
-                            if (kind == FieldKind::SingleOption)
+                            if (info.singleOption)
                             {
                                 mDoc->setInstanceListCellText(static_cast<u32_t>(row), static_cast<u32_t>(col), String::empty);
                             }
@@ -1010,9 +1056,20 @@ this->beginEdit(row, col, mDoc->instanceListCellText(static_cast<u32_t>(row), st
                         },
                         [this, row, col]() { this->selectCell(row, col); });
                 }
-                else if (info.kind == FieldKind::Color)
+                else if (isColorSchemaName(info.schemaName))
                 {
                     attachColorValue(*hit, hitSize, s, shown, fontPath, fontPx);
+                }
+                else if (isJsonSchemaName(info.schemaName))
+                {
+                    attachValueText(*hit, hitSize, s, shown, fontPath, fontPx, textColor);
+                    hit->onDoubleClick = [this, row, col]()
+                    {
+                        this->beginEdit(
+                            row,
+                            col,
+                            mDoc->instanceListCellText(static_cast<u32_t>(row), static_cast<u32_t>(col)));
+                    };
                 }
                 else if (info.nestedStruct || info.nestedList)
                 {
@@ -1027,7 +1084,7 @@ this->beginEdit(row, col, mDoc->instanceListCellText(static_cast<u32_t>(row), st
                     mEditAnchor = hit.get();
                     mEditFill = fill;
                 }
-                if (cellSelected && mPickRow == row && mPickCol == col && optionKind(info.kind))
+                if (cellSelected && mPickRow == row && mPickCol == col && (info.singleOption || info.multiOption))
                 {
                     mPickAnchor = hit.get();
                 }
@@ -1039,7 +1096,11 @@ this->beginEdit(row, col, mDoc->instanceListCellText(static_cast<u32_t>(row), st
                 {
                     mColorAnchor = hit.get();
                 }
-                if (mFocus == nullptr && cellSelected && (!editing || pickerKind(info.kind)))
+                if (mJsonRow == row && mJsonCol == col)
+                {
+                    mJsonAnchor = hit.get();
+                }
+                if (mFocus == nullptr && cellSelected && (!editing || pickerEditorForSchemaName(info.schemaName, nullptr)))
                 {
                     mFocus = hit.get();
                 }
@@ -1076,6 +1137,11 @@ this->beginEdit(row, col, mDoc->instanceListCellText(static_cast<u32_t>(row), st
             revealRow = mColorRow;
             revealCol = mColorCol;
         }
+        else if (mJsonRow >= 0 && mJsonCol >= 0)
+        {
+            revealRow = mJsonRow;
+            revealCol = mJsonCol;
+        }
         else if (mSelect == SelectKind::Cell)
         {
             revealRow = mSelectRow;
@@ -1088,7 +1154,7 @@ this->beginEdit(row, col, mDoc->instanceListCellText(static_cast<u32_t>(row), st
             auto input = std::make_shared<EscapeInput>();
             input->shape.pivot = Vector2(0.0f, 0.0f);
             setBox(input, Rect(0.0f, 0.0f, 40.0f, rowH));
-            styleCellInput(*input, mEditFill, s, fontPath, fontPx, mHost.writeClipboard, mHost.readClipboard);
+            styleValueInput(*input, mEditFill, s, fontPath, fontPx, mHost.writeClipboard, mHost.readClipboard);
             input->setText(mEditSeed);
             UIInput* inputRaw = input.get();
             input->onSubmit = [this](const String& text) { this->finishEdit(text, 1, 0); };
@@ -1114,11 +1180,11 @@ if (event.key == UIKeyCode::Tab && mEdit == EditKind::Cell)
 
         if (overlay != nullptr && mPickAnchor != nullptr && mPickRow >= 0 && mPickCol >= 0)
         {
-            NestedField info = mDoc->instanceListColumn(static_cast<u32_t>(mPickCol));
+            InstanceMember info = mDoc->instanceListColumn(static_cast<u32_t>(mPickCol));
             std::vector<String> selectedLabels = mDoc->instanceListCellLabels(static_cast<u32_t>(mPickRow), static_cast<u32_t>(mPickCol));
             int pickRow = mPickRow;
             int pickCol = mPickCol;
-            FieldKind kind = info.kind;
+            bool multi = info.multiOption;
             auto menu = makeOptionMenu(
                 info.options,
                 selectedLabels,
@@ -1127,9 +1193,9 @@ if (event.key == UIKeyCode::Tab && mEdit == EditKind::Cell)
                 fontPx,
                 colWs[static_cast<size_t>(mPickCol)],
                 mPickAnchor,
-                [this, pickRow, pickCol, kind](const String& label)
+                [this, pickRow, pickCol, multi](const String& label)
                 {
-                    if (kind == FieldKind::MultiOption)
+                    if (multi)
                     {
                         std::vector<String> current = mDoc->instanceListCellLabels(static_cast<u32_t>(pickRow), static_cast<u32_t>(pickCol));
                         if (selectedContains(current, label))
@@ -1169,12 +1235,12 @@ if (event.key == UIKeyCode::Tab && mEdit == EditKind::Cell)
 
         if (overlay != nullptr && mDateRow >= 0 && mDateCol >= 0)
         {
-            FieldKind dateKind = mDoc->instanceListColumn(static_cast<u32_t>(mDateCol)).kind;
+            String dateSchema = mDoc->instanceListColumn(static_cast<u32_t>(mDateCol)).schemaName;
             TemporalParts parts { mDateYear, mDateMonth, mDateDay, mDateHour, mDateMinute, mDateSecond };
             int dateRow = mDateRow;
             int dateCol = mDateCol;
             DatePanelWidgets widgets = makeDatePanel(
-                dateKind,
+                dateSchema,
                 parts,
                 s,
                 fontPath,
@@ -1243,6 +1309,38 @@ if (event.key == UIKeyCode::Tab && mEdit == EditKind::Cell)
             overlay->attachChild(widgets.panel);
             mColorPanel = widgets.panel.get();
             mColorPicker = widgets.picker;
+            mFocus = widgets.focus;
+        }
+
+        if (overlay != nullptr && mJsonRow >= 0 && mJsonCol >= 0)
+        {
+            int jsonRow = mJsonRow;
+            int jsonCol = mJsonCol;
+            String initial = mDoc->instanceListCellText(static_cast<u32_t>(jsonRow), static_cast<u32_t>(jsonCol));
+            JsonPanelWidgets widgets = makeJsonPanel(
+                initial,
+                s,
+                fontPath,
+                fontPx,
+                smallPx,
+                mHost.writeClipboard,
+                mHost.readClipboard,
+                [this, jsonRow, jsonCol](const String& text)
+                {
+                    mDoc->setInstanceListCellText(static_cast<u32_t>(jsonRow), static_cast<u32_t>(jsonCol), text);
+                    mJsonRow = -1;
+                    mJsonCol = -1;
+                    this->refreshUi();
+                },
+                [this]()
+                {
+                    mJsonRow = -1;
+                    mJsonCol = -1;
+                    this->refreshUi();
+                },
+                [this]() { this->handleEscape(); });
+            overlay->attachChild(widgets.panel);
+            mJsonPanel = widgets.panel.get();
             mFocus = widgets.focus;
         }
     }

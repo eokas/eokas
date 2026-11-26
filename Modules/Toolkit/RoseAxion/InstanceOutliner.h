@@ -42,6 +42,8 @@ namespace eokas::RoseAxion {
         void beginRename(u32_t index);
         void finishRename(const String& text);
         void cancelRename();
+        void closeSchemaSelect();
+        void openSchemaSelectIfNeeded();
         void placeOverlayEditors();
 
         RoseDocument* mDoc = nullptr;
@@ -56,6 +58,7 @@ namespace eokas::RoseAxion {
         UIWidget* mFocus = nullptr;
         int mRenameIndex = -1;
         String mRenameSeed;
+        bool mPickSchemaForNewInstance = false;
         float mKeepY = 0.0f;
     };
 

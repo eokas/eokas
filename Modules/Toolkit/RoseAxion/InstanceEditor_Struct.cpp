@@ -1,5 +1,5 @@
 #include "./InstanceEditor_Struct.h"
-#include "./FieldEditors.h"
+#include "./ValueEditors.h"
 #include "./Theme.h"
 #include "./UiKit.h"
 
@@ -173,14 +173,20 @@ namespace eokas::RoseAxion {
             {
                 overlay->detachChild(mColorPanel);
             }
+            if (mJsonPanel != nullptr)
+            {
+                overlay->detachChild(mJsonPanel);
+            }
         }
         mPickMenu = nullptr;
         mDatePanel = nullptr;
         mColorPanel = nullptr;
+        mJsonPanel = nullptr;
         mColorPicker = nullptr;
         mPickAnchor = nullptr;
         mDateAnchor = nullptr;
         mColorAnchor = nullptr;
+        mJsonAnchor = nullptr;
     }
 
     void RoseInstanceEditor_Struct::placeOverlayEditors()
@@ -202,6 +208,10 @@ namespace eokas::RoseAxion {
         {
             placePopup(*overlay, *mColorPanel, mColorAnchor->screenBounds());
         }
+        if (mJsonPanel != nullptr && mJsonAnchor != nullptr)
+        {
+            placePopup(*overlay, *mJsonPanel, mJsonAnchor->screenBounds());
+        }
     }
 
     bool RoseInstanceEditor_Struct::handleEscape()
@@ -211,7 +221,7 @@ namespace eokas::RoseAxion {
             mColorPicker->cancelEyeDropper();
             return true;
         }
-        if (mEdit.kind != ValueEditState::Kind::None)
+        if (mEdit.kind != OverlayEditKind::None)
         {
             this->closeValueEdit();
             return true;
@@ -246,20 +256,25 @@ namespace eokas::RoseAxion {
         this->refreshUi();
     }
 
-    void RoseInstanceEditor_Struct::beginValueEdit(ValueEditState::Kind kind, const std::vector<NestedHop>& path, const NestedField& info, const String& shown)
+    void RoseInstanceEditor_Struct::beginValueEdit(OverlayEditKind kind, const std::vector<NestedHop>& path, const InstanceMember& info, const String& shown)
     {
         mEdit.kind = kind;
         mEdit.path = path;
-        mEdit.fieldKind = info.kind;
+        mEdit.schemaName = info.schemaName;
+        mEdit.multiOption = info.multiOption;
         mEdit.options = info.options;
-        if (kind == ValueEditState::Kind::Date)
+        if (kind == OverlayEditKind::Date)
         {
-            initTemporalParts(info.kind, shown, mEdit.date);
+            initTemporalParts(info.schemaName, shown, mEdit.date);
+        }
+        if (kind == OverlayEditKind::Json)
+        {
+            mEdit.jsonText = shown;
         }
         this->refreshUi();
     }
 
-    bool RoseInstanceEditor_Struct::editingField(ValueEditState::Kind kind, const std::vector<NestedHop>& path) const
+    bool RoseInstanceEditor_Struct::editingOverlay(OverlayEditKind kind, const std::vector<NestedHop>& path) const
     {
         return mEdit.kind == kind && samePath(mEdit.path, path);
     }
@@ -477,8 +492,8 @@ namespace eokas::RoseAxion {
             };
         };
 
-        std::function<UIWidget::Ref(u32_t, const std::vector<NestedHop>&, const NestedField&, const String&, float)> makeEditor;
-        makeEditor = [&](u32_t col, const std::vector<NestedHop>& path, const NestedField& info, const String& shown, float editorW) -> UIWidget::Ref
+        std::function<UIWidget::Ref(u32_t, const std::vector<NestedHop>&, const InstanceMember&, const String&, float)> makeEditor;
+        makeEditor = [&](u32_t col, const std::vector<NestedHop>& path, const InstanceMember& info, const String& shown, float editorW) -> UIWidget::Ref
         {
             Vector2 hitSize(editorW, valueInnerH);
             auto hit = std::make_shared<UIWidget>();
@@ -486,9 +501,9 @@ namespace eokas::RoseAxion {
             hit->color = clear;
             hit->focusable = true;
             setBox(hit, Rect(0.0f, 0.0f, editorW, valueInnerH));
-            FieldKind kind = info.kind;
+            const String& schemaName = info.schemaName;
 
-            if (kind == FieldKind::Boolean)
+            if (isBoolSchemaName(schemaName))
             {
                 auto toggle = makeBoolToggle(s, hitSize, boolFromText(shown));
                 toggle->onValueChanged = [this, col, path](bool value) { this->commitBool(path, value); };
@@ -501,10 +516,10 @@ namespace eokas::RoseAxion {
                 return hit;
             }
 
-            if (optionKind(kind))
+            if (info.singleOption || info.multiOption)
             {
                 std::vector<String> labels;
-                if (kind == FieldKind::MultiOption)
+                if (info.multiOption)
                 {
                     labels = path.empty()
                         ? mDoc->instanceStructLabels(path)
@@ -514,10 +529,10 @@ namespace eokas::RoseAxion {
                 {
                     labels.push_back(shown);
                 }
-                attachOptionTags(*hit, hitSize, s, kind, info.options, labels, fontPath, smallPx,
-                    [this, col, path, kind](const String& label)
+                attachOptionTags(*hit, hitSize, s, info.options, labels, fontPath, smallPx,
+                    [this, col, path, info](const String& label)
                     {
-                        if (kind == FieldKind::SingleOption)
+                        if (info.singleOption)
                         {
                             this->commitText(path, String::empty);
                             return;
@@ -529,15 +544,15 @@ namespace eokas::RoseAxion {
                     },
                     [this, col, path, info, shown]()
                     {
-                        this->beginValueEdit(ValueEditState::Kind::Option, path, info, shown);
+                        this->beginValueEdit(OverlayEditKind::Option, path, info, shown);
                     });
                 auto openOption = [this, path, info, shown]()
                 {
-                    this->beginValueEdit(ValueEditState::Kind::Option, path, info, shown);
+                    this->beginValueEdit(OverlayEditKind::Option, path, info, shown);
                 };
                 hit->onClick = openOption;
                 hit->onDoubleClick = openOption;
-                if (this->editingField(ValueEditState::Kind::Option, path))
+                if (this->editingOverlay(OverlayEditKind::Option, path))
                 {
                     mPickAnchor = hit.get();
                 }
@@ -549,14 +564,14 @@ namespace eokas::RoseAxion {
                 return hit;
             }
 
-            if (temporalKind(kind))
+            if (isTemporalSchemaName(schemaName))
             {
                 attachValueText(*hit, hitSize, s, shown, fontPath, fontPx, ink);
                 hit->onClick = [this, col, path, info, shown]()
                 {
-                    this->beginValueEdit(ValueEditState::Kind::Date, path, info, shown);
+                    this->beginValueEdit(OverlayEditKind::Date, path, info, shown);
                 };
-                if (this->editingField(ValueEditState::Kind::Date, path))
+                if (this->editingOverlay(OverlayEditKind::Date, path))
                 {
                     mDateAnchor = hit.get();
                 }
@@ -568,14 +583,14 @@ namespace eokas::RoseAxion {
                 return hit;
             }
 
-            if (kind == FieldKind::Color)
+            if (isColorSchemaName(schemaName))
             {
                 attachColorValue(*hit, hitSize, s, shown, fontPath, fontPx);
                 hit->onClick = [this, col, path, info, shown]()
                 {
-                    this->beginValueEdit(ValueEditState::Kind::Color, path, info, shown);
+                    this->beginValueEdit(OverlayEditKind::Color, path, info, shown);
                 };
-                if (this->editingField(ValueEditState::Kind::Color, path))
+                if (this->editingOverlay(OverlayEditKind::Color, path))
                 {
                     mColorAnchor = hit.get();
                 }
@@ -587,17 +602,37 @@ namespace eokas::RoseAxion {
                 return hit;
             }
 
-            if (pathKind(kind))
+            if (isJsonSchemaName(schemaName))
             {
                 attachValueText(*hit, hitSize, s, shown, fontPath, fontPx, ink);
-                hit->onClick = [this, col, path, kind, shown]()
+                auto openJson = [this, path, info, shown]()
+                {
+                    this->beginValueEdit(OverlayEditKind::Json, path, info, shown);
+                };
+                hit->onDoubleClick = openJson;
+                if (this->editingOverlay(OverlayEditKind::Json, path))
+                {
+                    mJsonAnchor = hit.get();
+                }
+                trackFocus(*hit, col, path);
+                if (matchesFocus(col, path))
+                {
+                    mFocus = hit.get();
+                }
+                return hit;
+            }
+
+            if (isPathSchemaName(schemaName))
+            {
+                attachValueText(*hit, hitSize, s, shown, fontPath, fontPx, ink);
+                hit->onClick = [this, col, path, schemaName, shown]()
                 {
                     String picked = String::empty;
-                    if (kind == FieldKind::FilePath && mHost.pickFilePath)
+                    if (isFilePathSchemaName(schemaName) && mHost.pickFilePath)
                     {
                         picked = mHost.pickFilePath(shown);
                     }
-                    else if (kind == FieldKind::FolderPath && mHost.pickFolderPath)
+                    else if (isFolderPathSchemaName(schemaName) && mHost.pickFolderPath)
                     {
                         picked = mHost.pickFolderPath(shown);
                     }
@@ -617,8 +652,8 @@ namespace eokas::RoseAxion {
             auto input = std::make_shared<EscapeInput>();
             input->shape.pivot = Vector2(0.0f, 0.0f);
             setBox(input, Rect(0.0f, 0.0f, editorW, valueInnerH));
-            styleCellInput(*input, leafFill, s, fontPath, fontPx, mHost.writeClipboard, mHost.readClipboard);
-            if (kind == FieldKind::Url && !shown.isEmpty())
+            styleValueInput(*input, leafFill, s, fontPath, fontPx, mHost.writeClipboard, mHost.readClipboard);
+            if (isUrlSchemaName(schemaName) && !shown.isEmpty())
             {
                 if (UIText* label = input->label())
                 {
@@ -637,7 +672,7 @@ namespace eokas::RoseAxion {
             trackFocus(*input, col, path);
             input->onSubmit = [this, col, path](const String& text) { this->commitText(path, text); };
             input->onEscape = [this]() { this->handleEscape(); };
-            if (kind == FieldKind::Url)
+            if (isUrlSchemaName(schemaName))
             {
                 input->onPointerPress = [this, shown](const UIPointerEvent&)
                 {
@@ -696,8 +731,8 @@ namespace eokas::RoseAxion {
             return row;
         };
 
-        std::function<void(UITableRow*, u32_t, const std::vector<NestedHop>&, const NestedField&)> attachField;
-        attachField = [&](UITableRow* parent, u32_t col, const std::vector<NestedHop>& path, const NestedField& info)
+        std::function<void(UITableRow*, u32_t, const std::vector<NestedHop>&, const InstanceMember&)> attachMemberRow;
+        attachMemberRow = [&](UITableRow* parent, u32_t col, const std::vector<NestedHop>& path, const InstanceMember& info)
         {
             String shown = path.empty()
                 ? mDoc->instanceStructText(path)
@@ -719,7 +754,7 @@ namespace eokas::RoseAxion {
                 {
                     line->setContent(1, wrapDelete(nullptr, col, path, valueInnerW));
                 }
-                u32_t members = mDoc->instanceNestedFieldCount(path);
+                u32_t members = mDoc->instanceNestedMemberCount(path);
                 if (members == 0)
                 {
                     UITableRow* empty = line->addRow(treeRowH);
@@ -728,10 +763,10 @@ namespace eokas::RoseAxion {
                 }
                 for (u32_t index = 0; index < members; ++index)
                 {
-                    NestedField child = mDoc->instanceNestedField(path, index);
+                    InstanceMember child = mDoc->instanceNestedMember(path, index);
                     std::vector<NestedHop> childPath = path;
-                    childPath.push_back(NestedHop::field(child.id));
-                    attachField(line, col, childPath, child);
+                    childPath.push_back(NestedHop::viaMember(child.id));
+                    attachMemberRow(line, col, childPath, child);
                 }
                 return;
             }
@@ -761,12 +796,12 @@ namespace eokas::RoseAxion {
                 }
                 for (u32_t index = 0; index < count; ++index)
                 {
-                    NestedField item = mDoc->instanceNestedListElement(path);
+                    InstanceMember item = mDoc->instanceNestedListElement(path);
                     item.name = String::format("Item %u", index + 1);
                     item.listItem = true;
                     std::vector<NestedHop> itemPath = path;
                     itemPath.push_back(NestedHop::at(index));
-                    attachField(line, col, itemPath, item);
+                    attachMemberRow(line, col, itemPath, item);
                 }
                 return;
             }
@@ -777,8 +812,8 @@ namespace eokas::RoseAxion {
 
         for (u32_t index = 0; index < cols; ++index)
         {
-            NestedField child = mDoc->instanceStructMember(index);
-            attachField(nullptr, index, { NestedHop::field(child.id) }, child);
+            InstanceMember child = mDoc->instanceStructMember(index);
+            attachMemberRow(nullptr, index, { NestedHop::viaMember(child.id) }, child);
         }
 
         setBox(tree, Rect(0.0f, 0.0f, panelW, 0.0f));
@@ -792,13 +827,13 @@ namespace eokas::RoseAxion {
         view->layout();
 
         UIWidget* overlay = mOverlay != nullptr ? mOverlay : mHost.overlay;
-        if (overlay != nullptr && mEdit.kind == ValueEditState::Kind::Option && mPickAnchor != nullptr)
+        if (overlay != nullptr && mEdit.kind == OverlayEditKind::Option && mPickAnchor != nullptr)
         {
             std::vector<String> selected = mEdit.path.empty()
                 ? mDoc->instanceStructLabels(mEdit.path)
                 : mDoc->instanceStructLabels(mEdit.path);
             std::vector<NestedHop> path = mEdit.path;
-            FieldKind kind = mEdit.fieldKind;
+            bool multi = mEdit.multiOption;
             auto menu = makeOptionMenu(
                 mEdit.options,
                 selected,
@@ -807,9 +842,9 @@ namespace eokas::RoseAxion {
                 fontPx,
                 mPickAnchor->shape.size.x,
                 mPickAnchor,
-                [this, path, kind](const String& label)
+                [this, path, multi](const String& label)
                 {
-                    if (kind == FieldKind::MultiOption)
+                    if (multi)
                     {
                         std::vector<String> current = path.empty()
                             ? mDoc->instanceStructLabels(path)
@@ -836,12 +871,11 @@ namespace eokas::RoseAxion {
             mFocus = menu.get();
         }
 
-        if (overlay != nullptr && mEdit.kind == ValueEditState::Kind::Date && mDateAnchor != nullptr)
+        if (overlay != nullptr && mEdit.kind == OverlayEditKind::Date && mDateAnchor != nullptr)
         {
-            FieldKind dateKind = mEdit.fieldKind;
             std::vector<NestedHop> path = mEdit.path;
             DatePanelWidgets widgets = makeDatePanel(
-                dateKind,
+                mEdit.schemaName,
                 mEdit.date,
                 s,
                 fontPath,
@@ -865,7 +899,7 @@ namespace eokas::RoseAxion {
             mFocus = widgets.focus;
         }
 
-        if (overlay != nullptr && mEdit.kind == ValueEditState::Kind::Color && mColorAnchor != nullptr)
+        if (overlay != nullptr && mEdit.kind == OverlayEditKind::Color && mColorAnchor != nullptr)
         {
             Color current(1.0f, 1.0f, 1.0f, 1.0f);
             String shown = mEdit.path.empty()
@@ -896,6 +930,29 @@ namespace eokas::RoseAxion {
             overlay->attachChild(widgets.panel);
             mColorPanel = widgets.panel.get();
             mColorPicker = widgets.picker;
+            mFocus = widgets.focus;
+        }
+
+        if (overlay != nullptr && mEdit.kind == OverlayEditKind::Json && mJsonAnchor != nullptr)
+        {
+            std::vector<NestedHop> path = mEdit.path;
+            JsonPanelWidgets widgets = makeJsonPanel(
+                mEdit.jsonText,
+                s,
+                fontPath,
+                fontPx,
+                smallPx,
+                mHost.writeClipboard,
+                mHost.readClipboard,
+                [this, path](const String& text)
+                {
+                    mEdit = {};
+                    this->commitText(path, text);
+                },
+                [this]() { this->closeValueEdit(); },
+                [this]() { this->handleEscape(); });
+            overlay->attachChild(widgets.panel);
+            mJsonPanel = widgets.panel.get();
             mFocus = widgets.focus;
         }
     }

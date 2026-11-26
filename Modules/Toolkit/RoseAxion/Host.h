@@ -5,6 +5,10 @@
 
 #include <functional>
 
+namespace eokas {
+    class UIWidget;
+}
+
 namespace eokas::RoseAxion {
 
     struct RoseUiHost
@@ -15,6 +19,15 @@ namespace eokas::RoseAxion {
         std::function<String()> readClipboard;
         String font;
         float scale = 1.0f;
+    };
+
+    struct RoseInstanceEditorHost : RoseUiHost
+    {
+        std::function<void(const String&)> openExternal;
+        std::function<String(const String& suggested)> pickFilePath;
+        std::function<String(const String& suggested)> pickFolderPath;
+        std::function<bool()> ctrlDown;
+        UIWidget* overlay = nullptr;
     };
 
     inline float hostScale(float scale)

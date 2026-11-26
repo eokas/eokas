@@ -59,6 +59,7 @@ namespace eokas::RoseAxion {
         host.requestRebuild = mHost.requestRebuild;
         host.isRebuildingUi = mHost.isRebuildingUi;
         host.selectPage = [this](EditorPage page) { this->setPage(page); };
+        host.overlay = mOverlay;
         host.font = mHost.font;
         host.scale = mHost.scale;
         return host;
@@ -277,6 +278,10 @@ namespace eokas::RoseAxion {
 
     bool RoseEditor::handleEscape()
     {
+        if (mPageKind == EditorPage::Home && mHomePage)
+        {
+            return mHomePage->handleEscape();
+        }
         if (mPageKind == EditorPage::Schemas && mSchemaPage)
         {
             return mSchemaPage->handleEscape();
@@ -357,6 +362,7 @@ namespace eokas::RoseAxion {
         mNavigator->rebuild();
         if (mPageKind == EditorPage::Home)
         {
+            mHomePage->bind(*mDoc, this->homeHost());
             mHomePage->rebuild();
         }
         else if (mPageKind == EditorPage::Instance)

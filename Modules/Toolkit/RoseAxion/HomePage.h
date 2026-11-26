@@ -21,11 +21,13 @@ namespace eokas::RoseAxion {
         struct Host : RoseUiHost
         {
             std::function<void(EditorPage)> selectPage;
+            UIWidget* overlay = nullptr;
         };
 
         void bind(RoseDocument& doc, const Host& host);
         void reset();
         void rebuild();
+        bool handleEscape();
         void layout() override;
 
     private:
@@ -34,6 +36,8 @@ namespace eokas::RoseAxion {
         void openInstance(u32_t index);
         void openSchema(u32_t index);
         void addInstance();
+        void closeSchemaSelect();
+        void openSchemaSelectIfNeeded();
         const String& font() const;
         float scale() const;
         String documentTitle() const;
@@ -43,6 +47,7 @@ namespace eokas::RoseAxion {
         Host mHost;
         UIWidget* mBackdrop = nullptr;
         UIView* mView = nullptr;
+        bool mPickSchemaForNewInstance = false;
         float mKeepY = 0.0f;
     };
 

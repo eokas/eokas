@@ -789,19 +789,30 @@ namespace eokas
                     return false;
                 }
                 String rest = trimmed.substr(6).trim();
-                size_t colon = rest.find(':');
-                if (colon == String::npos)
+                Cursor nameCur;
+                nameCur.data = rest.cstr();
+                nameCur.length = rest.length();
+                String rootName;
+                if (!nameCur.readAtom(rootName) || rootName.isEmpty())
+                {
+                    assignError(err, lineNo, 1, "expected value root name", rest);
+                    return false;
+                }
+                if (!isValidId(rootName))
+                {
+                    if (rest.at(0) != '"')
+                    {
+                        assignError(err, lineNo, 1, "value name must be id", rootName);
+                        return false;
+                    }
+                }
+                nameCur.skipWs();
+                if (!nameCur.match(":"))
                 {
                     assignError(err, lineNo, 1, "expected ':' in value", rest);
                     return false;
                 }
-                String rootName = rest.substr(0, colon).trim();
-                if (!isValidId(rootName))
-                {
-                    assignError(err, lineNo, 1, "value name must be id", rootName);
-                    return false;
-                }
-                String after = rest.substr(colon + 1).trim();
+                String after = String(nameCur.data + nameCur.pos, nameCur.length - nameCur.pos).trim();
                 size_t eq = after.find('=');
                 if (eq == String::npos)
                 {
@@ -904,6 +915,15 @@ namespace eokas
                 }
                 out.append("\"");
                 return out;
+            }
+
+            String formatRootName(const String& name)
+            {
+                if (isValidId(name))
+                {
+                    return name;
+                }
+                return escapeQuoted(name);
             }
 
             bool formatValue(RoseLibrary& lib, RoseValue* value, String& out)
@@ -1040,11 +1060,6 @@ namespace eokas
                 return true;
             }
 
-            bool isBuiltinBuiltinName(const String& name)
-            {
-                return name == "Int" || name == "Float" || name == "Bool" || name == "String";
-            }
-
             void sortSchemaIndices(RoseLibrary& lib, std::vector<u32_t>& indices)
             {
                 indices.clear();
@@ -1060,19 +1075,11 @@ namespace eokas
                     {
                         return a < b;
                     }
-                    bool ba = isBuiltinBuiltinName(sa->name());
-                    bool bb = isBuiltinBuiltinName(sb->name());
-                    if (ba != bb)
+                    const int kindA = static_cast<int>(sa->kind());
+                    const int kindB = static_cast<int>(sb->kind());
+                    if (kindA != kindB)
                     {
-                        return ba;
-                    }
-                    if (ba && bb)
-                    {
-                        if (sa->name() == "Int") return sb->name() != "Int";
-                        if (sa->name() == "Float") return sb->name() != "Int" && sb->name() != "Float";
-                        if (sa->name() == "Bool")
-                            return sb->name() != "Int" && sb->name() != "Float" && sb->name() != "Bool";
-                        return false;
+                        return kindA < kindB;
                     }
                     return sa->name() < sb->name();
                 });
@@ -1239,7 +1246,7 @@ namespace eokas
             {
                 return false;
             }
-            out.append(String::format("value %s: %s = %s\n", *rootName, *value->schema->name(), *literal));
+            out.append(String::format("value %s: %s = %s\n", *formatRootName(rootName), *value->schema->name(), *literal));
         }
         return true;
     }

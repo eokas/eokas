@@ -3,6 +3,7 @@
 
 #include "./Document.h"
 #include "./Host.h"
+#include "./ValueEditors.h"
 
 #include "UI/UIEvent.h"
 #include "UI/UIWidget.h"
@@ -21,24 +22,7 @@ namespace eokas::RoseAxion {
     class RoseInstanceEditor_Struct : public UIWidget
     {
     public:
-        struct Host : RoseUiHost
-        {
-            std::function<void(const String&)> openExternal;
-            std::function<String(const String& suggested)> pickFilePath;
-            std::function<String(const String& suggested)> pickFolderPath;
-            std::function<bool()> ctrlDown;
-            UIWidget* overlay = nullptr;
-        };
-
-        struct ValueEditState
-        {
-            enum class Kind { None, Option, Date, Color };
-            Kind kind = Kind::None;
-            std::vector<NestedHop> path;
-            FieldKind fieldKind = FieldKind::Text;
-            std::vector<FieldOption> options;
-            TemporalParts date;
-        };
+        using Host = RoseInstanceEditorHost;
 
         void bind(RoseDocument& doc, const Host& host);
         void setOverlay(UIWidget* overlay);
@@ -66,8 +50,8 @@ namespace eokas::RoseAxion {
         void commitBool(const std::vector<NestedHop>& path, bool value);
         void commitLabels(const std::vector<NestedHop>& path, const std::vector<String>& labels);
         void closeValueEdit();
-        void beginValueEdit(ValueEditState::Kind kind, const std::vector<NestedHop>& path, const NestedField& info, const String& shown);
-        bool editingField(ValueEditState::Kind kind, const std::vector<NestedHop>& path) const;
+        void beginValueEdit(OverlayEditKind kind, const std::vector<NestedHop>& path, const InstanceMember& info, const String& shown);
+        bool editingOverlay(OverlayEditKind kind, const std::vector<NestedHop>& path) const;
 
         RoseDocument* mDoc = nullptr;
         Host mHost;
@@ -76,13 +60,15 @@ namespace eokas::RoseAxion {
         UIWidget* mPickAnchor = nullptr;
         UIWidget* mDateAnchor = nullptr;
         UIWidget* mColorAnchor = nullptr;
+        UIWidget* mJsonAnchor = nullptr;
         UIWidget* mPickMenu = nullptr;
         UIWidget* mDatePanel = nullptr;
         UIWidget* mColorPanel = nullptr;
+        UIWidget* mJsonPanel = nullptr;
         UIColorPicker* mColorPicker = nullptr;
         float mKeepY = 0.0f;
         std::set<String> mCollapsed;
-        ValueEditState mEdit;
+        OverlayValueEditState mEdit;
         UIWidget* mOverlay = nullptr;
         std::vector<NestedHop> mFocusPath;
         u32_t mFocusCol = 0;

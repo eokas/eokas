@@ -3,7 +3,6 @@
 
 #include "./Document.h"
 #include "./Host.h"
-#include "./SchemaKindDrop.h"
 
 #include "UI/UIWidget.h"
 
@@ -37,15 +36,14 @@ namespace eokas::RoseAxion {
         const String& font() const;
         float scale() const;
         void commitMemberName(u32_t memberIndex, const String& text);
-        void applyMemberType(u32_t memberIndex, const String& typeName);
-        void detachTypeMenu();
+        void closeSchemaSelect();
+        void openSchemaSelectIfNeeded();
 
         RoseDocument* mDoc = nullptr;
         Host mHost;
         UIView* mView = nullptr;
         UIWidget* mFocus = nullptr;
         UIWidget* mOverlay = nullptr;
-        RoseSchemaKindMenu mKindMenu;
         int mKindIndex = -2;
         int mRenameIndex = -1;
         int mFocusMemberIndex = -1;

@@ -1,8 +1,8 @@
 #include "./InstanceDesigner.h"
 #include "./InstanceKind.h"
-#include "./InstanceEditor_ListGrid.h"
+#include "./InstanceEditor_List.h"
 #include "./InstanceEditor_Struct.h"
-#include "./FieldEditors.h"
+#include "./ValueEditors.h"
 #include "./Theme.h"
 #include "./UiKit.h"
 
@@ -41,9 +41,9 @@ namespace eokas::RoseAxion {
         {
             mStructEditor->setOverlay(overlay);
         }
-        if (mListGridEditor)
+        if (mListEditor)
         {
-            mListGridEditor->setOverlay(overlay);
+            mListEditor->setOverlay(overlay);
         }
     }
 
@@ -61,9 +61,9 @@ namespace eokas::RoseAxion {
         {
             mStructEditor->reset();
         }
-        if (mListGridEditor)
+        if (mListEditor)
         {
-            mListGridEditor->reset();
+            mListEditor->reset();
         }
         this->detachChildren();
     }
@@ -88,9 +88,9 @@ namespace eokas::RoseAxion {
 
     float RoseInstanceDesigner::scrollY() const
     {
-        if (mListGridEditor != nullptr && mListGridEditor->parent() == this)
+        if (mListEditor != nullptr && mListEditor->parent() == this)
         {
-            return mListGridEditor->scrollY();
+            return mListEditor->scrollY();
         }
         if (mStructEditor != nullptr && mStructEditor->parent() == this)
         {
@@ -102,9 +102,9 @@ namespace eokas::RoseAxion {
     void RoseInstanceDesigner::setScroll(float y)
     {
         mKeepY = y;
-        if (mListGridEditor != nullptr && mListGridEditor->parent() == this)
+        if (mListEditor != nullptr && mListEditor->parent() == this)
         {
-            mListGridEditor->setScroll(mListGridEditor->scrollX(), y);
+            mListEditor->setScroll(mListEditor->scrollX(), y);
             return;
         }
         if (mStructEditor != nullptr && mStructEditor->parent() == this)
@@ -134,14 +134,20 @@ namespace eokas::RoseAxion {
             {
                 mOverlay->detachChild(mColorPanel);
             }
+            if (mJsonPanel != nullptr)
+            {
+                mOverlay->detachChild(mJsonPanel);
+            }
         }
         mPickMenu = nullptr;
         mDatePanel = nullptr;
         mColorPanel = nullptr;
+        mJsonPanel = nullptr;
         mColorPicker = nullptr;
         mPickAnchor = nullptr;
         mDateAnchor = nullptr;
         mColorAnchor = nullptr;
+        mJsonAnchor = nullptr;
     }
 
     void RoseInstanceDesigner::layout()
@@ -173,14 +179,14 @@ namespace eokas::RoseAxion {
             setBox(*mStructEditor, Rect(0.0f, editorY, shape.size.x, editorH));
             mStructEditor->layout();
         }
-        if (mListGridEditor != nullptr && mListGridEditor->parent() == this)
+        if (mListEditor != nullptr && mListEditor->parent() == this)
         {
-            setBox(*mListGridEditor, Rect(0.0f, editorY, shape.size.x, editorH));
-            mListGridEditor->layout();
+            setBox(*mListEditor, Rect(0.0f, editorY, shape.size.x, editorH));
+            mListEditor->layout();
         }
-        else if (mListGridEditor != nullptr && mListGridEditor->parent() != nullptr)
+        else if (mListEditor != nullptr && mListEditor->parent() != nullptr)
         {
-            mListGridEditor->layout();
+            mListEditor->layout();
         }
         this->placeOverlayEditors();
         UIWidget::layout();
@@ -195,9 +201,9 @@ namespace eokas::RoseAxion {
                 return focus;
             }
         }
-        if (mListGridEditor != nullptr && mListGridEditor->parent() != nullptr)
+        if (mListEditor != nullptr && mListEditor->parent() != nullptr)
         {
-            if (UIWidget* focus = mListGridEditor->focusWidget())
+            if (UIWidget* focus = mListEditor->focusWidget())
             {
                 return focus;
             }
@@ -207,9 +213,9 @@ namespace eokas::RoseAxion {
 
     void RoseInstanceDesigner::placeOverlayEditors()
     {
-        if (mListGridEditor != nullptr && mListGridEditor->parent() != nullptr)
+        if (mListEditor != nullptr && mListEditor->parent() != nullptr)
         {
-            mListGridEditor->placeOverlayEditors();
+            mListEditor->placeOverlayEditors();
             return;
         }
         if (mStructEditor != nullptr && mStructEditor->parent() != nullptr)
@@ -233,11 +239,15 @@ namespace eokas::RoseAxion {
         {
             placePopup(*mOverlay, *mColorPanel, mColorAnchor->screenBounds());
         }
+        if (mJsonPanel != nullptr && mJsonAnchor != nullptr)
+        {
+            placePopup(*mOverlay, *mJsonPanel, mJsonAnchor->screenBounds());
+        }
     }
 
     bool RoseInstanceDesigner::handleEscape()
     {
-        if (mListGridEditor != nullptr && mListGridEditor->parent() != nullptr && mListGridEditor->handleEscape())
+        if (mListEditor != nullptr && mListEditor->parent() != nullptr && mListEditor->handleEscape())
         {
             return true;
         }
@@ -250,7 +260,7 @@ namespace eokas::RoseAxion {
             mColorPicker->cancelEyeDropper();
             return true;
         }
-        if (mEdit.kind != ValueEditState::Kind::None)
+        if (mEdit.kind != OverlayEditKind::None)
         {
             this->closeValueEdit();
             return true;
@@ -260,7 +270,7 @@ namespace eokas::RoseAxion {
 
     bool RoseInstanceDesigner::colorDropping() const
     {
-        if (mListGridEditor != nullptr && mListGridEditor->parent() != nullptr && mListGridEditor->colorDropping())
+        if (mListEditor != nullptr && mListEditor->parent() != nullptr && mListEditor->colorDropping())
         {
             return true;
         }
@@ -273,9 +283,9 @@ namespace eokas::RoseAxion {
 
     void RoseInstanceDesigner::sampleColorDropper(float x, float y, bool commit)
     {
-        if (mListGridEditor != nullptr && mListGridEditor->parent() != nullptr && mListGridEditor->colorDropping())
+        if (mListEditor != nullptr && mListEditor->parent() != nullptr && mListEditor->colorDropping())
         {
-            mListGridEditor->sampleColorDropper(x, y, commit);
+            mListEditor->sampleColorDropper(x, y, commit);
             return;
         }
         if (mStructEditor != nullptr && mStructEditor->parent() != nullptr && mStructEditor->colorDropping())
@@ -291,9 +301,9 @@ namespace eokas::RoseAxion {
 
     void RoseInstanceDesigner::cancelColorDropper()
     {
-        if (mListGridEditor != nullptr && mListGridEditor->parent() != nullptr)
+        if (mListEditor != nullptr && mListEditor->parent() != nullptr)
         {
-            mListGridEditor->cancelColorDropper();
+            mListEditor->cancelColorDropper();
         }
         if (mStructEditor != nullptr && mStructEditor->parent() != nullptr)
         {
@@ -305,14 +315,20 @@ namespace eokas::RoseAxion {
         }
     }
 
-    void RoseInstanceDesigner::beginValueEdit(ValueEditState::Kind kind, const NestedField& info, const String& shown)
+    void RoseInstanceDesigner::beginValueEdit(OverlayEditKind kind, const InstanceMember& info, const String& shown)
     {
+        mEdit = {};
         mEdit.kind = kind;
-        mEdit.fieldKind = info.kind;
+        mEdit.schemaName = info.schemaName;
+        mEdit.multiOption = info.multiOption;
         mEdit.options = info.options;
-        if (kind == ValueEditState::Kind::Date)
+        if (kind == OverlayEditKind::Date)
         {
-            initTemporalParts(info.kind, shown, mEdit.date);
+            initTemporalParts(info.schemaName, shown, mEdit.date);
+        }
+        if (kind == OverlayEditKind::Json)
+        {
+            mEdit.jsonText = shown;
         }
         this->notifyRebuild();
     }
@@ -369,7 +385,7 @@ namespace eokas::RoseAxion {
         const Color ink = t.ink;
         const Color clear(0.0f, 0.0f, 0.0f, 0.0f);
         const String& fontPath = this->font();
-        NestedField info = mDoc->instanceRootField();
+        InstanceMember info = mDoc->instanceRootMember();
         String shown = mDoc->instanceText();
         const float valueH = 36.0f * s;
 
@@ -379,14 +395,14 @@ namespace eokas::RoseAxion {
         setBox(viewer, Rect(0.0f, 0.0f, panelW, valueH));
         Vector2 hitSize(viewer->shape.size.x, valueH);
 
-        if (optionKind(info.kind))
+        if (info.singleOption || info.multiOption)
         {
             std::vector<String> labels = mDoc->instanceLabels();
-            auto openOption = [this, info, shown]() { this->beginValueEdit(ValueEditState::Kind::Option, info, shown); };
-            attachOptionTags(*viewer, hitSize, s, info.kind, info.options, labels, fontPath, smallPx,
+            auto openOption = [this, info, shown]() { this->beginValueEdit(OverlayEditKind::Option, info, shown); };
+            attachOptionTags(*viewer, hitSize, s, info.options, labels, fontPath, smallPx,
                 [this, info](const String& label)
                 {
-                    if (info.kind == FieldKind::SingleOption)
+                    if (info.singleOption)
                     {
                         this->commitScalarText(String::empty);
                         return;
@@ -397,50 +413,60 @@ namespace eokas::RoseAxion {
                 openOption);
             viewer->onClick = openOption;
             viewer->onDoubleClick = openOption;
-            if (mEdit.kind == ValueEditState::Kind::Option)
+            if (mEdit.kind == OverlayEditKind::Option)
             {
                 mPickAnchor = viewer.get();
             }
         }
-        else if (info.kind == FieldKind::Color)
+        else if (isColorSchemaName(info.schemaName))
         {
             attachColorValue(*viewer, hitSize, s, shown, fontPath, fontPx);
-            auto openColor = [this, info, shown]() { this->beginValueEdit(ValueEditState::Kind::Color, info, shown); };
+            auto openColor = [this, info, shown]() { this->beginValueEdit(OverlayEditKind::Color, info, shown); };
             viewer->onClick = openColor;
             viewer->onDoubleClick = openColor;
-            if (mEdit.kind == ValueEditState::Kind::Color)
+            if (mEdit.kind == OverlayEditKind::Color)
             {
                 mColorAnchor = viewer.get();
             }
         }
-        else if (temporalKind(info.kind))
+        else if (isTemporalSchemaName(info.schemaName))
         {
             attachValueText(*viewer, hitSize, s, shown, fontPath, fontPx, ink);
-            auto openDate = [this, info, shown]() { this->beginValueEdit(ValueEditState::Kind::Date, info, shown); };
+            auto openDate = [this, info, shown]() { this->beginValueEdit(OverlayEditKind::Date, info, shown); };
             viewer->onClick = openDate;
             viewer->onDoubleClick = openDate;
-            if (mEdit.kind == ValueEditState::Kind::Date)
+            if (mEdit.kind == OverlayEditKind::Date)
             {
                 mDateAnchor = viewer.get();
             }
         }
-        else if (info.kind == FieldKind::Boolean)
+        else if (isJsonSchemaName(info.schemaName))
+        {
+            attachValueText(*viewer, hitSize, s, shown, fontPath, fontPx, ink);
+            auto openJson = [this, info, shown]() { this->beginValueEdit(OverlayEditKind::Json, info, shown); };
+            viewer->onDoubleClick = openJson;
+            if (mEdit.kind == OverlayEditKind::Json)
+            {
+                mJsonAnchor = viewer.get();
+            }
+        }
+        else if (isBoolSchemaName(info.schemaName))
         {
             auto toggle = makeBoolToggle(s, hitSize, boolFromText(shown));
             toggle->onValueChanged = [this](bool value) { this->commitScalarBool(value); };
             viewer->attachChild(toggle);
         }
-        else if (pathKind(info.kind))
+        else if (isPathSchemaName(info.schemaName))
         {
             attachValueText(*viewer, hitSize, s, shown, fontPath, fontPx, ink);
             auto pickPath = [this, info, shown]()
             {
                 String picked = String::empty;
-                if (info.kind == FieldKind::FilePath && mHost.pickFilePath)
+                if (isFilePathSchemaName(info.schemaName) && mHost.pickFilePath)
                 {
                     picked = mHost.pickFilePath(shown);
                 }
-                else if (info.kind == FieldKind::FolderPath && mHost.pickFolderPath)
+                else if (isFolderPathSchemaName(info.schemaName) && mHost.pickFolderPath)
                 {
                     picked = mHost.pickFolderPath(shown);
                 }
@@ -460,8 +486,8 @@ namespace eokas::RoseAxion {
             auto input = std::make_shared<EscapeInput>();
             input->shape.pivot = Vector2(0.0f, 0.0f);
             setBox(input, Rect(0.0f, 0.0f, panelW, valueH));
-            styleCellInput(*input, t.field, s, fontPath, fontPx, mHost.writeClipboard, mHost.readClipboard);
-            if (info.kind == FieldKind::Url && !shown.isEmpty())
+            styleValueInput(*input, t.field, s, fontPath, fontPx, mHost.writeClipboard, mHost.readClipboard);
+            if (isUrlSchemaName(info.schemaName) && !shown.isEmpty())
             {
                 if (UIText* label = input->label())
                 {
@@ -653,11 +679,11 @@ namespace eokas::RoseAxion {
         }
         else if (kind == RoseInstanceKind::ListElement || kind == RoseInstanceKind::ListOptions)
         {
-            if (!mListGridEditor)
+            if (!mListEditor)
             {
-                mListGridEditor = std::make_shared<RoseInstanceEditor_ListGrid>();
+                mListEditor = std::make_shared<RoseInstanceEditor_List>();
             }
-            RoseInstanceEditor_ListGrid::Host lh;
+            RoseInstanceEditor_List::Host lh;
             lh.requestRebuild = mHost.requestRebuild;
             lh.isRebuildingUi = mHost.isRebuildingUi;
             lh.writeClipboard = mHost.writeClipboard;
@@ -669,13 +695,13 @@ namespace eokas::RoseAxion {
             lh.overlay = mOverlay;
             lh.font = mHost.font;
             lh.scale = mHost.scale;
-            mListGridEditor->bind(*mDoc, lh);
-            mListGridEditor->shape.pivot = Vector2(0.0f, 0.0f);
-            mListGridEditor->setOverlay(mOverlay);
-            mListGridEditor->setScroll(0.0f, mKeepY);
-            setBox(mListGridEditor, Rect(0.0f, editorY, width, editorH));
-            mListGridEditor->rebuild();
-            this->attachChild(mListGridEditor);
+            mListEditor->bind(*mDoc, lh);
+            mListEditor->shape.pivot = Vector2(0.0f, 0.0f);
+            mListEditor->setOverlay(mOverlay);
+            mListEditor->setScroll(0.0f, mKeepY);
+            setBox(mListEditor, Rect(0.0f, editorY, width, editorH));
+            mListEditor->rebuild();
+            this->attachChild(mListEditor);
         }
         else
         {
@@ -714,10 +740,10 @@ namespace eokas::RoseAxion {
             mView = view.get();
         }
 
-        if (mView != nullptr && mOverlay != nullptr && mEdit.kind == ValueEditState::Kind::Option && mPickAnchor != nullptr)
+        if (mView != nullptr && mOverlay != nullptr && mEdit.kind == OverlayEditKind::Option && mPickAnchor != nullptr)
         {
-            NestedField info = mDoc->instanceRootField();
-            FieldKind pickedFieldKind = mEdit.fieldKind;
+            InstanceMember info = mDoc->instanceRootMember();
+            bool multi = mEdit.multiOption;
             auto menu = makeOptionMenu(
                 mEdit.options,
                 mDoc->instanceLabels(),
@@ -726,9 +752,9 @@ namespace eokas::RoseAxion {
                 fontPx,
                 mPickAnchor->shape.size.x,
                 mPickAnchor,
-                [this, pickedFieldKind](const String& label)
+                [this, multi](const String& label)
                 {
-                    if (pickedFieldKind == FieldKind::MultiOption)
+                    if (multi)
                     {
                         std::vector<String> current = mDoc->instanceLabels();
                         if (selectedContains(current, label))
@@ -753,11 +779,10 @@ namespace eokas::RoseAxion {
             mFocus = menu.get();
         }
 
-        if (mView != nullptr && mOverlay != nullptr && mEdit.kind == ValueEditState::Kind::Date && mDateAnchor != nullptr)
+        if (mView != nullptr && mOverlay != nullptr && mEdit.kind == OverlayEditKind::Date && mDateAnchor != nullptr)
         {
-            FieldKind dateKind = mEdit.fieldKind;
             DatePanelWidgets widgets = makeDatePanel(
-                dateKind,
+                mEdit.schemaName,
                 mEdit.date,
                 s,
                 fontPath,
@@ -781,7 +806,7 @@ namespace eokas::RoseAxion {
             mFocus = widgets.focus;
         }
 
-        if (mView != nullptr && mOverlay != nullptr && mEdit.kind == ValueEditState::Kind::Color && mColorAnchor != nullptr)
+        if (mView != nullptr && mOverlay != nullptr && mEdit.kind == OverlayEditKind::Color && mColorAnchor != nullptr)
         {
             Color current(1.0f, 1.0f, 1.0f, 1.0f);
             parseColor(mDoc->instanceText(), current);
@@ -811,6 +836,28 @@ namespace eokas::RoseAxion {
             mFocus = widgets.focus;
         }
 
+        if (mView != nullptr && mOverlay != nullptr && mEdit.kind == OverlayEditKind::Json && mJsonAnchor != nullptr)
+        {
+            JsonPanelWidgets widgets = makeJsonPanel(
+                mEdit.jsonText,
+                s,
+                fontPath,
+                fontPx,
+                smallPx,
+                mHost.writeClipboard,
+                mHost.readClipboard,
+                [this](const String& text)
+                {
+                    mEdit = {};
+                    this->commitScalarText(text);
+                },
+                [this]() { this->closeValueEdit(); },
+                [this]() { this->handleEscape(); });
+            mOverlay->attachChild(widgets.panel);
+            mJsonPanel = widgets.panel.get();
+            mFocus = widgets.focus;
+        }
+
         if (mStructEditor != nullptr && mStructEditor->parent() != nullptr)
         {
             if (UIWidget* focus = mStructEditor->focusWidget())
@@ -818,9 +865,9 @@ namespace eokas::RoseAxion {
                 mFocus = focus;
             }
         }
-        else if (mListGridEditor != nullptr && mListGridEditor->parent() != nullptr)
+        else if (mListEditor != nullptr && mListEditor->parent() != nullptr)
         {
-            if (UIWidget* focus = mListGridEditor->focusWidget())
+            if (UIWidget* focus = mListEditor->focusWidget())
             {
                 mFocus = focus;
             }

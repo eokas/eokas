@@ -235,7 +235,12 @@ namespace eokas
         if (object->value.i64 < 0 || object->value.i64 >= this->objects.size())
             return nullptr;
         RoseObject &ref = this->objects.at(object->value.i64);
-        return &ref.get(field);
+        auto found = ref.members.find(field);
+        if (found == ref.members.end())
+        {
+            return nullptr;
+        }
+        return &found->second;
     }
 
     bool RoseValueHeap::set(RoseValue *object, const String &field, RoseValue *val)

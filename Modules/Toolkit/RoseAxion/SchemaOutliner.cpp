@@ -1,6 +1,6 @@
 #include "./SchemaOutliner.h"
-#include "./FieldEditors.h"
-#include "./FieldTypes.h"
+#include "./ValueEditors.h"
+#include "./SchemaValue.h"
 #include "./Theme.h"
 #include "./UiKit.h"
 

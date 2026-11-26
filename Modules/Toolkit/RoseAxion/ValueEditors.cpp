@@ -1,4 +1,4 @@
-#include "./FieldEditors.h"
+#include "./ValueEditors.h"
 
 #include "Base/Time.h"
 
@@ -7,26 +7,6 @@
 #include <utility>
 
 namespace eokas::RoseAxion {
-
-    bool optionKind(FieldKind kind)
-    {
-        return kind == FieldKind::SingleOption || kind == FieldKind::MultiOption;
-    }
-
-    bool temporalKind(FieldKind kind)
-    {
-        return kind == FieldKind::Date || kind == FieldKind::Time || kind == FieldKind::DateTime;
-    }
-
-    bool pathKind(FieldKind kind)
-    {
-        return kind == FieldKind::FilePath || kind == FieldKind::FolderPath;
-    }
-
-    bool pickerKind(FieldKind kind)
-    {
-        return kind == FieldKind::Boolean || kind == FieldKind::Color || temporalKind(kind) || pathKind(kind);
-    }
 
     bool boolFromText(const String& text)
     {
@@ -46,7 +26,7 @@ namespace eokas::RoseAxion {
         return chip;
     }
 
-    float fieldTextPad(float scale)
+    float valueTextPad(float scale)
     {
         return 6.0f * scale;
     }
@@ -72,7 +52,7 @@ namespace eokas::RoseAxion {
         }
     }
 
-    void centerFieldText(const std::shared_ptr<UIText>& text, float x, float width, float cellH, float scale)
+    void centerValueText(const std::shared_ptr<UIText>& text, float x, float width, float cellH, float scale)
     {
         text->shape.pivot = Vector2(0.0f, 0.0f);
         text->layout();
@@ -101,7 +81,7 @@ namespace eokas::RoseAxion {
         toggle.thumb = t.ink;
     }
 
-    void styleCellInput(
+    void styleValueInput(
         UIInput& input,
         const Color& fill,
         float scale,
@@ -111,7 +91,7 @@ namespace eokas::RoseAxion {
         const std::function<String()>& readClipboard)
     {
         const RoseTheme& t = theme();
-        input.paddingX = fieldTextPad(scale);
+        input.paddingX = valueTextPad(scale);
         input.paddingY = 0.0f;
         input.background = fill;
         input.hoverFill = fill;
@@ -160,7 +140,7 @@ namespace eokas::RoseAxion {
     std::shared_ptr<UIToggle> makeBoolToggle(float scale, const Vector2& hitSize, bool value)
     {
         const float s = scale;
-        const float pad = fieldTextPad(s);
+        const float pad = valueTextPad(s);
         float toggleH = 22.0f * s;
         float toggleW = 40.0f * s;
         if (toggleH > hitSize.y - 4.0f * s)
@@ -191,20 +171,18 @@ namespace eokas::RoseAxion {
         UIWidget& hit,
         const Vector2& hitSize,
         float scale,
-        FieldKind kind,
-        const std::vector<FieldOption>& options,
+        const std::vector<SchemaOption>& options,
         const std::vector<String>& labels,
         const String& font,
         float smallPx,
         const std::function<void(const String& label)>& onClose,
         const std::function<void()>& onClick)
     {
-        (void)kind;
         const float s = scale;
         const Color clear(0.0f, 0.0f, 0.0f, 0.0f);
         auto tags = std::make_shared<UIList>();
         tags->direction = UIDirection::Horizontal;
-        tags->padding = fieldTextPad(s);
+        tags->padding = valueTextPad(s);
         tags->spacing = 4.0f * s;
         tags->centerCross = true;
         tags->color = clear;
@@ -213,7 +191,7 @@ namespace eokas::RoseAxion {
         for (const String& label : labels)
         {
             Color chip = optionChipColor(String::empty);
-            for (const FieldOption& option : options)
+            for (const SchemaOption& option : options)
             {
                 if (option.label != label)
                 {
@@ -258,7 +236,7 @@ namespace eokas::RoseAxion {
         }
         const float s = scale;
         const RoseTheme& t = theme();
-        const float pad = fieldTextPad(s);
+        const float pad = valueTextPad(s);
         float swatch = 14.0f * s;
         if (swatch > hitSize.y - 4.0f * s)
         {
@@ -298,7 +276,7 @@ namespace eokas::RoseAxion {
             labelW = 1.0f;
         }
         auto label = makeText(hex, font, fontPx, chip, labelW, 22.0f * s);
-        centerFieldText(label, labelX, labelW, hitSize.y, s);
+        centerValueText(label, labelX, labelW, hitSize.y, s);
         hit.attachChild(label);
     }
 
@@ -312,19 +290,19 @@ namespace eokas::RoseAxion {
         const Color& color)
     {
         const float s = scale;
-        const float pad = fieldTextPad(s);
+        const float pad = valueTextPad(s);
         float width = hitSize.x - pad * 2.0f;
         if (width < 1.0f)
         {
             width = 1.0f;
         }
         auto label = makeText(shown, font, fontPx, color, width, 22.0f * s);
-        centerFieldText(label, pad, width, hitSize.y, s);
+        centerValueText(label, pad, width, hitSize.y, s);
         hit.attachChild(label);
     }
 
     std::shared_ptr<UIMenu> makeOptionMenu(
-        const std::vector<FieldOption>& options,
+        const std::vector<SchemaOption>& options,
         const std::vector<String>& selectedLabels,
         float scale,
         const String& font,
@@ -353,7 +331,7 @@ namespace eokas::RoseAxion {
             }
             menu->addItem(item);
         }
-        for (const FieldOption& option : options)
+        for (const SchemaOption& option : options)
         {
             auto item = std::make_shared<UIMenuItem>();
             bool on = selectedContains(selectedLabels, option.label);
@@ -387,7 +365,7 @@ namespace eokas::RoseAxion {
         return menu;
     }
 
-    void initTemporalParts(FieldKind kind, const String& shown, TemporalParts& parts)
+    void initTemporalParts(const String& schemaName, const String& shown, TemporalParts& parts)
     {
         TimePoint now;
         parts.year = now.year();
@@ -396,11 +374,11 @@ namespace eokas::RoseAxion {
         parts.hour = now.hour();
         parts.minute = now.minute();
         parts.second = now.second();
-        if (kind == FieldKind::Date)
+        if (isDateSchemaName(schemaName))
         {
             parseDate(shown, parts.year, parts.month, parts.day);
         }
-        else if (kind == FieldKind::Time)
+        else if (isTimeSchemaName(schemaName))
         {
             parseTime(shown, parts.hour, parts.minute, parts.second);
         }
@@ -410,13 +388,13 @@ namespace eokas::RoseAxion {
         }
     }
 
-    String formatTemporal(FieldKind kind, const TemporalParts& parts)
+    String formatTemporal(const String& schemaName, const TemporalParts& parts)
     {
-        if (kind == FieldKind::Date)
+        if (isDateSchemaName(schemaName))
         {
             return formatDate(parts.year, parts.month, parts.day);
         }
-        if (kind == FieldKind::Time)
+        if (isTimeSchemaName(schemaName))
         {
             return formatTime(parts.hour, parts.minute, parts.second);
         }
@@ -424,7 +402,7 @@ namespace eokas::RoseAxion {
     }
 
     DatePanelWidgets makeDatePanel(
-        FieldKind kind,
+        const String& schemaName,
         const TemporalParts& initial,
         float scale,
         const String& font,
@@ -454,12 +432,12 @@ namespace eokas::RoseAxion {
         panel->shape.pivot = Vector2(0.0f, 0.0f);
         Vector2 pickerSize = UIDateTimePicker::preferredSize(s, true);
         const char* titleText = "Pick DateTime";
-        if (kind == FieldKind::Date)
+        if (isDateSchemaName(schemaName))
         {
             pickerSize = UIDatePicker::preferredSize(s);
             titleText = "Pick date";
         }
-        else if (kind == FieldKind::Time)
+        else if (isTimeSchemaName(schemaName))
         {
             pickerSize = UITimePicker::preferredSize(s, true);
             titleText = "Pick time";
@@ -491,7 +469,7 @@ namespace eokas::RoseAxion {
                 onEscape();
             }
         };
-        if (kind == FieldKind::Date)
+        if (isDateSchemaName(schemaName))
         {
             auto picker = std::make_shared<UIDatePicker>();
             styleTemporalPicker(*picker, s, font, smallPx);
@@ -517,7 +495,7 @@ namespace eokas::RoseAxion {
             bindEscape(*picker, onEscape);
             pickerWidget = picker;
         }
-        else if (kind == FieldKind::Time)
+        else if (isTimeSchemaName(schemaName))
         {
             auto picker = std::make_shared<UITimePicker>();
             styleTemporalPicker(*picker, s, font, smallPx);
@@ -587,7 +565,7 @@ namespace eokas::RoseAxion {
         auto clearBtn = makeButton("Clear", font, fontPx, 80.0f * s, 32.0f * s, quiet, ink);
         clearBtn->onClick = onClear;
         auto ok = makeButton("OK", font, fontPx, 80.0f * s, 32.0f * s, accent, t.inkOnAccent);
-        ok->onClick = [kind, parts, capturePicker, onCommit]()
+        ok->onClick = [schemaName, parts, capturePicker, onCommit]()
         {
             if (capturePicker)
             {
@@ -595,7 +573,7 @@ namespace eokas::RoseAxion {
             }
             if (onCommit)
             {
-                onCommit(formatTemporal(kind, *parts));
+                onCommit(formatTemporal(schemaName, *parts));
             }
         };
         close->onKeyPress = pickerKeyPress;
@@ -701,6 +679,121 @@ namespace eokas::RoseAxion {
         result.panel = panel;
         result.picker = picker.get();
         result.focus = picker.get();
+        return result;
+    }
+
+    JsonPanelWidgets makeJsonPanel(
+        const String& initial,
+        float scale,
+        const String& font,
+        float fontPx,
+        float smallPx,
+        const std::function<void(const String&)>& writeClipboard,
+        const std::function<String()>& readClipboard,
+        const std::function<void(const String& text)>& onCommit,
+        const std::function<void()>& onDismiss,
+        const std::function<void()>& onEscape)
+    {
+        const float s = scale;
+        const RoseTheme& t = theme();
+        const Color ink = t.ink;
+        const Color field = t.field;
+        const Color quiet = t.quiet;
+        const Color accent = t.accent;
+        const Color clear(0.0f, 0.0f, 0.0f, 0.0f);
+        const float editorW = 480.0f * s;
+        const float editorH = 280.0f * s;
+        const float panelW = editorW + 32.0f * s;
+        const float panelH = editorH + 122.0f * s;
+        const float innerW = panelW - 32.0f * s;
+        auto panel = std::make_shared<UIList>();
+        panel->direction = UIDirection::Vertical;
+        panel->padding = 16.0f * s;
+        panel->spacing = 10.0f * s;
+        panel->pickable = true;
+        panel->color = t.raised;
+        panel->shape.pivot = Vector2(0.0f, 0.0f);
+        setBox(panel, Rect(0.0f, 0.0f, panelW, panelH));
+        auto head = std::make_shared<UIWidget>();
+        head->pickable = false;
+        head->shape.pivot = Vector2(0.0f, 0.0f);
+        head->color = clear;
+        setBox(head, Rect(0.0f, 0.0f, innerW, 32.0f * s));
+        auto title = makeText("Edit JSON", font, titleMdPx(s), ink, innerW - 76.0f * s, 28.0f * s);
+        title->shape.pivot = Vector2(0.0f, 0.0f);
+        setBox(title, Rect(0.0f, 2.0f * s, innerW - 76.0f * s, 28.0f * s));
+        head->attachChild(title);
+        auto close = makeButton("Close", font, smallPx, 64.0f * s, 28.0f * s, quiet, ink);
+        close->shape.setBox(Vector2(innerW - 64.0f * s, 2.0f * s), Vector2(64.0f * s, 28.0f * s));
+        close->onClick = onDismiss;
+        head->attachChild(close);
+        panel->attachChild(head);
+        auto errorLabel = makeText(String::empty, font, smallPx, accent, innerW, 20.0f * s);
+        errorLabel->shape.pivot = Vector2(0.0f, 0.0f);
+        setBox(errorLabel, Rect(0.0f, 0.0f, innerW, 20.0f * s));
+        errorLabel->visible = false;
+        panel->attachChild(errorLabel);
+        auto input = std::make_shared<EscapeInput>();
+        input->multiline = true;
+        input->shape.pivot = Vector2(0.0f, 0.0f);
+        setBox(input, Rect(0.0f, 0.0f, editorW, editorH));
+        styleValueInput(*input, field, s, font, fontPx, writeClipboard, readClipboard);
+        input->setText(initial);
+        input->onEscape = onDismiss;
+        bindEscape(*input, onEscape);
+        panel->attachChild(input);
+        auto keyHandler = [onEscape](const UIKeyEvent& event)
+        {
+            if (event.key == UIKeyCode::Escape && onEscape)
+            {
+                onEscape();
+            }
+        };
+        close->onKeyPress = keyHandler;
+        input->onKeyPress = keyHandler;
+        auto actions = std::make_shared<UIList>();
+        actions->direction = UIDirection::Horizontal;
+        actions->padding = 0.0f;
+        actions->spacing = 8.0f * s;
+        actions->color = clear;
+        actions->shape.pivot = Vector2(0.0f, 0.0f);
+        auto ok = makeButton("OK", font, fontPx, 80.0f * s, 32.0f * s, accent, t.inkOnAccent);
+        EscapeInput* inputRaw = input.get();
+        UIText* errorRaw = errorLabel.get();
+        ok->onClick = [inputRaw, errorRaw, onCommit]()
+        {
+            if (inputRaw == nullptr)
+            {
+                return;
+            }
+            const String& text = inputRaw->text;
+            if (!validateJson(text))
+            {
+                if (errorRaw != nullptr)
+                {
+                    errorRaw->text = "Invalid JSON syntax";
+                    errorRaw->visible = true;
+                    errorRaw->layout();
+                }
+                return;
+            }
+            if (errorRaw != nullptr)
+            {
+                errorRaw->visible = false;
+            }
+            if (onCommit)
+            {
+                onCommit(text);
+            }
+        };
+        ok->onKeyPress = keyHandler;
+        actions->attachChild(ok);
+        panel->attachChild(actions);
+        JsonPanelWidgets result;
+        result.panel = panel;
+        result.input = input.get();
+        result.errorLabel = errorLabel;
+        result.focus = input.get();
         return result;
     }
 

@@ -1,4 +1,5 @@
 #include "./SchemaEditor_Struct.h"
+#include "./SchemaSelectDialog.h"
 #include "./Theme.h"
 #include "./UiKit.h"
 
@@ -19,18 +20,59 @@ namespace eokas::RoseAxion {
         {
             return;
         }
-        this->detachTypeMenu();
-        if (overlay == nullptr)
-        {
-            mKindIndex = -2;
-        }
+        this->closeSchemaSelect();
         mOverlay = overlay;
         mHost.overlay = overlay;
     }
 
-    void RoseSchemaEditor_Struct::detachTypeMenu()
+    void RoseSchemaEditor_Struct::closeSchemaSelect()
     {
-        mKindMenu.close(mOverlay);
+        if (mOverlay != nullptr)
+        {
+            closeSchemaSelectOnOverlay(*mOverlay);
+        }
+    }
+
+    void RoseSchemaEditor_Struct::openSchemaSelectIfNeeded()
+    {
+        if (mDoc == nullptr || mOverlay == nullptr || mKindIndex < 0)
+        {
+            return;
+        }
+        const float w = mOverlay->shape.size.x;
+        const float h = mOverlay->shape.size.y;
+        if (w < 1.0f || h < 1.0f)
+        {
+            return;
+        }
+        const u32_t memberIndex = static_cast<u32_t>(mKindIndex);
+        RoseSchemaSelectDialog::Host dlgHost;
+        dlgHost.font = mHost.font;
+        dlgHost.scale = mHost.scale;
+        dlgHost.schemaNames = mDoc->schemaAssignableKindNames();
+        dlgHost.initialSelection = mDoc->schemaMemberTypeName(memberIndex);
+        dlgHost.requireSelection = true;
+        dlgHost.onCancel = [this]()
+        {
+            mKindIndex = -2;
+            this->closeSchemaSelect();
+            this->notifyRebuild();
+        };
+        dlgHost.onConfirm = [this, memberIndex](const String& typeName)
+        {
+            if (mDoc == nullptr)
+            {
+                return;
+            }
+            if (!mDoc->setSchemaMemberType(memberIndex, typeName))
+            {
+                return;
+            }
+            mKindIndex = -2;
+            this->closeSchemaSelect();
+            this->notifyRebuild();
+        };
+        openSchemaSelectOnOverlay(*mOverlay, w, h, dlgHost);
     }
 
     const String& RoseSchemaEditor_Struct::font() const
@@ -60,7 +102,7 @@ namespace eokas::RoseAxion {
         mKeepY = 0.0f;
         mView = nullptr;
         mFocus = nullptr;
-        this->detachTypeMenu();
+        this->closeSchemaSelect();
         this->detachChildren();
     }
 
@@ -95,7 +137,17 @@ namespace eokas::RoseAxion {
 
     void RoseSchemaEditor_Struct::placeOverlayEditors()
     {
-        mKindMenu.place(mOverlay);
+        if (mOverlay == nullptr)
+        {
+            return;
+        }
+        RoseSchemaSelectDialog* dlg = schemaSelectDialogOnOverlay(*mOverlay);
+        if (dlg != nullptr)
+        {
+            dlg->syncOverlayBounds(mOverlay->shape.size.x, mOverlay->shape.size.y);
+            return;
+        }
+        this->openSchemaSelectIfNeeded();
     }
 
     void RoseSchemaEditor_Struct::commitMemberName(u32_t memberIndex, const String& text)
@@ -127,24 +179,12 @@ namespace eokas::RoseAxion {
         this->notifyRebuild();
     }
 
-    void RoseSchemaEditor_Struct::applyMemberType(u32_t memberIndex, const String& typeName)
-    {
-        if (mDoc == nullptr)
-        {
-            return;
-        }
-        mKindIndex = -2;
-        this->detachTypeMenu();
-        mDoc->setSchemaMemberType(memberIndex, typeName);
-        this->notifyRebuild();
-    }
-
     bool RoseSchemaEditor_Struct::handleEscape()
     {
-        if (mKindMenu.visible() || mKindIndex >= 0)
+        if ((mOverlay != nullptr && schemaSelectOpenOnOverlay(*mOverlay)) || mKindIndex >= 0)
         {
             mKindIndex = -2;
-            this->detachTypeMenu();
+            this->closeSchemaSelect();
             this->notifyRebuild();
             return true;
         }
@@ -153,7 +193,7 @@ namespace eokas::RoseAxion {
 
     void RoseSchemaEditor_Struct::rebuild()
     {
-        this->detachTypeMenu();
+        this->closeSchemaSelect();
         this->detachChildren();
         mView = nullptr;
         mFocus = nullptr;
@@ -267,15 +307,7 @@ namespace eokas::RoseAxion {
         auto openKindMenu = [this](int slot)
         {
             mKindIndex = slot;
-        };
-
-        auto onPickKind = [this](const String& name)
-        {
-            const int slot = mKindIndex;
-            if (slot >= 0)
-            {
-                this->applyMemberType(static_cast<u32_t>(slot), name);
-            }
+            this->notifyRebuild();
         };
 
         for (u32_t index = 0; index < members; ++index)
@@ -322,11 +354,10 @@ namespace eokas::RoseAxion {
             };
             line->attachChild(name);
 
-            attachSchemaKindDrop(
+            attachSchemaTypeChip(
                 *line,
                 mDoc->schemaMemberTypeName(index),
-                i,
-                mKindIndex,
+                mKindIndex == i,
                 0.0f,
                 0.0f,
                 memberTypeW,
@@ -335,13 +366,7 @@ namespace eokas::RoseAxion {
                 fontPath,
                 smallPx,
                 ink,
-                mute,
                 t,
-                *mDoc,
-                mHost,
-                mOverlay,
-                mKindMenu,
-                onPickKind,
                 [openKindMenu, i]() { openKindMenu(i); });
 
             auto up = makeRoseRowUpButton(fontPath, smallPx, btnW, fieldH);
@@ -402,10 +427,7 @@ namespace eokas::RoseAxion {
         this->attachChild(view);
         mView = view.get();
 
-        if (mKindIndex >= 0 && mKindMenu.anchor() != nullptr && mOverlay != nullptr && mKindMenu.menu() == nullptr)
-        {
-            mKindMenu.open(*mKindMenu.anchor(), mKindIndex, *mDoc, mHost, mHost.scale, mOverlay, onPickKind);
-        }
+        this->openSchemaSelectIfNeeded();
     }
 
 }

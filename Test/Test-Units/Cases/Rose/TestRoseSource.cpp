@@ -63,6 +63,95 @@ EOKAS_TEST_CASE(rose_library_text_stream)
     return 0;
 }
 
+EOKAS_TEST_CASE(rose_source_quoted_root_name)
+{
+    RoseLibrary lib("table");
+    RoseSchema* text = lib.addSchema(RoseSchemaKind::String, "String");
+    EOKAS_EXPECT(text != nullptr);
+    RoseSchema* names = lib.addSchema(RoseSchemaKind::List, "InstanceNames");
+    names->setElementSchema(text);
+    lib.set("instances", lib.make(names));
+    EOKAS_EXPECT(lib.push(lib.get("instances"), String("Instance 1")));
+    RoseValue* leaf = lib.make(text);
+    lib.set(leaf, String("hello"));
+    lib.set("Instance 1", leaf);
+
+    RoseSourceGenerator gen;
+    String out;
+    EOKAS_EXPECT(gen.generate(lib, out));
+    EOKAS_EXPECT(out.contains(String("value \"Instance 1\"")));
+
+    RoseLibrary lib2("x");
+    RoseSourceParser parser;
+    EOKAS_EXPECT(parser.parse(lib2, out));
+    EOKAS_EXPECT(lib2.get("Instance 1") != nullptr);
+    String value;
+    EOKAS_EXPECT(lib2.get(lib2.get("Instance 1"), value));
+    EOKAS_EXPECT(value == "hello");
+    return 0;
+}
+
+EOKAS_TEST_CASE(rose_source_save_struct_missing_member)
+{
+    RoseLibrary lib("demo");
+    RoseSchema* text = lib.addSchema(RoseSchemaKind::String, "String");
+    RoseSchema* task = lib.addSchema(RoseSchemaKind::Struct, "Task");
+    EOKAS_EXPECT(text != nullptr && task != nullptr);
+    EOKAS_EXPECT(task->addMember("title", text));
+
+    RoseValue* value = lib.make(task);
+    EOKAS_EXPECT(value != nullptr);
+    lib.set("Task_1", value);
+    EOKAS_EXPECT(lib.set(lib.get(value, "title"), String("hello")));
+
+    EOKAS_EXPECT(task->addMember("notes", text));
+
+    RoseSourceGenerator gen;
+    String out;
+    EOKAS_EXPECT(gen.generate(lib, out));
+    EOKAS_EXPECT(out.contains(String("notes: null")));
+
+    RoseLibrary lib2("x");
+    RoseSourceParser parser;
+    EOKAS_EXPECT(parser.parse(lib2, out));
+    RoseValue* loaded = lib2.get("Task_1");
+    EOKAS_EXPECT(loaded != nullptr);
+    String title;
+    EOKAS_EXPECT(lib2.get(loaded, "title", title));
+    EOKAS_EXPECT(title == "hello");
+    String notes;
+    EOKAS_EXPECT(lib2.get(loaded, "notes", notes));
+    EOKAS_EXPECT(notes.isEmpty());
+    return 0;
+}
+
+EOKAS_TEST_CASE(rose_source_schema_sort_order)
+{
+    RoseLibrary lib("sort");
+    RoseSchema* zebra = lib.addSchema(RoseSchemaKind::Options, "Zebra");
+    EOKAS_EXPECT(zebra != nullptr);
+    EOKAS_EXPECT(zebra->addOption("on", 0xffffffff));
+    EOKAS_EXPECT(lib.addSchema(RoseSchemaKind::Struct, "Beta") != nullptr);
+    EOKAS_EXPECT(lib.addSchema(RoseSchemaKind::Struct, "Alpha") != nullptr);
+    EOKAS_EXPECT(lib.addSchema(RoseSchemaKind::String, "Color") != nullptr);
+    EOKAS_EXPECT(lib.addSchema(RoseSchemaKind::Int, "Int") != nullptr);
+
+    RoseSourceGenerator gen;
+    String out;
+    EOKAS_EXPECT(gen.generate(lib, out));
+
+    const size_t pInt = out.find("schema Int:");
+    const size_t pColor = out.find("schema Color:");
+    const size_t pAlpha = out.find("schema Alpha:");
+    const size_t pBeta = out.find("schema Beta:");
+    const size_t pZebra = out.find("schema Zebra:");
+    EOKAS_EXPECT(pInt < pColor);
+    EOKAS_EXPECT(pColor < pAlpha);
+    EOKAS_EXPECT(pAlpha < pBeta);
+    EOKAS_EXPECT(pBeta < pZebra);
+    return 0;
+}
+
 EOKAS_TEST_CASE(rose_source_parse_error_line)
 {
     const char* bad = "rose 1 x\n---\nvalue oops: Int = notint\n";

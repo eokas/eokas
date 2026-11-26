@@ -1,5 +1,8 @@
-#include "./FieldTypes.h"
+#include "./SchemaValue.h"
 #include "./BuildinSchema.h"
+#include "./InstanceKind.h"
+
+#include "Base/Json.h"
 
 #include <cstdlib>
 
@@ -206,113 +209,16 @@ namespace eokas::RoseAxion {
 
     }
 
-    namespace {
-
-        struct FieldKindMeta
-        {
-            FieldKind kind;
-            const char* key;
-            const char* label;
-            const char* schemaName;
-        };
-
-        const FieldKindMeta kFieldKinds[] = {
-            { FieldKind::Text, "text", "Text", "String" },
-            { FieldKind::Integer, "integer", "Integer", "Int" },
-            { FieldKind::Float, "float", "Float", "Float" },
-            { FieldKind::Boolean, "boolean", "Boolean", "Bool" },
-            { FieldKind::Date, "date", "Date", "Date" },
-            { FieldKind::Time, "time", "Time", "Time" },
-            { FieldKind::DateTime, "datetime", "DateTime", "DateTime" },
-            { FieldKind::Url, "url", "URL", "URL" },
-            { FieldKind::Email, "email", "Email", "Email" },
-            { FieldKind::SingleOption, "singleOption", "Single choice", "String" },
-            { FieldKind::MultiOption, "multiOption", "Multiple choice", "String" },
-            { FieldKind::Color, "color", "Color", "Color" },
-            { FieldKind::FilePath, "filePath", "FilePath", "FilePath" },
-            { FieldKind::FolderPath, "folderPath", "FolderPath", "FolderPath" },
-        };
-
-        const FieldKindMeta& fieldKindMeta(FieldKind kind)
-        {
-            for (const FieldKindMeta& meta : kFieldKinds)
-            {
-                if (meta.kind == kind)
-                {
-                    return meta;
-                }
-            }
-            return kFieldKinds[0];
-        }
-
-    }
-
-    const char* fieldKindKey(FieldKind kind)
-    {
-        return fieldKindMeta(kind).key;
-    }
-
-    const char* fieldKindLabel(FieldKind kind)
-    {
-        return fieldKindMeta(kind).label;
-    }
-
     String fontWarmupText()
     {
         String text = String::empty;
-        for (const FieldKindMeta& meta : kFieldKinds)
+        for (u32_t i = 0; i < buildinSchemaCount(); ++i)
         {
-            text = text + String(meta.label);
+            text = text + String(buildinSchemaLabel(String(buildinSchemaName(i))));
         }
         text = text + String("StructListOptions");
         text = text + String("FileHelpNewTableSchemaFieldSettingsCloseDeleteDetailsSelect");
         return text;
-    }
-
-    FieldKind fieldKindFromKey(const String& key)
-    {
-        for (const FieldKindMeta& meta : kFieldKinds)
-        {
-            if (key == meta.key)
-            {
-                return meta.kind;
-            }
-        }
-        return FieldKind::Text;
-    }
-
-    bool fieldKindIsText(FieldKind kind)
-    {
-        return kind != FieldKind::Integer && kind != FieldKind::Float && kind != FieldKind::Boolean;
-    }
-
-    const char* schemaNameFromFieldKind(FieldKind kind)
-    {
-        if (kind == FieldKind::SingleOption || kind == FieldKind::MultiOption)
-        {
-            return "String";
-        }
-        return fieldKindMeta(kind).schemaName;
-    }
-
-    FieldKind fieldKindFromSchemaName(const String& name)
-    {
-        if (name == "Url")
-        {
-            return FieldKind::Url;
-        }
-        for (const FieldKindMeta& meta : kFieldKinds)
-        {
-            if (meta.kind == FieldKind::SingleOption || meta.kind == FieldKind::MultiOption)
-            {
-                continue;
-            }
-            if (name == meta.schemaName || name == meta.key)
-            {
-                return meta.kind;
-            }
-        }
-        return FieldKind::Text;
     }
 
     String canonicalizeColumnType(const String& stored)
@@ -329,7 +235,7 @@ namespace eokas::RoseAxion {
         String canonical = canonicalizeColumnType(schemaName);
         if (isBuildinSchema(canonical))
         {
-            return String(fieldKindLabel(fieldKindFromSchemaName(canonical)));
+            return String(buildinSchemaLabel(canonical));
         }
         return schemaName;
     }
@@ -488,45 +394,61 @@ namespace eokas::RoseAxion {
             colorByte(value.a));
     }
 
-    bool validateField(FieldKind kind, const String& text)
+    bool validateJson(const String& text)
     {
         String value = trimCopy(text);
         if (value.isEmpty())
         {
             return true;
         }
-        switch (kind)
+        return JSON::isValid(value);
+    }
+
+    bool validateStoredText(const RoseSchema* storage, const String& text)
+    {
+        String value = trimCopy(text);
+        if (value.isEmpty())
         {
-        case FieldKind::Integer:
+            return true;
+        }
+        if (storage == nullptr)
+        {
+            return true;
+        }
+        if (isOptionsSchemaKind(storage) || isMultiOptionsListSchema(storage))
+        {
+            return true;
+        }
+        if (storage->is(RoseSchemaKind::Int))
         {
             i64_t number = 0;
             return parseInteger(value, number);
         }
-        case FieldKind::Float:
+        if (storage->is(RoseSchemaKind::Float))
         {
             f64_t number = 0;
             return parseFloat(value, number);
         }
-        case FieldKind::Boolean:
+        if (storage->is(RoseSchemaKind::Bool))
         {
             bool flag = false;
             return parseBool(value, flag);
         }
-        case FieldKind::Date:
+        if (isDateSchemaName(storage->name()))
         {
             int year = 0;
             int month = 0;
             int day = 0;
             return parseDate(value, year, month, day);
         }
-        case FieldKind::Time:
+        if (isTimeSchemaName(storage->name()))
         {
             int hour = 0;
             int minute = 0;
             int second = 0;
             return parseTime(value, hour, minute, second);
         }
-        case FieldKind::DateTime:
+        if (isDateTimeSchemaName(storage->name()))
         {
             int year = 0;
             int month = 0;
@@ -536,14 +458,20 @@ namespace eokas::RoseAxion {
             int second = 0;
             return parseDateTime(value, year, month, day, hour, minute, second);
         }
-        case FieldKind::Color:
+        if (isColorSchemaName(storage->name()))
         {
             Color color;
             return parseColor(value, color);
         }
-        case FieldKind::Url:
+        if (isJsonSchemaName(storage->name()))
+        {
+            return validateJson(value);
+        }
+        if (isUrlSchemaName(storage->name()))
+        {
             return value.find("http://") == 0 || value.find("https://") == 0;
-        case FieldKind::Email:
+        }
+        if (isEmailSchemaName(storage->name()))
         {
             if (value.find(' ') != String::npos)
             {
@@ -557,46 +485,47 @@ namespace eokas::RoseAxion {
             size_t dot = value.find('.', at + 1);
             return dot != String::npos && dot > at + 1 && dot + 1 < value.length();
         }
-        case FieldKind::Text:
-        case FieldKind::SingleOption:
-        case FieldKind::MultiOption:
-        case FieldKind::FilePath:
-        case FieldKind::FolderPath:
-        default:
-            return true;
-        }
+        return true;
     }
 
-    String canonicalText(FieldKind kind, const String& text)
+    String canonicalStoredText(const RoseSchema* storage, const String& text)
     {
         String value = trimCopy(text);
+        if (storage == nullptr)
+        {
+            return value;
+        }
         int year = 0;
         int month = 0;
         int day = 0;
         int hour = 0;
         int minute = 0;
         int second = 0;
-        switch (kind)
+        if (isDateSchemaName(storage->name()))
         {
-        case FieldKind::Date:
             if (!parseDate(value, year, month, day))
             {
                 return value;
             }
             return formatDate(year, month, day);
-        case FieldKind::Time:
+        }
+        if (isTimeSchemaName(storage->name()))
+        {
             if (!parseTime(value, hour, minute, second))
             {
                 return value;
             }
             return formatTime(hour, minute, second);
-        case FieldKind::DateTime:
+        }
+        if (isDateTimeSchemaName(storage->name()))
+        {
             if (!parseDateTime(value, year, month, day, hour, minute, second))
             {
                 return value;
             }
             return formatDateTime(year, month, day, hour, minute, second);
-        case FieldKind::Color:
+        }
+        if (isColorSchemaName(storage->name()))
         {
             Color color;
             if (!parseColor(value, color))
@@ -605,66 +534,7 @@ namespace eokas::RoseAxion {
             }
             return formatColor(color);
         }
-        default:
-            return value;
-        }
-    }
-
-    String joinSelected(const std::vector<String>& labels)
-    {
-        String out = String::empty;
-        for (const String& label : labels)
-        {
-            String piece = trimCopy(label);
-            if (piece.isEmpty())
-            {
-                continue;
-            }
-            if (!out.isEmpty())
-            {
-                out = out + ", ";
-            }
-            out = out + piece;
-        }
-        return out;
-    }
-
-    std::vector<String> splitSelected(const String& text)
-    {
-        std::vector<String> out;
-        size_t start = 0;
-        while (start <= text.length())
-        {
-            size_t comma = text.find(',', start);
-            if (comma == String::npos)
-            {
-                String piece = trimCopy(text.substr(start, text.length() - start));
-                if (!piece.isEmpty())
-                {
-                    out.push_back(piece);
-                }
-                break;
-            }
-            String piece = trimCopy(text.substr(start, comma - start));
-            if (!piece.isEmpty())
-            {
-                out.push_back(piece);
-            }
-            start = comma + 1;
-        }
-        return out;
-    }
-
-    bool selectedContains(const std::vector<String>& labels, const String& label)
-    {
-        for (const String& item : labels)
-        {
-            if (item == label)
-            {
-                return true;
-            }
-        }
-        return false;
+        return value;
     }
 
     String displayDate(const String& stored)

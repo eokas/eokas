@@ -4,6 +4,7 @@
 #include "./Document.h"
 #include "./Host.h"
 #include "./InstanceKind.h"
+#include "./ValueEditors.h"
 
 #include "UI/UIEvent.h"
 #include "UI/UIWidget.h"
@@ -19,29 +20,13 @@ namespace eokas {
 
 namespace eokas::RoseAxion {
 
-    class RoseInstanceEditor_ListGrid;
+    class RoseInstanceEditor_List;
     class RoseInstanceEditor_Struct;
 
     class RoseInstanceDesigner : public UIWidget
     {
     public:
-        struct Host : RoseUiHost
-        {
-            std::function<void(const String&)> openExternal;
-            std::function<String(const String& suggested)> pickFilePath;
-            std::function<String(const String& suggested)> pickFolderPath;
-            std::function<bool()> ctrlDown;
-            UIWidget* overlay = nullptr;
-        };
-
-        struct ValueEditState
-        {
-            enum class Kind { None, Option, Date, Color };
-            Kind kind = Kind::None;
-            FieldKind fieldKind = FieldKind::Text;
-            std::vector<FieldOption> options;
-            TemporalParts date;
-        };
+        using Host = RoseInstanceEditorHost;
 
         void bind(RoseDocument& doc, const Host& host);
         void setOverlay(UIWidget* overlay);
@@ -63,7 +48,7 @@ namespace eokas::RoseAxion {
         const String& font() const;
         float scale() const;
         void buildScalarBody(UIWidget& body, float panelW, float bodyH);
-        void beginValueEdit(ValueEditState::Kind kind, const NestedField& info, const String& shown);
+        void beginValueEdit(OverlayEditKind kind, const InstanceMember& info, const String& shown);
         void closeValueEdit();
         bool commitScalarText(const String& text);
         void commitScalarBool(bool value);
@@ -76,14 +61,16 @@ namespace eokas::RoseAxion {
         UIWidget* mOverlay = nullptr;
         UIWidget* mNameInput = nullptr;
         std::shared_ptr<RoseInstanceEditor_Struct> mStructEditor;
-        std::shared_ptr<RoseInstanceEditor_ListGrid> mListGridEditor;
-        ValueEditState mEdit;
+        std::shared_ptr<RoseInstanceEditor_List> mListEditor;
+        OverlayValueEditState mEdit;
         UIWidget* mPickAnchor = nullptr;
         UIWidget* mDateAnchor = nullptr;
         UIWidget* mColorAnchor = nullptr;
+        UIWidget* mJsonAnchor = nullptr;
         UIWidget* mPickMenu = nullptr;
         UIWidget* mDatePanel = nullptr;
         UIWidget* mColorPanel = nullptr;
+        UIWidget* mJsonPanel = nullptr;
         UIColorPicker* mColorPicker = nullptr;
         UIWidget* mHeaderBar = nullptr;
         float mEditorTop = 0.0f;

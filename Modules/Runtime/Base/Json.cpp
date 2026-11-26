@@ -303,6 +303,381 @@ namespace eokas {
             return c;
         }
     };
+
+    struct JsonChecker {
+        String mSource;
+        size_t mPosition = 0;
+        bool mOk = true;
+
+        explicit JsonChecker(const String& source)
+            : mSource(source)
+        {
+        }
+
+        void fail() { mOk = false; }
+
+        char nextChar()
+        {
+            if (mPosition >= mSource.length())
+            {
+                return '\0';
+            }
+            char c = mSource.at(mPosition);
+            mPosition += 1;
+            return c;
+        }
+
+        void skipToEndOfLine()
+        {
+            char c = this->nextChar();
+            while (c != '\0')
+            {
+                if (c == '\r' || c == '\n')
+                {
+                    break;
+                }
+                c = this->nextChar();
+            }
+        }
+
+        char nextCleanChar()
+        {
+            for (char c = this->nextChar(); c != '\0'; c = this->nextChar())
+            {
+                switch (c)
+                {
+                case ' ':
+                case '\t':
+                case '\n':
+                case '\r':
+                    continue;
+                case '#':
+                    this->skipToEndOfLine();
+                    continue;
+                case '/':
+                {
+                    char next = this->nextChar();
+                    if (next == '*')
+                    {
+                        size_t commentEnd = mSource.find("*/", mPosition);
+                        if (commentEnd == (size_t)-1)
+                        {
+                            this->fail();
+                            return '\0';
+                        }
+                        mPosition = commentEnd + 2;
+                        continue;
+                    }
+                    else if (next == '/')
+                    {
+                        this->skipToEndOfLine();
+                        continue;
+                    }
+                    else
+                    {
+                        return c;
+                    }
+                }
+                default:
+                    return c;
+                }
+            }
+            return '\0';
+        }
+
+        char escapeChar()
+        {
+            char c = this->nextChar();
+            switch (c)
+            {
+            case 'u':
+            {
+                if (mPosition + 4 >= mSource.length())
+                {
+                    this->fail();
+                    return ' ';
+                }
+                mPosition += 4;
+                return ' ';
+            }
+            case 'a':
+                return '\a';
+            case 'b':
+                return '\b';
+            case 'f':
+                return '\f';
+            case 't':
+                return '\t';
+            case 'n':
+                return '\n';
+            case 'r':
+                return '\r';
+            case 'v':
+                return '\v';
+            case '\'':
+            case '"':
+            case '\\':
+            default:
+                return c;
+            }
+        }
+
+        void consumeString(char quote)
+        {
+            for (char c = this->nextChar(); c != '\0'; c = this->nextChar())
+            {
+                if (c == quote)
+                {
+                    return;
+                }
+                if (c == '\\')
+                {
+                    this->escapeChar();
+                }
+            }
+            this->fail();
+        }
+
+        String nextIdentifier(char first)
+        {
+            String str(first);
+            char c = this->nextChar();
+            while (_ascil_is_alpha_number(c))
+            {
+                str += c;
+                c = this->nextChar();
+            }
+            mPosition -= 1;
+            return str;
+        }
+
+        void consumeNumber(char first)
+        {
+            String str(first);
+            if (first != '+' && first != '-')
+            {
+                char c = this->nextChar();
+                if (c == '.')
+                {
+                    str += c;
+                    c = this->nextChar();
+                    while (_ascil_is_number(c))
+                    {
+                        str += c;
+                        c = this->nextChar();
+                    }
+                }
+                else
+                {
+                    while (_ascil_is_number(c))
+                    {
+                        str += c;
+                        c = this->nextChar();
+                    }
+                    if (c == '.')
+                    {
+                        str += c;
+                        c = this->nextChar();
+                    }
+                    while (_ascil_is_number(c))
+                    {
+                        str += c;
+                        c = this->nextChar();
+                    }
+                }
+            }
+            else
+            {
+                char c = this->nextChar();
+                while (_ascil_is_number(c))
+                {
+                    str += c;
+                    c = this->nextChar();
+                }
+                if (c == '.')
+                {
+                    str += c;
+                    c = this->nextChar();
+                }
+                while (_ascil_is_number(c))
+                {
+                    str += c;
+                    c = this->nextChar();
+                }
+            }
+            mPosition -= 1;
+        }
+
+        void consumeName()
+        {
+            char c = this->nextCleanChar();
+            switch (c)
+            {
+            case '\0':
+                this->fail();
+                return;
+            case '\'':
+            case '"':
+                this->consumeString(c);
+                return;
+            default:
+                if (_ascil_is_alpha_(c))
+                {
+                    this->nextIdentifier(c);
+                    return;
+                }
+            }
+            this->fail();
+        }
+
+        void consumeValue()
+        {
+            if (!mOk)
+            {
+                return;
+            }
+            char c = this->nextChar();
+            switch (c)
+            {
+            case '[':
+                this->consumeArray();
+                break;
+            case '{':
+                this->consumeObject();
+                break;
+            case '\'':
+            case '\"':
+                this->consumeString(c);
+                break;
+            default:
+                if (_ascil_is_number(c) || c == '+' || c == '-')
+                {
+                    this->consumeNumber(c);
+                }
+                else if (_ascil_is_alpha_(c))
+                {
+                    size_t start = mPosition - 1;
+                    String identifier = this->nextIdentifier(c);
+                    if (identifier == "true" || identifier == "false" || identifier == "null")
+                    {
+                        return;
+                    }
+                    mPosition = start;
+                    this->fail();
+                }
+                else
+                {
+                    mPosition -= 1;
+                    this->fail();
+                }
+                break;
+            }
+        }
+
+        void consumeArray()
+        {
+            if (!mOk)
+            {
+                return;
+            }
+            char first = this->nextCleanChar();
+            if (first == ']')
+            {
+                return;
+            }
+            if (first == '\0')
+            {
+                this->fail();
+                return;
+            }
+            mPosition -= 1;
+            while (mOk)
+            {
+                this->consumeValue();
+                if (!mOk)
+                {
+                    return;
+                }
+                char c = this->nextCleanChar();
+                switch (c)
+                {
+                case ']':
+                    return;
+                case ',':
+                    continue;
+                default:
+                    this->fail();
+                    return;
+                }
+            }
+        }
+
+        void consumeObject()
+        {
+            if (!mOk)
+            {
+                return;
+            }
+            char first = this->nextCleanChar();
+            if (first == '}')
+            {
+                return;
+            }
+            else if (first != '\0')
+            {
+                mPosition -= 1;
+            }
+            while (mOk)
+            {
+                this->consumeName();
+                if (!mOk)
+                {
+                    return;
+                }
+                char separator = this->nextCleanChar();
+                if (separator != ':' && separator != '=')
+                {
+                    this->fail();
+                    return;
+                }
+                if (mPosition < mSource.length() && mSource.at(mPosition) == '>')
+                {
+                    mPosition += 1;
+                }
+                this->consumeValue();
+                if (!mOk)
+                {
+                    return;
+                }
+                switch (this->nextCleanChar())
+                {
+                case '}':
+                    return;
+                case ';':
+                case ',':
+                    continue;
+                default:
+                    this->fail();
+                    return;
+                }
+            }
+        }
+
+        bool documentValid()
+        {
+            if (mSource.isEmpty())
+            {
+                return true;
+            }
+            this->consumeValue();
+            if (!mOk)
+            {
+                return false;
+            }
+            char c = this->nextCleanChar();
+            return c == '\0';
+        }
+    };
     
     String JSON::stringify(const HomNode& json) {
         switch (json.type()) {
@@ -352,6 +727,12 @@ namespace eokas {
     HomNode JSON::parse(const String& source) {
         JsonParser parser{source};
         return parser.nextValue();
+    }
+
+    bool JSON::isValid(const String& source)
+    {
+        JsonChecker checker(source);
+        return checker.documentValid();
     }
     
 }

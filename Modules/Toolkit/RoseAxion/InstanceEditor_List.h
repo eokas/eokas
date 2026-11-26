@@ -1,5 +1,5 @@
-#ifndef _EOKAS_ROSE_AXION_INSTANCE_EDITOR_LIST_GRID_H_
-#define _EOKAS_ROSE_AXION_INSTANCE_EDITOR_LIST_GRID_H_
+#ifndef _EOKAS_ROSE_AXION_INSTANCE_EDITOR_LIST_H_
+#define _EOKAS_ROSE_AXION_INSTANCE_EDITOR_LIST_H_
 
 #include "./Document.h"
 #include "./Host.h"
@@ -19,17 +19,10 @@ namespace eokas {
 
 namespace eokas::RoseAxion {
 
-    class RoseInstanceEditor_ListGrid : public UIWidget
+    class RoseInstanceEditor_List : public UIWidget
     {
     public:
-        struct Host : RoseUiHost
-        {
-            std::function<void(const String&)> openExternal;
-            std::function<String(const String& suggested)> pickFilePath;
-            std::function<String(const String& suggested)> pickFolderPath;
-            std::function<bool()> ctrlDown;
-            UIWidget* overlay = nullptr;
-        };
+        using Host = RoseInstanceEditorHost;
 
         void bind(RoseDocument& doc, const Host& host);
         void setOverlay(UIWidget* overlay);
@@ -75,11 +68,13 @@ namespace eokas::RoseAxion {
         UIWidget* mPickAnchor = nullptr;
         UIWidget* mDateAnchor = nullptr;
         UIWidget* mColorAnchor = nullptr;
+        UIWidget* mJsonAnchor = nullptr;
         UIWidget* mPickMenu = nullptr;
         UIWidget* mEditInput = nullptr;
         float mBarH = 0.0f;
         UIWidget* mDatePanel = nullptr;
         UIWidget* mColorPanel = nullptr;
+        UIWidget* mJsonPanel = nullptr;
         UIColorPicker* mColorPicker = nullptr;
         UIWidget* mFocus = nullptr;
         Color mEditFill { 0.145f, 0.157f, 0.196f, 1.0f };
@@ -97,6 +92,8 @@ namespace eokas::RoseAxion {
         int mPickCol = -1;
         int mColorRow = -1;
         int mColorCol = -1;
+        int mJsonRow = -1;
+        int mJsonCol = -1;
         int mDateYear = 0;
         int mDateMonth = 0;
         int mDateDay = 0;

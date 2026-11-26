@@ -7,6 +7,7 @@
 #include "Base/Timer.h"
 #include "Native/NativeDialogs.h"
 #include "Native/NativeWindow.h"
+#include "Rose/RoseLibrary.h"
 #include "Render/Camera.h"
 #include "Render/Renderer.h"
 #include "Render/Space.h"
@@ -209,7 +210,8 @@ namespace {
         releaseMouseCapture();
         eokas::String path;
         std::map<eokas::String, eokas::String> filters;
-        filters["Rose Library"] = "*.rose";
+        filters["Rose Binary (*.rose)"] = "*.rose";
+        filters["Rose Source (*.roset)"] = "*.roset";
         filters["All Files"] = "*.*";
         if (!eokas::NativeDialogs::openFileDialog(path, filters, owner))
         {
@@ -227,19 +229,32 @@ namespace {
         {
             wcsncpy_s(buffer, wide.c_str(), _TRUNCATE);
         }
+        const bool wantText = eokas::File::fileExtension(suggested) == eokas::RoseLibrary::sourceFileExt;
+        static const wchar_t kSaveFilter[] =
+            L"Rose Binary (*.rose)\0*.rose\0Rose Source (*.roset)\0*.roset\0\0";
         OPENFILENAMEW dialog = {};
         dialog.lStructSize = sizeof(dialog);
         dialog.hwndOwner = owner;
-        dialog.lpstrFilter = L"Rose Library (*.rose)\0*.rose\0";
+        dialog.lpstrFilter = kSaveFilter;
         dialog.lpstrFile = buffer;
         dialog.nMaxFile = MAX_PATH;
+        dialog.nFilterIndex = wantText ? 2u : 1u;
         dialog.Flags = OFN_OVERWRITEPROMPT | OFN_EXPLORER | OFN_NOCHANGEDIR;
-        dialog.lpstrDefExt = L"rose";
+        dialog.lpstrDefExt = wantText ? L"roset" : L"rose";
         if (!GetSaveFileNameW(&dialog))
         {
             return eokas::String::empty;
         }
-        return fromWide(buffer);
+        eokas::String path = fromWide(buffer);
+        const bool selectedText = dialog.nFilterIndex == 2;
+        const eokas::String& targetExt = selectedText ? eokas::RoseLibrary::sourceFileExt : eokas::RoseLibrary::binaryFileExt;
+        if (eokas::File::fileExtension(path) != targetExt)
+        {
+            path = eokas::File::combinePath(
+                eokas::File::basePath(path),
+                eokas::File::fileNameWithoutExtension(path) + targetExt);
+        }
+        return path;
     }
 
     void writeClipboard(const eokas::String& value)

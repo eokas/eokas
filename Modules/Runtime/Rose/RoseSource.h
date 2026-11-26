@@ -57,8 +57,8 @@ Value typing (by bound schema):
   List -> [...] | null
   Struct -> { field: value, ... } | null
 
-value name must be id (no quotes). Generator: schema by name; value
-roots by schema type (ascending) then name; struct fields in member order.
+value name must be id (no quotes). Generator: schemas by kind (ascending)
+then name; value roots by schema type (ascending) then name; struct fields in member order.
 
 Full example:
 rose 1 demo

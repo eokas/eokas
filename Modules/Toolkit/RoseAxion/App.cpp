@@ -1,8 +1,11 @@
 #include "./App.h"
 #include "./AboutDialog.h"
 #include "./Prefs.h"
+#include "./SchemaSelectDialog.h"
 #include "./Theme.h"
 #include "./UiKit.h"
+
+#include "Rose/RoseLibrary.h"
 
 #include "UI/Main.h"
 #include "UI/UIFont.h"
@@ -51,6 +54,7 @@ namespace eokas::RoseAxion {
 
     void AxionApp::tick()
     {
+        releaseRetainedSchemaSelectDialogs();
         if (!mRebuild || mWindow == nullptr)
         {
             return;
@@ -311,7 +315,7 @@ namespace eokas::RoseAxion {
         {
             mWindow->clearPressed();
         }
-        String suggested = mDoc.path().isEmpty() ? String("table.rose") : mDoc.path();
+        String suggested = mDoc.path().isEmpty() ? String("table") + RoseLibrary::binaryFileExt : mDoc.path();
         String path = mHost.pickSavePath(suggested);
         if (mWindow != nullptr)
         {

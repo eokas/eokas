@@ -1,5 +1,5 @@
 #include "./InstanceKind.h"
-#include "./FieldTypes.h"
+#include "./BuildinSchema.h"
 
 namespace eokas::RoseAxion {
 
@@ -49,32 +49,36 @@ namespace eokas::RoseAxion {
         {
             return RoseInstanceKind::Boolean;
         }
-        FieldKind kind = fieldKindFromSchemaName(schema->name());
-        switch (kind)
+        const String& name = schema->name();
+        if (isUrlSchemaName(name))
         {
-        case FieldKind::Url:
             return RoseInstanceKind::Url;
-        case FieldKind::Email:
-            return RoseInstanceKind::Email;
-        case FieldKind::Date:
-        case FieldKind::Time:
-        case FieldKind::DateTime:
-            return RoseInstanceKind::DateTime;
-        case FieldKind::Color:
-            return RoseInstanceKind::Color;
-        case FieldKind::FilePath:
-            return RoseInstanceKind::FilePath;
-        case FieldKind::FolderPath:
-            return RoseInstanceKind::FolderPath;
-        case FieldKind::Integer:
-            return RoseInstanceKind::Int;
-        case FieldKind::Float:
-            return RoseInstanceKind::Float;
-        case FieldKind::Boolean:
-            return RoseInstanceKind::Boolean;
-        default:
-            return RoseInstanceKind::Text;
         }
+        if (isEmailSchemaName(name))
+        {
+            return RoseInstanceKind::Email;
+        }
+        if (isTemporalSchemaName(name))
+        {
+            return RoseInstanceKind::DateTime;
+        }
+        if (isColorSchemaName(name))
+        {
+            return RoseInstanceKind::Color;
+        }
+        if (isFilePathSchemaName(name))
+        {
+            return RoseInstanceKind::FilePath;
+        }
+        if (isFolderPathSchemaName(name))
+        {
+            return RoseInstanceKind::FolderPath;
+        }
+        if (isJsonSchemaName(name))
+        {
+            return RoseInstanceKind::Json;
+        }
+        return RoseInstanceKind::Text;
     }
 
 }

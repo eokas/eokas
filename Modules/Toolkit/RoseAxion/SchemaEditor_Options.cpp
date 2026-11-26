@@ -1,5 +1,5 @@
 #include "./SchemaEditor_Options.h"
-#include "./FieldEditors.h"
+#include "./ValueEditors.h"
 #include "./Theme.h"
 #include "./UiKit.h"
 
@@ -110,7 +110,7 @@ namespace eokas::RoseAxion {
         {
             return;
         }
-        std::vector<FieldOption> options = mDoc->schemaOptions();
+        std::vector<SchemaOption> options = mDoc->schemaOptions();
         if (optionIndex >= options.size())
         {
             return;
@@ -255,7 +255,7 @@ namespace eokas::RoseAxion {
         const float btnW = row.btnW;
         const float optGap = row.gap;
 
-        std::vector<FieldOption> options = mDoc->schemaOptions();
+        std::vector<SchemaOption> options = mDoc->schemaOptions();
         if (mRenameIndex >= 0 && static_cast<u32_t>(mRenameIndex) >= options.size())
         {
             mRenameIndex = -1;
@@ -392,7 +392,7 @@ namespace eokas::RoseAxion {
                 return;
             }
             auto next = mDoc->schemaOptions();
-            FieldOption option;
+            SchemaOption option;
             option.name = String::format("option_%u", static_cast<unsigned>(next.size()) + 1);
             option.label = option.name;
             option.color = formatColor(UIPalette::paletteColor(7));

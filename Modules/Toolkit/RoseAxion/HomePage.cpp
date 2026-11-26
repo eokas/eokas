@@ -1,4 +1,5 @@
 #include "./HomePage.h"
+#include "./SchemaSelectDialog.h"
 #include "./Theme.h"
 #include "./UiKit.h"
 
@@ -20,9 +21,86 @@ namespace eokas::RoseAxion {
     void RoseHomePage::reset()
     {
         mKeepY = 0.0f;
+        mPickSchemaForNewInstance = false;
         mBackdrop = nullptr;
         mView = nullptr;
         this->detachChildren();
+    }
+
+    void RoseHomePage::closeSchemaSelect()
+    {
+        if (mHost.overlay != nullptr)
+        {
+            closeSchemaSelectOnOverlay(*mHost.overlay);
+        }
+    }
+
+    void RoseHomePage::openSchemaSelectIfNeeded()
+    {
+        if (mDoc == nullptr || mHost.overlay == nullptr || !mPickSchemaForNewInstance)
+        {
+            return;
+        }
+        UIWidget& overlay = *mHost.overlay;
+        const float w = overlay.shape.size.x;
+        const float h = overlay.shape.size.y;
+        if (w < 1.0f || h < 1.0f)
+        {
+            return;
+        }
+        if (mDoc->userSchemaNames().empty())
+        {
+            mPickSchemaForNewInstance = false;
+            this->goTo(EditorPage::Schemas);
+            this->notifyRebuild();
+            return;
+        }
+        RoseSchemaSelectDialog::Host dlgHost;
+        dlgHost.font = mHost.font;
+        dlgHost.scale = mHost.scale;
+        dlgHost.schemaNames = mDoc->userSchemaNames();
+        dlgHost.initialSelection = String::empty;
+        dlgHost.requireSelection = true;
+        dlgHost.onCancel = [this]()
+        {
+            mPickSchemaForNewInstance = false;
+            this->closeSchemaSelect();
+            this->notifyRebuild();
+        };
+        dlgHost.onConfirm = [this](const String& schemaName)
+        {
+            if (mDoc == nullptr)
+            {
+                return;
+            }
+            if (!mDoc->addInstance(schemaName))
+            {
+                return;
+            }
+            mPickSchemaForNewInstance = false;
+            this->closeSchemaSelect();
+            if (mDoc->selectInstance(mDoc->instanceCount() - 1))
+            {
+                this->goTo(EditorPage::Instance);
+            }
+            else
+            {
+                this->notifyRebuild();
+            }
+        };
+        openSchemaSelectOnOverlay(overlay, w, h, dlgHost);
+    }
+
+    bool RoseHomePage::handleEscape()
+    {
+        if (mHost.overlay != nullptr && schemaSelectOpenOnOverlay(*mHost.overlay))
+        {
+            mPickSchemaForNewInstance = false;
+            this->closeSchemaSelect();
+            this->notifyRebuild();
+            return true;
+        }
+        return false;
     }
 
     const String& RoseHomePage::font() const
@@ -81,20 +159,12 @@ namespace eokas::RoseAxion {
         {
             return;
         }
-        std::vector<String> types = mDoc->columnTypeNames();
-        if (types.empty())
+        if (mHost.overlay == nullptr)
         {
-            this->goTo(EditorPage::Schemas);
             return;
         }
-        if (mDoc->addInstance(types[0]))
-        {
-            this->goTo(EditorPage::Instance);
-        }
-        else
-        {
-            this->notifyRebuild();
-        }
+        mPickSchemaForNewInstance = true;
+        this->notifyRebuild();
     }
 
     String RoseHomePage::documentTitle() const
@@ -138,6 +208,7 @@ namespace eokas::RoseAxion {
 
     void RoseHomePage::rebuild()
     {
+        this->closeSchemaSelect();
         if (mView != nullptr)
         {
             mKeepY = mView->scrollY();
@@ -540,6 +611,7 @@ namespace eokas::RoseAxion {
         this->attachChild(view);
         mView = view.get();
         this->layout();
+        this->openSchemaSelectIfNeeded();
     }
 
 }

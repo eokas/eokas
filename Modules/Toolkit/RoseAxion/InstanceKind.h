@@ -21,6 +21,7 @@ namespace eokas::RoseAxion {
         Boolean,
         FilePath,
         FolderPath,
+        Json,
         Unsupported,
     };
 

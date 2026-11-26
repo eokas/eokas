@@ -1,7 +1,9 @@
 #ifndef _EOKAS_ROSE_AXION_DOCUMENT_H_
 #define _EOKAS_ROSE_AXION_DOCUMENT_H_
 
-#include "./FieldTypes.h"
+#include "./BuildinSchema.h"
+#include "./SchemaOptions.h"
+#include "./SchemaValue.h"
 
 #include "Rose/RoseLibrary.h"
 
@@ -45,7 +47,7 @@ namespace eokas::RoseAxion {
         bool list = false;
         String member;
         u32_t index = 0;
-        static NestedHop field(const String& name)
+        static NestedHop viaMember(const String& name)
         {
             NestedHop hop;
             hop.member = name;
@@ -60,16 +62,17 @@ namespace eokas::RoseAxion {
         }
     };
 
-    struct NestedField
+    struct InstanceMember
     {
         String id;
         String name;
         String schemaName = "String";
-        FieldKind kind = FieldKind::Text;
-        std::vector<FieldOption> options;
+        std::vector<SchemaOption> options;
         bool nestedStruct = false;
         bool nestedList = false;
         bool listItem = false;
+        bool singleOption = false;
+        bool multiOption = false;
     };
 
     class RoseDocument
@@ -111,9 +114,11 @@ namespace eokas::RoseAxion {
         String schemaElementTypeName() const;
         bool setSchemaElementType(const String& typeName);
         std::vector<String> schemaAssignableKindNames() const;
+        std::vector<String> librarySchemaNames() const;
+        std::vector<String> userSchemaNames() const;
         std::vector<String> columnTypeNames() const;
-        std::vector<FieldOption> schemaOptions() const;
-        bool setSchemaOptions(const std::vector<FieldOption>& options);
+        std::vector<SchemaOption> schemaOptions() const;
+        bool setSchemaOptions(const std::vector<SchemaOption>& options);
 
         u32_t instanceCount() const;
         bool hasActiveInstance() const;
@@ -127,7 +132,7 @@ namespace eokas::RoseAxion {
         bool renameInstance(u32_t index, const String& name);
         bool deleteInstance(u32_t index);
 
-        NestedField instanceRootField() const;
+        InstanceMember instanceRootMember() const;
         String instanceText() const;
         bool setInstanceText(const String& text);
         std::vector<String> instanceLabels() const;
@@ -137,17 +142,17 @@ namespace eokas::RoseAxion {
         bool instanceListInsert(u32_t index);
         bool instanceListRemove(u32_t index);
         u32_t instanceListColumnCount() const;
-        NestedField instanceListColumn(u32_t col) const;
+        InstanceMember instanceListColumn(u32_t col) const;
         String instanceListCellText(u32_t row, u32_t col) const;
         bool setInstanceListCellText(u32_t row, u32_t col, const String& text);
         std::vector<String> instanceListCellLabels(u32_t row, u32_t col) const;
         bool setInstanceListCellLabels(u32_t row, u32_t col, const std::vector<String>& labels);
 
         u32_t instanceStructMemberCount() const;
-        NestedField instanceStructMember(u32_t memberIndex) const;
-        u32_t instanceNestedFieldCount(const std::vector<NestedHop>& path) const;
-        NestedField instanceNestedField(const std::vector<NestedHop>& path, u32_t index) const;
-        NestedField instanceNestedListElement(const std::vector<NestedHop>& path) const;
+        InstanceMember instanceStructMember(u32_t memberIndex) const;
+        u32_t instanceNestedMemberCount(const std::vector<NestedHop>& path) const;
+        InstanceMember instanceNestedMember(const std::vector<NestedHop>& path, u32_t index) const;
+        InstanceMember instanceNestedListElement(const std::vector<NestedHop>& path) const;
         u32_t instanceNestedListCount(const std::vector<NestedHop>& path) const;
         String instanceStructText(const std::vector<NestedHop>& path) const;
         bool setInstanceStructText(const std::vector<NestedHop>& path, const String& text);
@@ -169,22 +174,21 @@ namespace eokas::RoseAxion {
         bool schemaReferenced(RoseSchema* schema) const;
         String nextMemberName(RoseSchema* schema) const;
         RoseSchema* resolveAssignableType(const String& typeName, RoseSchema* current) const;
-        FieldKind fieldKindForColumnType(const String& typeName) const;
         RoseSchema* storageForType(const String& typeName) const;
         bool isNestedColumnType(const String& typeName) const;
         bool isListType(const String& typeName) const;
-        NestedField fieldFromStorage(RoseSchema* storage, const String& id, const String& name) const;
+        InstanceMember memberFromStorage(RoseSchema* storage, const String& id, const String& name) const;
         void markDirty();
-        String displayFromValue(RoseValue* field, const NestedField& info) const;
-        String textFromValue(RoseValue* field, const NestedField& info) const;
-        std::vector<String> labelsFromValue(RoseValue* field, const NestedField& info) const;
-        RoseValue* makeStoredValue(FieldKind kind, const String& schemaName, const std::vector<FieldOption>& options, const String& text, bool nested);
-        bool writeFieldValue(RoseValue* parent, const NestedHop& hop, const NestedField& info, const String& text);
-        void writeFieldLabels(RoseValue* parent, const NestedHop& hop, const NestedField& info, const std::vector<String>& labels);
-        std::vector<String> filterLabels(const std::vector<String>& labels, const std::vector<FieldOption>& options) const;
+        String displayFromValue(RoseValue* value, const InstanceMember& info) const;
+        String textFromValue(RoseValue* value, const InstanceMember& info) const;
+        std::vector<String> labelsFromValue(RoseValue* value, const InstanceMember& info) const;
+        RoseValue* makeStoredValue(RoseSchema* storage, const std::vector<SchemaOption>& options, const String& text, bool nested);
+        bool writeMemberValue(RoseValue* parent, const NestedHop& hop, const InstanceMember& info, const String& text);
+        void writeMemberLabels(RoseValue* parent, const NestedHop& hop, const InstanceMember& info, const std::vector<String>& labels);
+        std::vector<String> filterLabels(const std::vector<String>& labels, const std::vector<SchemaOption>& options) const;
         RoseSchema* noneSchema();
         RoseValue* makeNone();
-        RoseValue* fieldAt(RoseValue* object, const String& field) const;
+        RoseValue* memberValueAt(RoseValue* object, const String& memberName) const;
         bool isReservedSchemaName(const String& name) const;
         bool isScaffoldingSchemaName(const String& name) const;
         bool isUserSchemaName(const String& name) const;
@@ -197,7 +201,7 @@ namespace eokas::RoseAxion {
         bool instanceNameTaken(const String& name, int skipIndex) const;
         String instanceKeyAt(u32_t index) const;
         RoseSchema* instanceSchemaAtPath(const std::vector<NestedHop>& path) const;
-        NestedField instanceLeafAtPath(const std::vector<NestedHop>& path) const;
+        InstanceMember instanceLeafAtPath(const std::vector<NestedHop>& path) const;
         RoseValue* instanceValueAtPath(const std::vector<NestedHop>& path) const;
         RoseValue* instanceEnsureAtPath(const std::vector<NestedHop>& path);
         RoseValue* instanceEnsureParentAtPath(const std::vector<NestedHop>& path);

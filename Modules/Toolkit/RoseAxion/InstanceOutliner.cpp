@@ -1,5 +1,6 @@
 #include "./InstanceOutliner.h"
-#include "./FieldEditors.h"
+#include "./ValueEditors.h"
+#include "./SchemaSelectDialog.h"
 #include "./Theme.h"
 #include "./UiKit.h"
 
@@ -34,10 +35,60 @@ namespace eokas::RoseAxion {
             {
                 mOverlay->detachChild(mMenu);
             }
+            closeSchemaSelectOnOverlay(*mOverlay);
         }
         mRenameInput = nullptr;
         mMenu = nullptr;
         mOverlay = overlay;
+    }
+
+    void RoseInstanceOutliner::closeSchemaSelect()
+    {
+        if (mOverlay != nullptr)
+        {
+            closeSchemaSelectOnOverlay(*mOverlay);
+        }
+    }
+
+    void RoseInstanceOutliner::openSchemaSelectIfNeeded()
+    {
+        if (mDoc == nullptr || mOverlay == nullptr || !mPickSchemaForNewInstance)
+        {
+            return;
+        }
+        const float w = mOverlay->shape.size.x;
+        const float h = mOverlay->shape.size.y;
+        if (w < 1.0f || h < 1.0f)
+        {
+            return;
+        }
+        RoseSchemaSelectDialog::Host dlgHost;
+        dlgHost.font = mHost.font;
+        dlgHost.scale = mHost.scale;
+        dlgHost.schemaNames = mDoc->userSchemaNames();
+        dlgHost.initialSelection = String::empty;
+        dlgHost.requireSelection = true;
+        dlgHost.onCancel = [this]()
+        {
+            mPickSchemaForNewInstance = false;
+            this->closeSchemaSelect();
+            this->notifyRebuild();
+        };
+        dlgHost.onConfirm = [this](const String& schemaName)
+        {
+            if (mDoc == nullptr)
+            {
+                return;
+            }
+            if (!mDoc->addInstance(schemaName))
+            {
+                return;
+            }
+            mPickSchemaForNewInstance = false;
+            this->closeSchemaSelect();
+            this->notifyRebuild();
+        };
+        openSchemaSelectOnOverlay(*mOverlay, w, h, dlgHost);
     }
 
     const String& RoseInstanceOutliner::font() const
@@ -152,6 +203,11 @@ namespace eokas::RoseAxion {
                 placePopup(*mOverlay, *menu, menu->host->screenBounds());
             }
         }
+        RoseSchemaSelectDialog* dlg = schemaSelectDialogOnOverlay(*mOverlay);
+        if (dlg != nullptr)
+        {
+            dlg->syncOverlayBounds(mOverlay->shape.size.x, mOverlay->shape.size.y);
+        }
     }
 
     void RoseInstanceOutliner::openInstance(u32_t index)
@@ -209,6 +265,13 @@ namespace eokas::RoseAxion {
 
     bool RoseInstanceOutliner::handleEscape()
     {
+        if (mOverlay != nullptr && schemaSelectOpenOnOverlay(*mOverlay))
+        {
+            mPickSchemaForNewInstance = false;
+            this->closeSchemaSelect();
+            this->notifyRebuild();
+            return true;
+        }
         if (mMenu != nullptr && mMenu->visible)
         {
             mMenu->visible = false;
@@ -224,6 +287,7 @@ namespace eokas::RoseAxion {
 
     void RoseInstanceOutliner::rebuild()
     {
+        this->closeSchemaSelect();
         if (mOverlay != nullptr)
         {
             if (mRenameInput != nullptr)
@@ -327,29 +391,15 @@ namespace eokas::RoseAxion {
             placePopup(*mOverlay, *menu, anchor.screenBounds());
         };
 
-        add->onClick = [this, add, showPopup]()
+        add->onClick = [this]()
         {
             if (mDoc == nullptr)
             {
                 return;
             }
             this->cancelRename();
-            std::vector<std::pair<String, std::function<void()>>> entries;
-            for (const String& typeName : mDoc->columnTypeNames())
-            {
-                String label = schemaLabel(typeName);
-                entries.push_back({label, [this, typeName]()
-                {
-                    if (mDoc != nullptr && mDoc->addInstance(typeName))
-                    {
-                        this->notifyRebuild();
-                    }
-                }});
-            }
-            if (!entries.empty())
-            {
-                showPopup(*add, entries);
-            }
+            mPickSchemaForNewInstance = true;
+            this->notifyRebuild();
         };
         header->attachChild(add);
         this->attachChild(header);
@@ -510,6 +560,8 @@ namespace eokas::RoseAxion {
             mRenameInput = input.get();
             mFocus = input.get();
         }
+
+        this->openSchemaSelectIfNeeded();
     }
 
 }
