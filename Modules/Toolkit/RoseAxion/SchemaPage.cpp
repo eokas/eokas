@@ -3,7 +3,7 @@
 #include "./UiKit.h"
 
 #include "UI/Main.h"
-#include "UI/UIFont.h"
+#include "UI/Core/UIFont.h"
 
 namespace eokas::RoseAxion {
 

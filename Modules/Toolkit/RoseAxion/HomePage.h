@@ -5,7 +5,7 @@
 #include "./Host.h"
 #include "./Navigator.h"
 
-#include "UI/UIWidget.h"
+#include "UI/Core/UIWidget.h"
 
 #include <functional>
 

@@ -4,8 +4,8 @@
 #include "Native/NativeWindow.h"
 #include "Render/Renderer.h"
 #include "Render/Space.h"
-#include "UI/UIFont.h"
-#include "UI/UIWindow.h"
+#include "UI/Core/UIFont.h"
+#include "UI/Core/UIWindow.h"
 
 #include <memory>
 

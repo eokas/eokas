@@ -82,7 +82,7 @@ namespace eokas::RoseAxion {
     }
 
     void styleValueInput(
-        UIInput& input,
+        UIText& input,
         const Color& fill,
         float scale,
         const String& font,
@@ -99,10 +99,7 @@ namespace eokas::RoseAxion {
         input.border.thickness = 0.0f;
         input.caret.color = t.ink;
         input.selection = t.selection;
-        if (UIText* label = input.label())
-        {
-            styleText(*label, font, fontPx, t.ink);
-        }
+        styleText(input, font, fontPx, t.ink);
         input.writeClipboard = writeClipboard;
         input.readClipboard = readClipboard;
     }
@@ -117,7 +114,7 @@ namespace eokas::RoseAxion {
             }
             return true;
         }
-        return UIInput::handleKeyPress(event);
+        return UIText::handleKeyPress(event);
     }
 
     bool EscapeColorPicker::handleKeyPress(const UIKeyEvent& event)

@@ -7,7 +7,7 @@
 #include "./SchemaEditor_Options.h"
 #include "./SchemaEditor_Struct.h"
 
-#include "UI/UIWidget.h"
+#include "UI/Core/UIWidget.h"
 
 #include <memory>
 

@@ -4,7 +4,7 @@
 #include "./Document.h"
 #include "./Editor.h"
 
-#include "UI/UIEvent.h"
+#include "UI/Core/UIEvent.h"
 
 #include <functional>
 #include <memory>

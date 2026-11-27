@@ -1,5 +1,5 @@
 #include "UIHost.h"
-#include "UI/widgets/UIText.h"
+#include "UI/Widgets/UIText.h"
 
 #include <map>
 #include <stdexcept>

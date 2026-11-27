@@ -282,12 +282,16 @@ EOKAS_TEST_CASE(ui) {
     EOKAS_EXPECT(toggle.value);
     EOKAS_EXPECT(toggleHits == 1);
 
-    UIInput input;
+    UIText input;
+    input.editable = true;
+    input.initEditingDefaults();
     input.setText("eokas");
     EOKAS_EXPECT(input.text == "eokas");
     UIWindow inputWindow;
     inputWindow.init(80, 40);
-    auto field = std::make_shared<UIInput>();
+    auto field = std::make_shared<UIText>();
+    field->editable = true;
+    field->initEditingDefaults();
     field->shape.setBox(Vector2(0, 0), Vector2(80, 40));
     inputWindow.setRoot(field);
     inputWindow.onMouseDown(8, 8, UIPointerCode::Left);
@@ -698,7 +702,7 @@ EOKAS_TEST_CASE(ui) {
     EOKAS_EXPECT(scaleWindow.hitTest(20.0f, 0.0f) == scaledParent.get());
     scaleWindow.quit();
 
-    UICanvas fitted;
+    UIDiagram fitted;
     fitted.shape.size = (Rect(100.0f, 50.0f, 0.0f, 0.0f)).size;
     fitted.shape.origin = (Rect(100.0f, 50.0f, 0.0f, 0.0f)).origin + fitted.shape.pivot * fitted.shape.size;
     auto top = std::make_shared<UIWidget>();
@@ -723,32 +727,32 @@ EOKAS_TEST_CASE(ui) {
     EOKAS_EXPECT(_FloatEqual(boxLeft(top->shape), -22.0f));
     EOKAS_EXPECT(_FloatEqual(boxLeft(low->shape), 12.0f));
 
-    UICanvas scaledCanvas;
-    scaledCanvas.shape.scale = Vector2(2.0f, 2.0f);
-    scaledCanvas.shape.size = (Rect(100.0f, 50.0f, 0.0f, 0.0f)).size;
-    scaledCanvas.shape.origin = (Rect(100.0f, 50.0f, 0.0f, 0.0f)).origin + scaledCanvas.shape.pivot * scaledCanvas.shape.size;
+    UIDiagram scaledDiagram;
+    scaledDiagram.shape.scale = Vector2(2.0f, 2.0f);
+    scaledDiagram.shape.size = (Rect(100.0f, 50.0f, 0.0f, 0.0f)).size;
+    scaledDiagram.shape.origin = (Rect(100.0f, 50.0f, 0.0f, 0.0f)).origin + scaledDiagram.shape.pivot * scaledDiagram.shape.size;
     auto leftItem = std::make_shared<UIWidget>();
     auto rightItem = std::make_shared<UIWidget>();
     leftItem->shape.size = (Rect(0.0f, 0.0f, 10.0f, 20.0f)).size;
     leftItem->shape.origin = (Rect(0.0f, 0.0f, 10.0f, 20.0f)).origin + leftItem->shape.pivot * leftItem->shape.size;
     rightItem->shape.size = (Rect(30.0f, -5.0f, 10.0f, 10.0f)).size;
     rightItem->shape.origin = (Rect(30.0f, -5.0f, 10.0f, 10.0f)).origin + rightItem->shape.pivot * rightItem->shape.size;
-    scaledCanvas.attachChild(leftItem);
-    scaledCanvas.attachChild(rightItem);
-    scaledCanvas.refit();
-    leftItem->shape.origin.x = pivotSpace(scaledCanvas.shape, Vector2(-4.0f, 0.0f)).x + leftItem->shape.pivot.x * leftItem->shape.size.x;
-    scaledCanvas.refit();
-    EOKAS_EXPECT(_FloatEqual(boxLeft(scaledCanvas.shape), 114.0f));
-    EOKAS_EXPECT(_FloatEqual(scaledCanvas.shape.size.x, 44.0f));
-    EOKAS_EXPECT(_FloatEqual(scaledCanvas.shape.bounds(scaledCanvas.shape.localTrans()).size.x, 88.0f));
+    scaledDiagram.attachChild(leftItem);
+    scaledDiagram.attachChild(rightItem);
+    scaledDiagram.refit();
+    leftItem->shape.origin.x = pivotSpace(scaledDiagram.shape, Vector2(-4.0f, 0.0f)).x + leftItem->shape.pivot.x * leftItem->shape.size.x;
+    scaledDiagram.refit();
+    EOKAS_EXPECT(_FloatEqual(boxLeft(scaledDiagram.shape), 114.0f));
+    EOKAS_EXPECT(_FloatEqual(scaledDiagram.shape.size.x, 44.0f));
+    EOKAS_EXPECT(_FloatEqual(scaledDiagram.shape.bounds(scaledDiagram.shape.localTrans()).size.x, 88.0f));
     EOKAS_EXPECT(_FloatEqual(boxLeft(leftItem->shape), -22.0f));
     EOKAS_EXPECT(_FloatEqual(boxLeft(rightItem->shape), 12.0f));
 
-    UIWindow canvasWindow;
-    canvasWindow.init(400, 300);
-    auto canvas = std::make_shared<UICanvas>();
-    canvas->shape.size = (Rect(100.0f, 50.0f, 0.0f, 0.0f)).size;
-    canvas->shape.origin = (Rect(100.0f, 50.0f, 0.0f, 0.0f)).origin + canvas->shape.pivot * canvas->shape.size;
+    UIWindow diagramWindow;
+    diagramWindow.init(400, 300);
+    auto diagram = std::make_shared<UIDiagram>();
+    diagram->shape.size = (Rect(100.0f, 50.0f, 0.0f, 0.0f)).size;
+    diagram->shape.origin = (Rect(100.0f, 50.0f, 0.0f, 0.0f)).origin + diagram->shape.pivot * diagram->shape.size;
     auto held = std::make_shared<UIWidget>();
     auto loose = std::make_shared<UIWidget>();
     held->shape.size = (Rect(0.0f, 0.0f, 10.0f, 20.0f)).size;
@@ -756,47 +760,47 @@ EOKAS_TEST_CASE(ui) {
     loose->shape.size = (Rect(30.0f, -5.0f, 10.0f, 10.0f)).size;
     loose->shape.origin = (Rect(30.0f, -5.0f, 10.0f, 10.0f)).origin + loose->shape.pivot * loose->shape.size;
     loose->draggable = false;
-    canvas->attachChild(held);
-    canvas->attachChild(loose);
-    canvasWindow.setRoot(canvas);
-    canvasWindow.tick(0.0f);
-    canvasWindow.hitTest(0.0f, 0.0f);
+    diagram->attachChild(held);
+    diagram->attachChild(loose);
+    diagramWindow.setRoot(diagram);
+    diagramWindow.tick(0.0f);
+    diagramWindow.hitTest(0.0f, 0.0f);
     Rect heldBefore = Rect(boxLeft(held->shape), boxTop(held->shape), held->shape.size.x, held->shape.size.y);
     Rect looseBefore = Rect(boxLeft(loose->shape), boxTop(loose->shape), loose->shape.size.x, loose->shape.size.y);
-    canvasWindow.onMouseDown(120.0f, 65.0f, UIPointerCode::Left);
-    canvasWindow.onMouseMove(130.0f, 70.0f);
-    canvasWindow.onMouseUp(130.0f, 70.0f, UIPointerCode::Left);
+    diagramWindow.onMouseDown(120.0f, 65.0f, UIPointerCode::Left);
+    diagramWindow.onMouseMove(130.0f, 70.0f);
+    diagramWindow.onMouseUp(130.0f, 70.0f, UIPointerCode::Left);
     EOKAS_EXPECT(_FloatEqual(boxLeft(held->shape), heldBefore.origin.x));
     EOKAS_EXPECT(_FloatEqual(boxTop(held->shape), heldBefore.origin.y));
     EOKAS_EXPECT(_FloatEqual(boxLeft(loose->shape), looseBefore.origin.x));
     EOKAS_EXPECT(_FloatEqual(boxTop(loose->shape), looseBefore.origin.y));
-    EOKAS_EXPECT(_FloatEqual(boxLeft(canvas->shape), 110.0f));
-    EOKAS_EXPECT(_FloatEqual(boxTop(canvas->shape), 50.0f));
+    EOKAS_EXPECT(_FloatEqual(boxLeft(diagram->shape), 110.0f));
+    EOKAS_EXPECT(_FloatEqual(boxTop(diagram->shape), 50.0f));
 
-    canvasWindow.onMouseDown(140.0f, 50.0f, UIPointerCode::Left);
-    canvasWindow.onMouseMove(150.0f, 50.0f);
-    canvasWindow.onMouseUp(150.0f, 50.0f, UIPointerCode::Left);
+    diagramWindow.onMouseDown(140.0f, 50.0f, UIPointerCode::Left);
+    diagramWindow.onMouseMove(150.0f, 50.0f);
+    diagramWindow.onMouseUp(150.0f, 50.0f, UIPointerCode::Left);
     EOKAS_EXPECT(_FloatEqual(boxLeft(loose->shape), looseBefore.origin.x));
     loose->draggable = true;
-    canvasWindow.onMouseDown(140.0f, 50.0f, UIPointerCode::Left);
-    canvasWindow.onMouseMove(150.0f, 50.0f);
-    canvasWindow.onMouseUp(150.0f, 50.0f, UIPointerCode::Left);
+    diagramWindow.onMouseDown(140.0f, 50.0f, UIPointerCode::Left);
+    diagramWindow.onMouseMove(150.0f, 50.0f);
+    diagramWindow.onMouseUp(150.0f, 50.0f, UIPointerCode::Left);
     EOKAS_EXPECT(_FloatEqual(boxLeft(loose->shape), looseBefore.origin.x + 5.0f));
     EOKAS_EXPECT(_FloatEqual(boxLeft(held->shape), heldBefore.origin.x - 5.0f));
 
-    Vector2 focal = Vector2(boxLeft(canvas->shape), boxTop(canvas->shape)) + Vector2(10.0f, 10.0f);
-    Vector2 focalLocal = canvas->shape.pivotToLocal(focal);
+    Vector2 focal = Vector2(boxLeft(diagram->shape), boxTop(diagram->shape)) + Vector2(10.0f, 10.0f);
+    Vector2 focalLocal = diagram->shape.pivotToLocal(focal);
     Rect looseAtScale = Rect(boxLeft(loose->shape), boxTop(loose->shape), loose->shape.size.x, loose->shape.size.y);
-    canvasWindow.onMouseWheel(focal.x, focal.y, 0.0f, -48.0f);
-    Vector2 back = UIShape::transformPoint(canvas->shape.localTrans(), focalLocal);
+    diagramWindow.onMouseWheel(focal.x, focal.y, 0.0f, -48.0f);
+    Vector2 back = UIShape::transformPoint(diagram->shape.localTrans(), focalLocal);
     EOKAS_EXPECT(_FloatEqual(back.x, focal.x));
     EOKAS_EXPECT(_FloatEqual(back.y, focal.y));
     EOKAS_EXPECT(_FloatEqual(boxLeft(loose->shape), looseAtScale.origin.x));
     EOKAS_EXPECT(_FloatEqual(boxTop(loose->shape), looseAtScale.origin.y));
-    Vector2 corner(boxLeft(canvas->shape), boxTop(canvas->shape));
-    Vector2 cornerLocal = canvas->shape.pivotToLocal(corner);
-    canvas->scaleAt(corner, canvas->shape.scale.x * 2.0f);
-    Vector2 cornerBack = UIShape::transformPoint(canvas->shape.localTrans(), cornerLocal);
+    Vector2 corner(boxLeft(diagram->shape), boxTop(diagram->shape));
+    Vector2 cornerLocal = diagram->shape.pivotToLocal(corner);
+    diagram->scaleAt(corner, diagram->shape.scale.x * 2.0f);
+    Vector2 cornerBack = UIShape::transformPoint(diagram->shape.localTrans(), cornerLocal);
     EOKAS_EXPECT(std::fabs(cornerBack.x - corner.x) <= 0.0001f);
     EOKAS_EXPECT(std::fabs(cornerBack.y - corner.y) <= 0.0001f);
 
@@ -805,7 +809,7 @@ EOKAS_TEST_CASE(ui) {
     dragButton->shape.size = (Rect(0.0f, 0.0f, 40.0f, 20.0f)).size;
     dragButton->shape.origin = (Rect(0.0f, 0.0f, 40.0f, 20.0f)).origin + dragButton->shape.pivot * dragButton->shape.size;
     dragButton->draggable = true;
-    UICanvas dragGroup;
+    UIDiagram dragGroup;
     dragGroup.attachChild(dragButton);
     dragGroup.shape.setBox(Vector2(0.0f, 0.0f), Vector2(0.0f, 0.0f));
     UIPrimitive dragPrim;
@@ -866,10 +870,10 @@ EOKAS_TEST_CASE(ui) {
 
     UIWindow chartWindow;
     chartWindow.init(300, 200);
-    auto chartCanvas = std::make_shared<UICanvas>();
-    chartCanvas->shape.size = (Rect(0.0f, 0.0f, 300.0f, 200.0f)).size;
-    chartCanvas->shape.origin = (Rect(0.0f, 0.0f, 300.0f, 200.0f)).origin + chartCanvas->shape.pivot * chartCanvas->shape.size;
-    auto atChart = [&](float x, float y) { return pivotSpace(chartCanvas->shape, Vector2(x, y)); };
+    auto chartDiagram = std::make_shared<UIDiagram>();
+    chartDiagram->shape.size = (Rect(0.0f, 0.0f, 300.0f, 200.0f)).size;
+    chartDiagram->shape.origin = (Rect(0.0f, 0.0f, 300.0f, 200.0f)).origin + chartDiagram->shape.pivot * chartDiagram->shape.size;
+    auto atChart = [&](float x, float y) { return pivotSpace(chartDiagram->shape, Vector2(x, y)); };
     auto anchor = std::make_shared<UIWidget>();
     anchor->shape.size = (Rect(0.0f, 0.0f, 8.0f, 8.0f)).size;
     anchor->shape.origin = atChart(0.0f, 0.0f) + anchor->shape.pivot * anchor->shape.size;
@@ -878,10 +882,10 @@ EOKAS_TEST_CASE(ui) {
     auto idle = std::make_shared<UIChart>();
     picked->setContour({ atChart(20.0f, 20.0f), atChart(60.0f, 20.0f), atChart(20.0f, 60.0f) });
     idle->setContour({ atChart(70.0f, 20.0f), atChart(110.0f, 20.0f), atChart(70.0f, 60.0f) });
-    chartCanvas->attachChild(anchor);
-    chartCanvas->attachChild(picked);
-    chartCanvas->attachChild(idle);
-    chartWindow.setRoot(chartCanvas);
+    chartDiagram->attachChild(anchor);
+    chartDiagram->attachChild(picked);
+    chartDiagram->attachChild(idle);
+    chartWindow.setRoot(chartDiagram);
     int chartClicks = 0;
     int chartDoubles = 0;
     picked->onClick = [&]() { chartClicks += 1; };
@@ -912,17 +916,17 @@ EOKAS_TEST_CASE(ui) {
 
     UIWindow dropWindow;
     dropWindow.init(300, 120);
-    auto dropCanvas = std::make_shared<UICanvas>();
-    dropCanvas->shape.size = (Rect(0.0f, 0.0f, 300.0f, 120.0f)).size;
-    dropCanvas->shape.origin = (Rect(0.0f, 0.0f, 300.0f, 120.0f)).origin + dropCanvas->shape.pivot * dropCanvas->shape.size;
-    auto atDrop = [&](float x, float y) { return pivotSpace(dropCanvas->shape, Vector2(x, y)); };
+    auto dropDiagram = std::make_shared<UIDiagram>();
+    dropDiagram->shape.size = (Rect(0.0f, 0.0f, 300.0f, 120.0f)).size;
+    dropDiagram->shape.origin = (Rect(0.0f, 0.0f, 300.0f, 120.0f)).origin + dropDiagram->shape.pivot * dropDiagram->shape.size;
+    auto atDrop = [&](float x, float y) { return pivotSpace(dropDiagram->shape, Vector2(x, y)); };
     auto carried = std::make_shared<UIChart>();
     auto slot = std::make_shared<UIChart>();
     carried->setContour({ atDrop(0.0f, 0.0f), atDrop(40.0f, 0.0f), atDrop(0.0f, 40.0f) });
     slot->setContour({ atDrop(80.0f, 0.0f), atDrop(120.0f, 0.0f), atDrop(80.0f, 40.0f) });
-    dropCanvas->attachChild(carried);
-    dropCanvas->attachChild(slot);
-    dropWindow.setRoot(dropCanvas);
+    dropDiagram->attachChild(carried);
+    dropDiagram->attachChild(slot);
+    dropWindow.setRoot(dropDiagram);
     int drops = 0;
     UIWidget* dropTarget = nullptr;
     carried->onChartDrop = [&](UIWidget* target, float, float) {
@@ -935,18 +939,18 @@ EOKAS_TEST_CASE(ui) {
     EOKAS_EXPECT(drops == 1);
     EOKAS_EXPECT(dropTarget == slot.get());
 
-    auto plainCanvas = std::make_shared<UICanvas>();
-    plainCanvas->shape.size = (Rect(0.0f, 0.0f, 300.0f, 120.0f)).size;
-    plainCanvas->shape.origin = (Rect(0.0f, 0.0f, 300.0f, 120.0f)).origin + plainCanvas->shape.pivot * plainCanvas->shape.size;
-    auto atPlain = [&](float x, float y) { return pivotSpace(plainCanvas->shape, Vector2(x, y)); };
+    auto plainDiagram = std::make_shared<UIDiagram>();
+    plainDiagram->shape.size = (Rect(0.0f, 0.0f, 300.0f, 120.0f)).size;
+    plainDiagram->shape.origin = (Rect(0.0f, 0.0f, 300.0f, 120.0f)).origin + plainDiagram->shape.pivot * plainDiagram->shape.size;
+    auto atPlain = [&](float x, float y) { return pivotSpace(plainDiagram->shape, Vector2(x, y)); };
     auto stone = std::make_shared<UIChart>();
     stone->setContour({ atPlain(60.0f, 0.0f), atPlain(100.0f, 0.0f), atPlain(60.0f, 40.0f) });
     auto plain = std::make_shared<UIWidget>();
     plain->shape.size = (Rect(0.0f, 0.0f, 40.0f, 40.0f)).size;
     plain->shape.origin = atPlain(0.0f, 0.0f) + plain->shape.pivot * plain->shape.size;
-    plainCanvas->attachChild(stone);
-    plainCanvas->attachChild(plain);
-    dropWindow.setRoot(plainCanvas);
+    plainDiagram->attachChild(stone);
+    plainDiagram->attachChild(plain);
+    dropWindow.setRoot(plainDiagram);
     int plainDrops = 0;
     UIWidget* plainTarget = stone.get();
     stone->onChartDrop = [&](UIWidget* target, float, float) {
@@ -962,30 +966,30 @@ EOKAS_TEST_CASE(ui) {
 
     UIWindow zoomWindow;
     zoomWindow.init(200, 200);
-    auto zoomCanvas = std::make_shared<UICanvas>();
-    zoomCanvas->shape.size = (Rect(0.0f, 0.0f, 200.0f, 200.0f)).size;
-    zoomCanvas->shape.origin = (Rect(0.0f, 0.0f, 200.0f, 200.0f)).origin + zoomCanvas->shape.pivot * zoomCanvas->shape.size;
+    auto zoomDiagram = std::make_shared<UIDiagram>();
+    zoomDiagram->shape.size = (Rect(0.0f, 0.0f, 200.0f, 200.0f)).size;
+    zoomDiagram->shape.origin = (Rect(0.0f, 0.0f, 200.0f, 200.0f)).origin + zoomDiagram->shape.pivot * zoomDiagram->shape.size;
     auto zoomChart = std::make_shared<UIChart>();
     zoomChart->setContour({
-        pivotSpace(zoomCanvas->shape, Vector2(0.0f, 0.0f)),
-        pivotSpace(zoomCanvas->shape, Vector2(40.0f, 0.0f)),
-        pivotSpace(zoomCanvas->shape, Vector2(0.0f, 40.0f))
+        pivotSpace(zoomDiagram->shape, Vector2(0.0f, 0.0f)),
+        pivotSpace(zoomDiagram->shape, Vector2(40.0f, 0.0f)),
+        pivotSpace(zoomDiagram->shape, Vector2(0.0f, 40.0f))
     });
-    zoomCanvas->attachChild(zoomChart);
-    zoomWindow.setRoot(zoomCanvas);
-    Vector2 zoomFocal = Vector2(10.0f, 10.0f) - zoomCanvas->shape.origin;
+    zoomDiagram->attachChild(zoomChart);
+    zoomWindow.setRoot(zoomDiagram);
+    Vector2 zoomFocal = Vector2(10.0f, 10.0f) - zoomDiagram->shape.origin;
     Vector2 chartLocal = zoomChart->shape.pivotToLocal(zoomFocal);
     zoomWindow.onMouseWheel(10.0f, 10.0f, 0.0f, -48.0f);
     EOKAS_EXPECT(zoomChart->shape.scale.x > 1.0f);
-    EOKAS_EXPECT(_FloatEqual(zoomCanvas->shape.scale.x, 1.0f));
+    EOKAS_EXPECT(_FloatEqual(zoomDiagram->shape.scale.x, 1.0f));
     Vector2 zoomBack = UIShape::transformPoint(zoomChart->shape.localTrans(), chartLocal);
     EOKAS_EXPECT(_FloatEqual(zoomBack.x, zoomFocal.x));
     EOKAS_EXPECT(_FloatEqual(zoomBack.y, zoomFocal.y));
-    Vector2 canvasFocal(180.0f, 180.0f);
-    zoomWindow.onMouseWheel(canvasFocal.x, canvasFocal.y, 0.0f, -48.0f);
-    EOKAS_EXPECT(zoomCanvas->shape.scale.x > 1.0f);
-    EOKAS_EXPECT(_FloatEqual(zoomChart->shape.bounds(zoomChart->shape.localTrans()).origin.x, -zoomCanvas->shape.pivot.x * zoomCanvas->shape.size.x));
-    EOKAS_EXPECT(_FloatEqual(zoomChart->shape.bounds(zoomChart->shape.localTrans()).origin.y, -zoomCanvas->shape.pivot.y * zoomCanvas->shape.size.y));
+    Vector2 diagramFocal(180.0f, 180.0f);
+    zoomWindow.onMouseWheel(diagramFocal.x, diagramFocal.y, 0.0f, -48.0f);
+    EOKAS_EXPECT(zoomDiagram->shape.scale.x > 1.0f);
+    EOKAS_EXPECT(_FloatEqual(zoomChart->shape.bounds(zoomChart->shape.localTrans()).origin.x, -zoomDiagram->shape.pivot.x * zoomDiagram->shape.size.x));
+    EOKAS_EXPECT(_FloatEqual(zoomChart->shape.bounds(zoomChart->shape.localTrans()).origin.y, -zoomDiagram->shape.pivot.y * zoomDiagram->shape.size.y));
     zoomWindow.quit();
 
     UIEllipse ellipse;
@@ -1096,7 +1100,7 @@ EOKAS_TEST_CASE(ui) {
     cornerPrimitive.end();
     EOKAS_EXPECT(cornerPrimitive.indexCount == 54);
 
-    canvasWindow.quit();
+    diagramWindow.quit();
 
     UIShape defaults;
     EOKAS_EXPECT(_FloatEqual(defaults.pivot.x, 0.5f));

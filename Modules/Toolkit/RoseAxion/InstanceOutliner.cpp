@@ -5,7 +5,7 @@
 #include "./UiKit.h"
 
 #include "UI/Main.h"
-#include "UI/UIFont.h"
+#include "UI/Core/UIFont.h"
 
 #include <cmath>
 #include <utility>
@@ -541,12 +541,9 @@ namespace eokas::RoseAxion {
             input->border.thickness = 1.0f;
             input->caret.color = ink;
             input->selection = t.selection;
-            if (UIText* label = input->label())
-            {
-                styleText(*label, fontPath, smallPx, ink);
-            }
+            styleText(*input, fontPath, smallPx, ink);
             input->setText(mRenameSeed);
-            UIInput* inputRaw = input.get();
+            UIText* inputRaw = input.get();
             input->onSubmit = [this](const String& text) { this->finishRename(text); };
             input->onEscape = [this]() { this->handleEscape(); };
             bindCommitOnFocusLoss(*input, mHost.isRebuildingUi, [this, inputRaw]()

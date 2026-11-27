@@ -4,8 +4,8 @@
 #include "./UiKit.h"
 
 #include "UI/Main.h"
-#include "UI/UIFont.h"
-#include "UI/widgets/UITable.h"
+#include "UI/Core/UIFont.h"
+#include "UI/Widgets/UITable.h"
 
 #include <cmath>
 #include <functional>
@@ -702,7 +702,7 @@ if (mDateRow >= 0 || mDateCol >= 0)
         };
         const float textPadX = 6.0f * s;
 
-        auto styleInput = [&](UIInput& input)
+        auto styleInput = [&](UIText& input)
         {
             input.paddingX = 6.0f * s;
             input.paddingY = 4.0f * s;
@@ -712,10 +712,7 @@ if (mDateRow >= 0 || mDateCol >= 0)
             input.border.thickness = 1.0f;
             input.caret.color = ink;
             input.selection = t.selection;
-            if (UIText* label = input.label())
-            {
-                styleText(*label, fontPath, fontPx, ink);
-            }
+            styleText(input, fontPath, fontPx, ink);
             input.writeClipboard = mHost.writeClipboard;
             input.readClipboard = mHost.readClipboard;
         };
@@ -1156,7 +1153,7 @@ this->beginEdit(row, col, mDoc->instanceListCellText(static_cast<u32_t>(row), st
             setBox(input, Rect(0.0f, 0.0f, 40.0f, rowH));
             styleValueInput(*input, mEditFill, s, fontPath, fontPx, mHost.writeClipboard, mHost.readClipboard);
             input->setText(mEditSeed);
-            UIInput* inputRaw = input.get();
+            UIText* inputRaw = input.get();
             input->onSubmit = [this](const String& text) { this->finishEdit(text, 1, 0); };
             input->onEscape = [this]() { this->handleEscape(); };
             bindCommitOnFocusLoss(*input, mHost.isRebuildingUi, [this, inputRaw]()

@@ -489,13 +489,10 @@ namespace eokas::RoseAxion {
             styleValueInput(*input, t.field, s, fontPath, fontPx, mHost.writeClipboard, mHost.readClipboard);
             if (isUrlSchemaName(info.schemaName) && !shown.isEmpty())
             {
-                if (UIText* label = input->label())
-                {
-                    styleText(*label, fontPath, fontPx, t.url);
-                }
+                styleText(*input, fontPath, fontPx, t.url);
             }
             input->setText(shown);
-            UIInput* raw = input.get();
+            UIText* raw = input.get();
             input->onSubmit = [this](const String& text) { this->commitScalarText(text); };
             bindCommitOnFocusLoss(*input, mHost.isRebuildingUi, [this, raw]()
             {
@@ -566,22 +563,9 @@ namespace eokas::RoseAxion {
             return card;
         };
 
-        auto styleField = [&](UIInput& input, float size)
+        auto styleField = [&](UIText& input, float size)
         {
-            input.paddingX = 8.0f * s;
-            input.paddingY = 4.0f * s;
-            input.background = field;
-            input.hoverFill = hoverOf(field);
-            input.border.color = t.ring;
-            input.border.thickness = 1.0f;
-            input.caret.color = ink;
-            input.selection = t.selection;
-            if (UIText* label = input.label())
-            {
-                styleText(*label, fontPath, size, ink);
-            }
-            input.writeClipboard = mHost.writeClipboard;
-            input.readClipboard = mHost.readClipboard;
+            styleRoseInputField(input, s, size, fontPath, field, ink, mHost.writeClipboard, mHost.readClipboard);
         };
 
         RoseValue* value = mDoc->activeInstanceValue();
@@ -623,7 +607,7 @@ namespace eokas::RoseAxion {
         setBox(nameInput, Rect(nameX, (titleBarH - nameRowH) * 0.5f, nameW, nameRowH));
         styleField(*nameInput, titlePx);
         nameInput->setText(mDoc->instanceName(activeIndex));
-        UIInput* nameRaw = nameInput.get();
+        UIText* nameRaw = nameInput.get();
         nameInput->onSubmit = [this, activeIndex](const String& text)
         {
             if (mDoc != nullptr)

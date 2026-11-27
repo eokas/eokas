@@ -1,9 +1,9 @@
 #ifndef _EOKAS_UI_HOST_H_
 #define _EOKAS_UI_HOST_H_
 
-#include "UI/UIWindow.h"
-#include "UI/widgets/UIDocking.h"
-#include "UI/UIFont.h"
+#include "UI/Core/UIWindow.h"
+#include "UI/Widgets/UIDocking.h"
+#include "UI/Core/UIFont.h"
 #include <functional>
 #include <memory>
 #include <vector>

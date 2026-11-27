@@ -45,7 +45,7 @@ namespace eokas::RoseAxion {
 
     void styleToggle(UIToggle& toggle);
     void styleValueInput(
-        UIInput& input,
+        UIText& input,
         const Color& fill,
         float scale,
         const String& font,
@@ -72,9 +72,14 @@ namespace eokas::RoseAxion {
         picker.line = t.line;
     }
 
-    class EscapeInput : public UIInput
+    class EscapeInput : public UIText
     {
     public:
+        EscapeInput()
+        {
+            editable = true;
+            initEditingDefaults();
+        }
         std::function<void()> onEscape;
         bool handleKeyPress(const UIKeyEvent& event) override;
     };
@@ -172,7 +177,7 @@ namespace eokas::RoseAxion {
     struct JsonPanelWidgets
     {
         std::shared_ptr<UIWidget> panel;
-        UIInput* input = nullptr;
+        EscapeInput* input = nullptr;
         std::shared_ptr<UIText> errorLabel;
         UIWidget* focus = nullptr;
     };

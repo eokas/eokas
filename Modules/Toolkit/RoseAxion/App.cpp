@@ -8,8 +8,8 @@
 #include "Rose/RoseLibrary.h"
 
 #include "UI/Main.h"
-#include "UI/UIFont.h"
-#include "UI/UIWindow.h"
+#include "UI/Core/UIFont.h"
+#include "UI/Core/UIWindow.h"
 
 #include <cmath>
 #include <utility>

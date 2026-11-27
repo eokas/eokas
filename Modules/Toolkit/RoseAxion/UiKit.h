@@ -16,6 +16,17 @@ namespace eokas::RoseAxion {
     String fileTitleFromPath(const String& path);
     void styleText(UIText& text, const String& font, float size, const Color& color);
 
+    std::shared_ptr<UIText> makeTextField();
+    void styleRoseInputField(
+        UIText& field,
+        float scale,
+        float fontPx,
+        const String& fontPath,
+        const Color& fill,
+        const Color& ink,
+        const std::function<void(const String&)>& writeClipboard,
+        const std::function<String()>& readClipboard);
+
     std::shared_ptr<UIText> makeText(const String& value, const String& font, float size, const Color& color, float width, float height);
     std::shared_ptr<UIButton> makeButton(const String& label, const String& font, float size, float minWidth, float minHeight, const Color& fill, const Color& ink);
     std::shared_ptr<UIButton> makeDangerButton(const String& label, const String& font, float size, float minWidth, float minHeight);

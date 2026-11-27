@@ -5,8 +5,8 @@
 #include "./UiKit.h"
 
 #include "UI/Main.h"
-#include "UI/UIFont.h"
-#include "UI/UIStroke.h"
+#include "UI/Core/UIFont.h"
+#include "UI/Core/UIStroke.h"
 
 #include <cmath>
 #include <vector>

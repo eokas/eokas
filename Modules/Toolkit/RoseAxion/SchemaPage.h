@@ -7,8 +7,8 @@
 #include "./SchemaDesigner.h"
 #include "./SchemaOutliner.h"
 
-#include "UI/UIEvent.h"
-#include "UI/UIWidget.h"
+#include "UI/Core/UIEvent.h"
+#include "UI/Core/UIWidget.h"
 
 #include <functional>
 #include <memory>

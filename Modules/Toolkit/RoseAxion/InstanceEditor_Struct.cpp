@@ -655,13 +655,10 @@ namespace eokas::RoseAxion {
             styleValueInput(*input, leafFill, s, fontPath, fontPx, mHost.writeClipboard, mHost.readClipboard);
             if (isUrlSchemaName(schemaName) && !shown.isEmpty())
             {
-                if (UIText* label = input->label())
-                {
-                    styleText(*label, fontPath, fontPx, t.url);
-                }
+                styleText(*input, fontPath, fontPx, t.url);
             }
             input->setText(shown);
-            UIInput* raw = input.get();
+            UIText* raw = input.get();
             bindCommitOnFocusLoss(*input, mHost.isRebuildingUi, [this, raw, path]()
             {
                 if (raw != nullptr)

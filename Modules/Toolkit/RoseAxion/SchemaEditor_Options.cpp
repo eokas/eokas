@@ -194,22 +194,9 @@ namespace eokas::RoseAxion {
         }
         const float innerW = cardW - inset * 2.0f;
 
-        auto styleField = [&](UIInput& input, float size)
+        auto styleField = [&](UIText& input, float size)
         {
-            input.paddingX = 8.0f * s;
-            input.paddingY = 4.0f * s;
-            input.background = field;
-            input.hoverFill = hoverOf(field);
-            input.border.color = t.ring;
-            input.border.thickness = 1.0f;
-            input.caret.color = ink;
-            input.selection = t.selection;
-            if (UIText* label = input.label())
-            {
-                styleText(*label, fontPath, size, ink);
-            }
-            input.writeClipboard = mHost.writeClipboard;
-            input.readClipboard = mHost.readClipboard;
+            styleRoseInputField(input, s, size, fontPath, field, ink, mHost.writeClipboard, mHost.readClipboard);
         };
 
         auto makeCard = [&]()
@@ -274,7 +261,7 @@ namespace eokas::RoseAxion {
             line->color = clear;
             line->shape.pivot = Vector2(0.0f, 0.0f);
 
-            auto name = std::make_shared<UIInput>();
+            auto name = makeTextField();
             name->shape.pivot = Vector2(0.0f, 0.0f);
             setBox(name, Rect(0.0f, 0.0f, nameW, fieldH));
             styleField(*name, smallPx);
@@ -286,7 +273,7 @@ namespace eokas::RoseAxion {
             {
                 name->setText(options[static_cast<size_t>(i)].name);
             }
-            UIInput* nameRaw = name.get();
+            UIText* nameRaw = name.get();
             bindCommitOnFocusLoss(*name, mHost.isRebuildingUi, [this, nameRaw, i]()
             {
                 if (nameRaw != nullptr)

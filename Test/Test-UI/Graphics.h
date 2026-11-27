@@ -414,7 +414,7 @@ namespace eokas::ui {
                 setBox(row, Rect(0.0f, 0.0f, width, height));
                 return row;
             };
-            auto styleField = [&](UIInput& input)
+            auto styleField = [&](UIText& input)
             {
                 input.paddingX = 12.0f * s;
                 input.paddingY = 8.0f * s;
@@ -425,12 +425,9 @@ namespace eokas::ui {
                 input.placeholderStyle.color = mute;
                 input.caret.color = ink;
                 input.selection = Color(0.275f, 0.400f, 0.680f, 1.0f);
-                if (UIText* label = input.label())
-                {
-                    label->style.fontPath = fontPath;
-                    label->style.fontSize = fontPx;
-                    label->style.color = ink;
-                }
+                input.style.fontPath = fontPath;
+                input.style.fontSize = fontPx;
+                input.style.color = ink;
                 input.writeClipboard = writeClipboard;
                 input.readClipboard = readClipboard;
             };
@@ -494,7 +491,9 @@ namespace eokas::ui {
             auto fields = card(colW);
             fields->spacing = 10.0f * s;
             fields->attachChild(textOf("Fields", cardInner, smallPx, smallPx, mute));
-            auto input = std::make_shared<UIInput>();
+            auto input = std::make_shared<UIText>();
+            input->editable = true;
+            input->initEditingDefaults();
             setBox(input, Rect(0.0f, 0.0f, cardInner, controlH));
             input->placeholder = "Title";
             input->maxLength = 64;
@@ -509,7 +508,9 @@ namespace eokas::ui {
             fields->attachChild(input);
             fields->attachChild(hint);
 
-            auto area = std::make_shared<UIInput>();
+            auto area = std::make_shared<UIText>();
+            area->editable = true;
+            area->initEditingDefaults();
             area->multiline = true;
             setBox(area, Rect(0.0f, 0.0f, cardInner, 108.0f * s));
             area->placeholder = "\xe5\xa4\x87\xe6\xb3\xa8\xef\xbc\x8c""Ctrl+Enter \xe6\x8f\x90\xe4\xba\xa4";
@@ -852,7 +853,7 @@ namespace eokas::ui {
             struct SheetSlot
             {
                 UITableCell* cell = nullptr;
-                std::shared_ptr<UIInput> input;
+                std::shared_ptr<UIText> input;
             };
             struct SheetPick
             {
@@ -882,7 +883,9 @@ namespace eokas::ui {
                     {
                         innerH = 0.0f;
                     }
-                    auto input = std::make_shared<UIInput>();
+                    auto input = std::make_shared<UIText>();
+                    input->editable = true;
+                    input->initEditingDefaults();
                     setBox(input, Rect(0.0f, 0.0f, innerW, innerH));
                     input->paddingX = 8.0f * s;
                     input->paddingY = 8.0f * s;
@@ -897,12 +900,9 @@ namespace eokas::ui {
                     input->pickable = !header;
                     input->writeClipboard = writeClipboard;
                     input->readClipboard = readClipboard;
-                    if (UIText* label = input->label())
-                    {
-                        label->style.fontPath = fontPath;
-                        label->style.fontSize = smallPx;
-                        label->style.color = header ? mute : ink;
-                    }
+                    input->style.fontPath = fontPath;
+                    input->style.fontSize = smallPx;
+                    input->style.color = header ? mute : ink;
                     if (row == 0 && column > 0)
                     {
                         char title[2] = { (char)('A' + column - 1), '\0' };
@@ -935,7 +935,7 @@ namespace eokas::ui {
                 {
                     int row = sheetColumns > 0 ? i / sheetColumns : 0;
                     int column = sheetColumns > 0 ? i % sheetColumns : 0;
-                    UIInput* input = slots[(size_t)i].input.get();
+                    UIText* input = slots[(size_t)i].input.get();
                     UITableCell* cell = slots[(size_t)i].cell;
                     if (input == nullptr || cell == nullptr)
                     {
@@ -967,10 +967,7 @@ namespace eokas::ui {
                     input->background = fill;
                     input->hoverFill = hover;
                     cell->color = fill;
-                    if (UIText* label = input->label())
-                    {
-                        label->style.color = header ? text : ink;
-                    }
+                    input->style.color = header ? text : ink;
                 }
             };
             for (int i = 0; i < (int)slots.size(); ++i)
@@ -980,7 +977,7 @@ namespace eokas::ui {
                 bool columnHead = row == 0 && column > 0;
                 bool rowHead = column == 0 && row > 0;
                 UITableCell* cell = slots[(size_t)i].cell;
-                std::shared_ptr<UIInput> input = slots[(size_t)i].input;
+                std::shared_ptr<UIText> input = slots[(size_t)i].input;
                 if (cell == nullptr || !input)
                 {
                     continue;
@@ -1065,7 +1062,9 @@ namespace eokas::ui {
                 float innerH = treeRowH - 1.0f - treePad * 2.0f;
                 if (innerW < 1.0f) innerW = 1.0f;
                 if (innerH < 1.0f) innerH = 1.0f;
-                auto input = std::make_shared<UIInput>();
+                auto input = std::make_shared<UIText>();
+                input->editable = true;
+                input->initEditingDefaults();
                 setBox(input, Rect(0.0f, 0.0f, innerW, innerH));
                 input->paddingX = 8.0f * s;
                 input->paddingY = 4.0f * s;
@@ -1078,12 +1077,9 @@ namespace eokas::ui {
                 input->selection = Color(0.275f, 0.400f, 0.680f, 1.0f);
                 input->writeClipboard = writeClipboard;
                 input->readClipboard = readClipboard;
-                if (UIText* label = input->label())
-                {
-                    label->style.fontPath = fontPath;
-                    label->style.fontSize = smallPx;
-                    label->style.color = ink;
-                }
+                input->style.fontPath = fontPath;
+                input->style.fontSize = smallPx;
+                input->style.color = ink;
                 input->setText(value);
                 line->setContent(1, input);
             };
@@ -1122,7 +1118,7 @@ namespace eokas::ui {
             board->pickable = false;
             board->color = clear;
             board->shape.pivot = Vector2(0.0f, 0.0f);
-            auto canvasNode = [&](const char* title, float x, float y, const Color& fill, const Color& hover, const Color& press, bool drag)
+            auto diagramNode = [&](const char* title, float x, float y, const Color& fill, const Color& hover, const Color& press, bool drag)
             {
                 auto node = std::make_shared<UIButton>();
                 setBox(node, Rect(x, y, 148.0f * s, 52.0f * s));
@@ -1141,17 +1137,17 @@ namespace eokas::ui {
                 }
                 return node;
             };
-            auto stage = std::make_shared<UICanvas>();
+            auto stage = std::make_shared<UIDiagram>();
             stage->color = cardColor;
             setBox(stage, Rect(28.0f * s, 52.0f * s, 0.0f, 0.0f));
-            stage->attachChild(canvasNode("Drag", 0.0f, 0.0f, accent, accentHover, accentPress, true));
-            stage->attachChild(canvasNode("Move", 188.0f * s, 28.0f * s, neutral, neutralHover, neutralPress, true));
-            stage->attachChild(canvasNode("Pinned", 24.0f * s, 108.0f * s, field, fieldHover, field, false));
-            auto cluster = std::make_shared<UICanvas>();
+            stage->attachChild(diagramNode("Drag", 0.0f, 0.0f, accent, accentHover, accentPress, true));
+            stage->attachChild(diagramNode("Move", 188.0f * s, 28.0f * s, neutral, neutralHover, neutralPress, true));
+            stage->attachChild(diagramNode("Pinned", 24.0f * s, 108.0f * s, field, fieldHover, field, false));
+            auto cluster = std::make_shared<UIDiagram>();
             cluster->color = regionHead;
             setBox(cluster, Rect(220.0f * s, 132.0f * s, 0.0f, 0.0f));
-            cluster->attachChild(canvasNode("Group A", 0.0f, 0.0f, accent, accentHover, accentPress, true));
-            cluster->attachChild(canvasNode("Group B", 176.0f * s, 68.0f * s, neutral, neutralHover, neutralPress, true));
+            cluster->attachChild(diagramNode("Group A", 0.0f, 0.0f, accent, accentHover, accentPress, true));
+            cluster->attachChild(diagramNode("Group B", 176.0f * s, 68.0f * s, neutral, neutralHover, neutralPress, true));
             stage->attachChild(cluster);
             auto ellipse = std::make_shared<UIEllipse>();
             setBox(ellipse, Rect(300.0f * s, 8.0f * s, 200.0f * s, 110.0f * s));
@@ -1612,7 +1608,7 @@ namespace eokas::ui {
             datePage->refit();
             dateView->addChild(datePage);
             auto dateTab = makePage("Date", dateView);
-            dock->dockPage(makePage("Canvas", board), UIDockMode::Fill);
+            dock->dockPage(makePage("Diagram", board), UIDockMode::Fill);
             dock->dockPage(colorTab, UIDockMode::Fill);
             dock->dockPage(dateTab, UIDockMode::Fill);
             dock->activate(colorTab.get());

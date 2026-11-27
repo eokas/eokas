@@ -1,7 +1,7 @@
 #include "./UiKit.h"
 #include "./SchemaValue.h"
 
-#include "UI/UIFont.h"
+#include "UI/Core/UIFont.h"
 
 #include <chrono>
 #include <cmath>
@@ -111,6 +111,38 @@ namespace eokas::RoseAxion {
         text.style.fontPath = font;
         text.style.fontSize = size;
         text.style.color = color;
+    }
+
+    std::shared_ptr<UIText> makeTextField()
+    {
+        auto field = std::make_shared<UIText>();
+        field->editable = true;
+        field->initEditingDefaults();
+        return field;
+    }
+
+    void styleRoseInputField(
+        UIText& field,
+        float scale,
+        float fontPx,
+        const String& fontPath,
+        const Color& fill,
+        const Color& ink,
+        const std::function<void(const String&)>& writeClipboard,
+        const std::function<String()>& readClipboard)
+    {
+        const RoseTheme& t = theme();
+        field.paddingX = 8.0f * scale;
+        field.paddingY = 4.0f * scale;
+        field.background = fill;
+        field.hoverFill = hoverOf(fill);
+        field.border.color = t.ring;
+        field.border.thickness = 1.0f;
+        field.caret.color = ink;
+        field.selection = t.selection;
+        styleText(field, fontPath, fontPx, ink);
+        field.writeClipboard = writeClipboard;
+        field.readClipboard = readClipboard;
     }
 
     void warmupRoseAxionFont(UIFont& font, float scale)

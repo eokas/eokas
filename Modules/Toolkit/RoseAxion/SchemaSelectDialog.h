@@ -5,7 +5,7 @@
 #include "./Theme.h"
 
 #include "UI/Main.h"
-#include "UI/UIStroke.h"
+#include "UI/Core/UIStroke.h"
 
 #include <functional>
 #include <vector>
@@ -15,6 +15,8 @@ namespace eokas {
 }
 
 namespace eokas::RoseAxion {
+
+    class EscapeInput;
 
     class RoseSchemaCheckView : public UIWidget
     {
@@ -87,7 +89,7 @@ namespace eokas::RoseAxion {
         RoseSchemaCheckView* mCheckView = nullptr;
         UIWidget* mFocus = nullptr;
         UIWidget* mOkButton = nullptr;
-        UIInput* mSearch = nullptr;
+        EscapeInput* mSearch = nullptr;
         float mCachedOverlayW = -1.0f;
         float mCachedOverlayH = -1.0f;
         void syncOkEnabled();

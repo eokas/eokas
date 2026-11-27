@@ -4,7 +4,7 @@
 #include "./UiKit.h"
 
 #include "UI/Main.h"
-#include "UI/UIFont.h"
+#include "UI/Core/UIFont.h"
 
 #include <cmath>
 #include <utility>
