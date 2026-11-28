@@ -36,7 +36,7 @@ namespace eokas::RoseAxion {
         const String& font() const;
         float scale() const;
         void commitOptionName(u32_t optionIndex, const String& text);
-        void detachColorPanel();
+        void detachColorPanel(bool close = true);
 
         RoseDocument* mDoc = nullptr;
         Host mHost;

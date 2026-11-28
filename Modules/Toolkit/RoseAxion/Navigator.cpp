@@ -67,25 +67,6 @@ namespace eokas::RoseAxion {
             UIStroke::border(primitive, localToScreen, Rect(5.5f * u, 11.0f * u, 11.0f * u, 4.5f * u), stroke);
         }
 
-        void drawSearch(UIPrimitive& primitive, const Matrix3& localToScreen, float size, const Color& ink)
-        {
-            const UIStrokeStyle stroke = navStroke(ink, size);
-            const float u = size / 18.0f;
-            const float cx = 7.5f * u;
-            const float cy = 7.5f * u;
-            const float radius = 4.2f * u;
-            constexpr int kSeg = 24;
-            std::vector<Vector2> ring;
-            ring.reserve((size_t)kSeg);
-            for (int i = 0; i < kSeg; ++i)
-            {
-                float a = 6.28318530718f * ((float)i / (float)kSeg);
-                ring.push_back(Vector2(cx + cosf(a) * radius, cy + sinf(a) * radius));
-            }
-            UIStroke::path(primitive, localToScreen, ring, true, stroke);
-            UIStroke::segment(primitive, localToScreen, navPt(10.6f, 10.6f, u), navPt(15.0f, 15.0f, u), stroke);
-        }
-
         void drawSettings(UIPrimitive& primitive, const Matrix3& localToScreen, float size, const Color& ink)
         {
             const UIStrokeStyle stroke = navStroke(ink, size);
@@ -236,14 +217,10 @@ namespace eokas::RoseAxion {
         {
             setBox(*mSchemas, Rect(pad, pad + stride * 2.0f, btnW, btnH));
         }
-        if (mSearch != nullptr)
-        {
-            setBox(*mSearch, Rect(pad, pad + stride * 3.0f, btnW, btnH));
-        }
         if (mSettings != nullptr)
         {
             float y = height - pad - btnH;
-            const float minY = pad + stride * 4.0f;
+            const float minY = pad + stride * 3.0f;
             if (y < minY)
             {
                 y = minY;
@@ -259,7 +236,6 @@ namespace eokas::RoseAxion {
         mHome = nullptr;
         mInstance = nullptr;
         mSchemas = nullptr;
-        mSearch = nullptr;
         mSettings = nullptr;
 
         const float s = this->scale();
@@ -328,7 +304,6 @@ namespace eokas::RoseAxion {
         add("Home", drawHome, EditorPage::Home, mHome);
         add("Instance", drawInstance, EditorPage::Instance, mInstance);
         add("Schemas", drawSchemas, EditorPage::Schemas, mSchemas);
-        add("Search", drawSearch, EditorPage::Search, mSearch);
         add("Settings", drawSettings, EditorPage::Settings, mSettings);
 
         auto rule = makeSplit(shape.size.y, true);

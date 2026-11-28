@@ -12,6 +12,15 @@ namespace eokas::RoseAxion {
     {
         mDoc = &doc;
         mHost = host;
+        int active = doc.hasActiveSchema() ? static_cast<int>(doc.activeSchemaIndex()) : -1;
+        if (active != mBoundSchemaIndex)
+        {
+            mBoundSchemaIndex = active;
+            mKindIndex = -2;
+            mRenameIndex = -1;
+            mFocusMemberIndex = -1;
+            mRenameSeed = String::empty;
+        }
     }
 
     void RoseSchemaEditor_Struct::setOverlay(UIWidget* overlay)
@@ -20,16 +29,20 @@ namespace eokas::RoseAxion {
         {
             return;
         }
-        this->closeSchemaSelect();
+        this->closeSchemaSelect(false);
         mOverlay = overlay;
         mHost.overlay = overlay;
     }
 
-    void RoseSchemaEditor_Struct::closeSchemaSelect()
+    void RoseSchemaEditor_Struct::closeSchemaSelect(bool resetKindIndex)
     {
         if (mOverlay != nullptr)
         {
             closeSchemaSelectOnOverlay(*mOverlay);
+        }
+        if (resetKindIndex)
+        {
+            mKindIndex = -2;
         }
     }
 
@@ -37,6 +50,12 @@ namespace eokas::RoseAxion {
     {
         if (mDoc == nullptr || mOverlay == nullptr || mKindIndex < 0)
         {
+            return;
+        }
+        const u32_t members = mDoc->schemaMemberCount();
+        if (static_cast<u32_t>(mKindIndex) >= members)
+        {
+            mKindIndex = -2;
             return;
         }
         const float w = mOverlay->shape.size.x;
@@ -49,13 +68,13 @@ namespace eokas::RoseAxion {
         RoseSchemaSelectDialog::Host dlgHost;
         dlgHost.font = mHost.font;
         dlgHost.scale = mHost.scale;
-        dlgHost.schemaNames = mDoc->schemaAssignableKindNames();
+        dlgHost.schemaNames = schemaSelectDialogNames(*mDoc);
         dlgHost.initialSelection = mDoc->schemaMemberTypeName(memberIndex);
         dlgHost.requireSelection = true;
         dlgHost.onCancel = [this]()
         {
             mKindIndex = -2;
-            this->closeSchemaSelect();
+            this->closeSchemaSelect(false);
             this->notifyRebuild();
         };
         dlgHost.onConfirm = [this, memberIndex](const String& typeName)
@@ -69,7 +88,7 @@ namespace eokas::RoseAxion {
                 return;
             }
             mKindIndex = -2;
-            this->closeSchemaSelect();
+            this->closeSchemaSelect(false);
             this->notifyRebuild();
         };
         openSchemaSelectOnOverlay(*mOverlay, w, h, dlgHost);
@@ -98,11 +117,12 @@ namespace eokas::RoseAxion {
         mRenameIndex = -1;
         mKindIndex = -2;
         mFocusMemberIndex = -1;
+        mBoundSchemaIndex = -1;
         mRenameSeed = String::empty;
         mKeepY = 0.0f;
         mView = nullptr;
         mFocus = nullptr;
-        this->closeSchemaSelect();
+        this->closeSchemaSelect(true);
         this->detachChildren();
     }
 
@@ -184,7 +204,7 @@ namespace eokas::RoseAxion {
         if ((mOverlay != nullptr && schemaSelectOpenOnOverlay(*mOverlay)) || mKindIndex >= 0)
         {
             mKindIndex = -2;
-            this->closeSchemaSelect();
+            this->closeSchemaSelect(false);
             this->notifyRebuild();
             return true;
         }
@@ -193,7 +213,7 @@ namespace eokas::RoseAxion {
 
     void RoseSchemaEditor_Struct::rebuild()
     {
-        this->closeSchemaSelect();
+        this->closeSchemaSelect(false);
         this->detachChildren();
         mView = nullptr;
         mFocus = nullptr;
@@ -289,6 +309,14 @@ namespace eokas::RoseAxion {
         {
             mRenameIndex = -1;
             mRenameSeed = String::empty;
+        }
+        if (mKindIndex >= 0 && static_cast<u32_t>(mKindIndex) >= members)
+        {
+            mKindIndex = -2;
+        }
+        if (mFocusMemberIndex >= 0 && static_cast<u32_t>(mFocusMemberIndex) >= members)
+        {
+            mFocusMemberIndex = -1;
         }
 
         auto openKindMenu = [this](int slot)

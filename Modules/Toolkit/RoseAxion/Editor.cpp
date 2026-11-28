@@ -24,10 +24,6 @@ namespace eokas::RoseAxion {
         {
             mSchemaPage = std::make_shared<RoseSchemaPage>();
         }
-        if (!mSearchPage)
-        {
-            mSearchPage = std::make_shared<RoseSearchPage>();
-        }
         if (!mSettingsPage)
         {
             mSettingsPage = std::make_shared<RoseSettingsPage>();
@@ -38,7 +34,6 @@ namespace eokas::RoseAxion {
             mInstancePage->bind(*mDoc, this->instanceHost());
             mSchemaPage->bind(*mDoc, this->schemaHost());
         }
-        mSearchPage->bind(this->searchHost());
         mSettingsPage->bind(this->settingsHost());
         mNavigator->bind(this->navigatorHost());
     }
@@ -59,6 +54,20 @@ namespace eokas::RoseAxion {
         host.requestRebuild = mHost.requestRebuild;
         host.isRebuildingUi = mHost.isRebuildingUi;
         host.selectPage = [this](EditorPage page) { this->setPage(page); };
+        host.openInstance = [this](u32_t index)
+        {
+            if (mDoc != nullptr && mDoc->selectInstance(index))
+            {
+                this->setPage(EditorPage::Instance);
+            }
+        };
+        host.openSchema = [this](u32_t index)
+        {
+            if (mDoc != nullptr && mDoc->selectSchema(index))
+            {
+                this->setPage(EditorPage::Schemas);
+            }
+        };
         host.overlay = mOverlay;
         host.font = mHost.font;
         host.scale = mHost.scale;
@@ -93,14 +102,6 @@ namespace eokas::RoseAxion {
         host.readClipboard = mHost.readClipboard;
         host.confirmDeleteSchema = mHost.confirmDeleteSchema;
         host.sharedOutlinerW = &mPaneOutlinerW;
-        host.font = mHost.font;
-        host.scale = mHost.scale;
-        return host;
-    }
-
-    RoseSearchPage::Host RoseEditor::searchHost() const
-    {
-        RoseSearchPage::Host host;
         host.font = mHost.font;
         host.scale = mHost.scale;
         return host;
@@ -142,10 +143,6 @@ namespace eokas::RoseAxion {
         if (mPageKind == EditorPage::Schemas)
         {
             return mSchemaPage.get();
-        }
-        if (mPageKind == EditorPage::Search)
-        {
-            return mSearchPage.get();
         }
         if (mPageKind == EditorPage::Settings)
         {
@@ -265,10 +262,6 @@ namespace eokas::RoseAxion {
         {
             mSchemaPage->layout();
         }
-        else if (mPageKind == EditorPage::Search && mSearchPage != nullptr)
-        {
-            mSearchPage->layout();
-        }
         else if (mPageKind == EditorPage::Settings && mSettingsPage != nullptr)
         {
             mSettingsPage->layout();
@@ -375,10 +368,6 @@ namespace eokas::RoseAxion {
             mSchemaPage->setOverlay(mOverlay);
             mSchemaPage->rebuild();
         }
-        else if (mPageKind == EditorPage::Search)
-        {
-            mSearchPage->rebuild();
-        }
         else
         {
             mSettingsPage->rebuild();
@@ -399,10 +388,6 @@ namespace eokas::RoseAxion {
         else if (mPageKind == EditorPage::Schemas && mSchemaPage)
         {
             this->attachChild(mSchemaPage);
-        }
-        else if (mPageKind == EditorPage::Search && mSearchPage)
-        {
-            this->attachChild(mSearchPage);
         }
         else if (mPageKind == EditorPage::Settings && mSettingsPage)
         {

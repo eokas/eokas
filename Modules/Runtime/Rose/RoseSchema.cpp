@@ -159,7 +159,9 @@ namespace eokas
     {
         if (mKind != RoseSchemaKind::Struct)
             return nullptr;
-        return &mBody.structBody->members.at(index);
+        if (mBody.structBody == nullptr || index >= mBody.structBody->members.size())
+            return nullptr;
+        return &mBody.structBody->members[index];
     }
 
     u32_t RoseSchema::getMemberCount()
@@ -248,7 +250,9 @@ namespace eokas
     {
         if (mKind != RoseSchemaKind::Options)
             return nullptr;
-        return &mBody.optionsBody->options.at(index);
+        if (mBody.optionsBody == nullptr || index >= mBody.optionsBody->options.size())
+            return nullptr;
+        return &mBody.optionsBody->options[index];
     }
 
     u32_t RoseSchema::getOptionCount()

@@ -102,14 +102,36 @@ namespace eokas
             outerHeight = rect.bottom - rect.top;
         }
 
+        COLORREF colorRef(const Color& color)
+        {
+            auto channel = [](float value)
+            {
+                if (value < 0.0f)
+                {
+                    value = 0.0f;
+                }
+                if (value > 1.0f)
+                {
+                    value = 1.0f;
+                }
+                return static_cast<int>(value * 255.0f + 0.5f);
+            };
+            return RGB(channel(color.r), channel(color.g), channel(color.b));
+        }
+
+        void applyCaptionColors(HWND hwnd, const Color& caption, const Color& text, bool darkChrome)
+        {
+            BOOL dark = darkChrome ? TRUE : FALSE;
+            DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
+            COLORREF captionRef = colorRef(caption);
+            DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &captionRef, sizeof(captionRef));
+            COLORREF textRef = colorRef(text);
+            DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, &textRef, sizeof(textRef));
+        }
+
         void useDarkCaption(HWND hwnd)
         {
-            BOOL enabled = TRUE;
-            DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &enabled, sizeof(enabled));
-            COLORREF caption = RGB(20, 22, 28);
-            DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &caption, sizeof(caption));
-            COLORREF text = RGB(236, 238, 243);
-            DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, &text, sizeof(text));
+            applyCaptionColors(hwnd, Color(20.0f / 255.0f, 22.0f / 255.0f, 28.0f / 255.0f, 1.0f), Color(236.0f / 255.0f, 238.0f / 255.0f, 243.0f / 255.0f, 1.0f), true);
         }
 
         std::wstring titleWide(const String& title)
@@ -459,6 +481,15 @@ namespace eokas
         HWND window = hwnd(*this);
         if (window) {
             SetWindowTextW(window, titleWide(title).c_str());
+        }
+    }
+
+    void NativeWindow::setCaptionColors(const Color& caption, const Color& text, bool darkChrome)
+    {
+        HWND window = hwnd(*this);
+        if (window)
+        {
+            applyCaptionColors(window, caption, text, darkChrome);
         }
     }
 

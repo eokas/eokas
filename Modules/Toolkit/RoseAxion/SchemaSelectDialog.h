@@ -16,7 +16,10 @@ namespace eokas {
 
 namespace eokas::RoseAxion {
 
+    class RoseDocument;
     class EscapeInput;
+
+    std::vector<String> schemaSelectDialogNames(const RoseDocument& doc);
 
     class RoseSchemaCheckView : public UIWidget
     {

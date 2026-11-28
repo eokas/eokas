@@ -17,7 +17,6 @@ namespace eokas::RoseAxion {
         Home,
         Instance,
         Schemas,
-        Search,
         Settings
     };
 
@@ -43,7 +42,6 @@ namespace eokas::RoseAxion {
         UIWidget* mHome = nullptr;
         UIWidget* mInstance = nullptr;
         UIWidget* mSchemas = nullptr;
-        UIWidget* mSearch = nullptr;
         UIWidget* mSettings = nullptr;
     };
 

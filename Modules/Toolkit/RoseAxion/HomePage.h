@@ -21,6 +21,8 @@ namespace eokas::RoseAxion {
         struct Host : RoseUiHost
         {
             std::function<void(EditorPage)> selectPage;
+            std::function<void(u32_t)> openInstance;
+            std::function<void(u32_t)> openSchema;
             UIWidget* overlay = nullptr;
         };
 
@@ -28,14 +30,15 @@ namespace eokas::RoseAxion {
         void reset();
         void rebuild();
         bool handleEscape();
+        bool handleWheel(float screenX, float screenY, float deltaX, float deltaY) override;
         void layout() override;
 
     private:
         void notifyRebuild();
         void goTo(EditorPage page);
-        void openInstance(u32_t index);
-        void openSchema(u32_t index);
         void addInstance();
+        void openInstanceAt(u32_t index);
+        void openSchemaAt(u32_t index);
         void closeSchemaSelect();
         void openSchemaSelectIfNeeded();
         const String& font() const;
@@ -49,6 +52,8 @@ namespace eokas::RoseAxion {
         UIView* mView = nullptr;
         bool mPickSchemaForNewInstance = false;
         float mKeepY = 0.0f;
+        float mBuiltWidth = 0.0f;
+        float mBuiltHeight = 0.0f;
     };
 
 }

@@ -1,6 +1,7 @@
 #include "./Document.h"
 #include "./BuildinSchema.h"
 #include "./InstanceKind.h"
+#include "./SchemaValue.h"
 
 #include "Base/IO.h"
 
@@ -253,9 +254,85 @@ namespace eokas::RoseAxion {
         this->setStatus(DocStatus::Ready);
     }
 
+    String RoseDocument::libraryName() const
+    {
+        if (mLibrary == nullptr)
+        {
+            return String::empty;
+        }
+        return mLibrary->name();
+    }
+
     String RoseDocument::librarySizeText() const
     {
         return String::format("Size: %.3f KB", static_cast<double>(mLoadedLibraryBytes) / 1024.0);
+    }
+
+    String RoseDocument::instancePreviewText(u32_t index) const
+    {
+        if (!mOpen || index >= this->instanceCount())
+        {
+            return String::empty;
+        }
+        RoseValue* value = this->instanceValue(index);
+        if (value == nullptr || value->schema == nullptr || value->schema->is(RoseSchemaKind::None))
+        {
+            return "Empty";
+        }
+        InstanceMember info = this->memberFromStorage(value->schema, String::empty, String::empty);
+        String text = trimCopy(this->displayFromValue(value, info));
+        if (text.isEmpty())
+        {
+            return "Empty";
+        }
+        constexpr size_t kMaxPreview = 120;
+        if (text.length() > kMaxPreview)
+        {
+            return text.substr(0, kMaxPreview - 1) + String("…");
+        }
+        return text;
+    }
+
+    String RoseDocument::schemaDetailText(u32_t index) const
+    {
+        RoseSchema* schema = this->userSchemaAt(index);
+        if (schema == nullptr)
+        {
+            return String::empty;
+        }
+        if (schema->is(RoseSchemaKind::Struct))
+        {
+            return String::format("%u members", schema->getMemberCount());
+        }
+        if (schema->is(RoseSchemaKind::List))
+        {
+            RoseSchema* element = schema->getElementSchema();
+            String typeName = element != nullptr ? schemaLabel(element->name()) : String("?");
+            return String::format("List of %s", typeName.cstr());
+        }
+        if (schema->is(RoseSchemaKind::Options))
+        {
+            return String::format("%u options", schema->getOptionCount());
+        }
+        return String(schemaKindLabel(schema->kind()));
+    }
+
+    u32_t RoseDocument::schemaMetricValue(u32_t index) const
+    {
+        RoseSchema* schema = this->userSchemaAt(index);
+        if (schema == nullptr)
+        {
+            return 0;
+        }
+        if (schema->is(RoseSchemaKind::Struct))
+        {
+            return schema->getMemberCount();
+        }
+        if (schema->is(RoseSchemaKind::Options))
+        {
+            return schema->getOptionCount();
+        }
+        return 1;
     }
 
     bool RoseDocument::load(const String& path)

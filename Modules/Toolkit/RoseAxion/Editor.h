@@ -7,7 +7,6 @@
 #include "./Navigator.h"
 #include "./InstancePage.h"
 #include "./SchemaPage.h"
-#include "./SearchPage.h"
 #include "./SettingsPage.h"
 
 #include "UI/Core/UIEvent.h"
@@ -53,7 +52,6 @@ namespace eokas::RoseAxion {
         RoseHomePage::Host homeHost();
         RoseInstancePage::Host instanceHost();
         RoseSchemaPage::Host schemaHost();
-        RoseSearchPage::Host searchHost() const;
         RoseSettingsPage::Host settingsHost() const;
         void placeChildren();
 
@@ -64,7 +62,6 @@ namespace eokas::RoseAxion {
         std::shared_ptr<RoseHomePage> mHomePage;
         std::shared_ptr<RoseInstancePage> mInstancePage;
         std::shared_ptr<RoseSchemaPage> mSchemaPage;
-        std::shared_ptr<RoseSearchPage> mSearchPage;
         std::shared_ptr<RoseSettingsPage> mSettingsPage;
         UIWidget* mOverlay = nullptr;
         float mPaneOutlinerW = kRoseOutlinerDefaultW;

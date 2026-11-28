@@ -826,6 +826,10 @@ namespace eokas
         XFlush(platform(*this).display);
     }
 
+    void NativeWindow::setCaptionColors(const Color&, const Color&, bool)
+    {
+    }
+
     String NativeWindow::title() const
     {
         if (platform(*this).xWindow == None) {

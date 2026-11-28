@@ -489,9 +489,6 @@ namespace eokas
 
         window.releasedWhenClosed = NO;
         window.acceptsMouseMovedEvents = YES;
-        if (@available(macOS 10.14, *)) {
-            window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
-        }
 
         const char* utf8 = title.cstr();
         window.title = utf8 ? [NSString stringWithUTF8String:utf8] : @"";
@@ -539,6 +536,9 @@ namespace eokas
             autoreleaseOwned(ownedDelegate);
             autoreleaseOwned(ownedWindow);
         };
+        if (style != NativeWindowStyle::Borderless) {
+            this->setCaptionColors(Color(), Color(), true);
+        }
         return true;
     }
 
@@ -590,6 +590,18 @@ namespace eokas
         }
         const char* utf8 = title.cstr();
         nsWindow(platform(*this).window).title = utf8 ? [NSString stringWithUTF8String:utf8] : @"";
+    }
+
+    void NativeWindow::setCaptionColors(const Color&, const Color&, bool darkChrome)
+    {
+        if (!platform(*this).window) {
+            return;
+        }
+        NSWindow* window = nsWindow(platform(*this).window);
+        if (@available(macOS 10.14, *)) {
+            NSAppearanceName name = darkChrome ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua;
+            window.appearance = [NSAppearance appearanceNamed:name];
+        }
     }
 
     String NativeWindow::title() const

@@ -385,6 +385,12 @@ namespace {
         return eokas::String::empty;
     }
 
+    void syncNativeCaption(eokas::NativeWindow& window)
+    {
+        const eokas::RoseAxion::RoseTheme& t = eokas::RoseAxion::theme();
+        window.setCaptionColors(t.bar, t.ink, !t.light);
+    }
+
     class Host
     {
     public:
@@ -460,6 +466,8 @@ namespace {
             mSpace.activeCamera = camera;
             mSpace.add(mWindow.primitive());
             this->bindInput();
+            syncNativeCaption(mNative);
+            mCaptionTheme = eokas::RoseAxion::themeId();
             mApp.tick();
             mWindow.tick(0.0f);
             this->uploadFont();
@@ -494,6 +502,12 @@ namespace {
             }
             mApp.tick();
             mSpace.clearColor = eokas::RoseAxion::theme().voidBg;
+            const eokas::RoseAxion::RoseThemeId themeNow = eokas::RoseAxion::themeId();
+            if (themeNow != mCaptionTheme)
+            {
+                mCaptionTheme = themeNow;
+                syncNativeCaption(mNative);
+            }
             this->uploadFont();
             mWindow.tick(delta);
             this->uploadFont();
@@ -628,6 +642,7 @@ namespace {
         float mHeight = 800.0f;
         float mScale = 1.0f;
         bool mRunning = true;
+        eokas::RoseAxion::RoseThemeId mCaptionTheme = eokas::RoseAxion::RoseThemeId::Light;
     };
 
 }

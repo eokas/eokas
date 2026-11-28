@@ -3,6 +3,7 @@
 
 #include "UI/Core/UIFont.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 
@@ -629,6 +630,296 @@ namespace eokas::RoseAxion {
             }
         }
         UIWidget::render(primitive);
+    }
+
+    RoseHBarChart::RoseHBarChart()
+    {
+        pickable = true;
+        color.a = 0.0f;
+        shape.pivot = Vector2(0.0f, 0.0f);
+        track = Color(0.0f, 0.0f, 0.0f, 0.08f);
+    }
+
+    float RoseHBarChart::valueMax() const
+    {
+        float maxV = 0.0f;
+        for (const RoseChartBar& bar : bars)
+        {
+            if (bar.value > maxV)
+            {
+                maxV = bar.value;
+            }
+        }
+        if (maxV < 1.0f)
+        {
+            maxV = 1.0f;
+        }
+        return maxV;
+    }
+
+    int RoseHBarChart::rowAtY(float localY) const
+    {
+        if (localY < pad)
+        {
+            return -1;
+        }
+        float y = localY - pad;
+        float stride = rowHeight + rowGap;
+        if (stride < 1.0f)
+        {
+            return -1;
+        }
+        int row = (int)floorf(y / stride);
+        float inRow = y - (float)row * stride;
+        if (row < 0 || row >= (int)bars.size() || inRow > rowHeight)
+        {
+            return -1;
+        }
+        return row;
+    }
+
+    void RoseHBarChart::layout()
+    {
+        if (!visible)
+        {
+            return;
+        }
+        float h = pad * 2.0f;
+        if (!bars.empty())
+        {
+            h += (float)bars.size() * rowHeight + (float)(bars.size() > 1 ? bars.size() - 1 : 0) * rowGap;
+        }
+        else
+        {
+            h += rowHeight;
+        }
+        shape.size.y = h;
+        this->detachChildren();
+        const float plotX = labelWidth + 8.0f;
+        const float plotW = shape.size.x - plotX - pad;
+        if (bars.empty())
+        {
+            if (!font.isEmpty())
+            {
+                auto hint = makeText("No data", font, fontSize, ink, shape.size.x, rowHeight);
+                hint->pickable = false;
+                hint->layout();
+                setBox(hint, Rect(0.0f, pad, hint->shape.size.x, hint->shape.size.y));
+                this->attachChild(hint);
+            }
+        }
+        else
+        {
+            float y = pad;
+            for (const RoseChartBar& bar : bars)
+            {
+                if (!font.isEmpty() && !bar.label.isEmpty())
+                {
+                    auto label = makeText(bar.label, font, fontSize, ink, labelWidth, rowHeight);
+                    label->pickable = false;
+                    label->layout();
+                    float labelY = y + (rowHeight - label->shape.size.y) * 0.5f;
+                    setBox(label, Rect(0.0f, labelY, label->shape.size.x, label->shape.size.y));
+                    this->attachChild(label);
+                }
+                if (!font.isEmpty())
+                {
+                    String valText = String::format("%.0f", static_cast<double>(bar.value));
+                    auto val = makeText(valText, font, fontSize, ink, 64.0f, rowHeight);
+                    val->pickable = false;
+                    val->layout();
+                    float valX = plotX + plotW + 6.0f;
+                    if (valX + val->shape.size.x > shape.size.x - pad)
+                    {
+                        valX = shape.size.x - pad - val->shape.size.x;
+                    }
+                    float valY = y + (rowHeight - val->shape.size.y) * 0.5f;
+                    setBox(val, Rect(valX, valY, val->shape.size.x, val->shape.size.y));
+                    this->attachChild(val);
+                }
+                y += rowHeight + rowGap;
+            }
+        }
+        UIWidget::layout();
+    }
+
+    void RoseHBarChart::render(UIPrimitive& primitive)
+    {
+        if (!visible)
+        {
+            return;
+        }
+        const float maxV = this->valueMax();
+        const float plotX = labelWidth + 8.0f;
+        const float plotW = shape.size.x - plotX - pad;
+        if (plotW < 8.0f || bars.empty())
+        {
+            UIWidget::render(primitive);
+            return;
+        }
+        Rect uv = UIFont::solidUV();
+        Matrix3 xform = this->matrixLocalToScreen();
+        float y = pad;
+        for (const RoseChartBar& bar : bars)
+        {
+            float fillW = plotW * (bar.value / maxV);
+            if (fillW < 0.0f)
+            {
+                fillW = 0.0f;
+            }
+            primitive.addQuad(
+                xform,
+                Rect(plotX, y + rowHeight * 0.22f, plotW, rowHeight * 0.56f),
+                uv,
+                track);
+            if (fillW > 0.5f)
+            {
+                primitive.addQuad(
+                    xform,
+                    Rect(plotX, y + rowHeight * 0.22f, fillW, rowHeight * 0.56f),
+                    uv,
+                    bar.color);
+            }
+            y += rowHeight + rowGap;
+        }
+        UIWidget::render(primitive);
+    }
+
+    bool RoseHBarChart::handleClick(float screenX, float screenY)
+    {
+        Vector2 local = this->screenToLocal(Vector2(screenX, screenY));
+        int row = this->rowAtY(local.y);
+        if (row < 0 || row >= (int)bars.size())
+        {
+            return false;
+        }
+        if (bars[(size_t)row].onActivate)
+        {
+            bars[(size_t)row].onActivate();
+            return true;
+        }
+        return false;
+    }
+
+    RoseDonutChart::RoseDonutChart()
+    {
+        pickable = true;
+        color.a = 0.0f;
+        shape.pivot = Vector2(0.0f, 0.0f);
+        emptyColor = Color(0.0f, 0.0f, 0.0f, 0.10f);
+    }
+
+    void RoseDonutChart::addArcRing(
+        UIPrimitive& primitive,
+        float cx,
+        float cy,
+        float rOuter,
+        float rInner,
+        float a0,
+        float a1,
+        const Color& color) const
+    {
+        if (color.a <= 0.001f || rOuter <= 1.0f)
+        {
+            return;
+        }
+        if (a1 < a0)
+        {
+            float swap = a0;
+            a0 = a1;
+            a1 = swap;
+        }
+        float span = a1 - a0;
+        if (span <= 0.0001f)
+        {
+            return;
+        }
+        constexpr int kSegMin = 6;
+        int seg = (int)ceilf(span / 0.35f);
+        if (seg < kSegMin)
+        {
+            seg = kSegMin;
+        }
+        Rect uv = UIFont::solidUV();
+        for (int i = 0; i < seg; ++i)
+        {
+            float t0 = (float)i / (float)seg;
+            float t1 = (float)(i + 1) / (float)seg;
+            float ang0 = a0 + span * t0;
+            float ang1 = a0 + span * t1;
+            Vector2 o0(cx + cosf(ang0) * rOuter, cy + sinf(ang0) * rOuter);
+            Vector2 o1(cx + cosf(ang1) * rOuter, cy + sinf(ang1) * rOuter);
+            Vector2 i0(cx + cosf(ang0) * rInner, cy + sinf(ang0) * rInner);
+            Vector2 i1(cx + cosf(ang1) * rInner, cy + sinf(ang1) * rInner);
+            primitive.addQuad(
+                this->localToScreen(o0),
+                this->localToScreen(o1),
+                this->localToScreen(i1),
+                this->localToScreen(i0),
+                uv,
+                color);
+        }
+    }
+
+    void RoseDonutChart::render(UIPrimitive& primitive)
+    {
+        if (!visible)
+        {
+            return;
+        }
+        float side = shape.size.x < shape.size.y ? shape.size.x : shape.size.y;
+        float cx = shape.size.x * 0.5f;
+        float cy = shape.size.y * 0.5f;
+        float rOuter = side * 0.5f - 2.0f;
+        if (rOuter < 4.0f)
+        {
+            UIWidget::render(primitive);
+            return;
+        }
+        float rInner = rOuter - ringThickness;
+        if (rInner < 1.0f)
+        {
+            rInner = 1.0f;
+        }
+        float total = 0.0f;
+        for (const RoseChartSlice& slice : slices)
+        {
+            if (slice.value > 0.0f)
+            {
+                total += slice.value;
+            }
+        }
+        constexpr float kTau = 6.28318530718f;
+        float start = -kTau * 0.25f;
+        if (total <= 0.0f)
+        {
+            this->addArcRing(primitive, cx, cy, rOuter, rInner, start, start + kTau, emptyColor);
+        }
+        else
+        {
+            float cursor = start;
+            for (const RoseChartSlice& slice : slices)
+            {
+                if (slice.value <= 0.0f)
+                {
+                    continue;
+                }
+                float sweep = kTau * (slice.value / total);
+                this->addArcRing(primitive, cx, cy, rOuter, rInner, cursor, cursor + sweep, slice.color);
+                cursor += sweep;
+            }
+        }
+        UIWidget::render(primitive);
+    }
+
+    bool RoseDonutChart::handleClick(float screenX, float screenY)
+    {
+        if (onActivate)
+        {
+            onActivate();
+            return true;
+        }
+        return false;
     }
 
 }

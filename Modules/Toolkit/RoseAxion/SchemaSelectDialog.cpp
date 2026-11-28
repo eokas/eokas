@@ -1,4 +1,5 @@
 #include "./SchemaSelectDialog.h"
+#include "./Document.h"
 #include "./ValueEditors.h"
 #include "./SchemaValue.h"
 #include "./Theme.h"
@@ -12,6 +13,11 @@
 #include <vector>
 
 namespace eokas::RoseAxion {
+
+    std::vector<String> schemaSelectDialogNames(const RoseDocument& doc)
+    {
+        return doc.librarySchemaNames();
+    }
 
     namespace {
 

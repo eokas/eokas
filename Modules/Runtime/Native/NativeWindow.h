@@ -47,6 +47,9 @@ namespace eokas
         void setTitle(const String& title);
         String title() const;
 
+        // Standard windows only. Caption background and title text use sRGB 0..1 channels.
+        void setCaptionColors(const Color& caption, const Color& text, bool darkChrome);
+
         void setClientSize(float width, float height);
         Vector2 clientSize() const;
 

@@ -52,7 +52,7 @@ namespace eokas::RoseAxion {
         RoseSchemaSelectDialog::Host dlgHost;
         dlgHost.font = mHost.font;
         dlgHost.scale = mHost.scale;
-        dlgHost.schemaNames = mDoc->schemaAssignableKindNames();
+        dlgHost.schemaNames = schemaSelectDialogNames(*mDoc);
         dlgHost.initialSelection = element;
         dlgHost.requireSelection = true;
         dlgHost.onCancel = [this]()

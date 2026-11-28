@@ -19,12 +19,12 @@ namespace eokas::RoseAxion {
         {
             return;
         }
-        this->detachColorPanel();
+        this->detachColorPanel(false);
         mOverlay = overlay;
         mHost.overlay = overlay;
     }
 
-    void RoseSchemaEditor_Options::detachColorPanel()
+    void RoseSchemaEditor_Options::detachColorPanel(bool close)
     {
         if (mOverlay != nullptr && mColorPanel != nullptr)
         {
@@ -32,7 +32,10 @@ namespace eokas::RoseAxion {
         }
         mColorPanel = nullptr;
         mColorAnchor = nullptr;
-        mColorIndex = -1;
+        if (close)
+        {
+            mColorIndex = -1;
+        }
     }
 
     const String& RoseSchemaEditor_Options::font() const
@@ -159,7 +162,7 @@ namespace eokas::RoseAxion {
 
     void RoseSchemaEditor_Options::rebuild()
     {
-        this->detachColorPanel();
+        this->detachColorPanel(false);
         this->detachChildren();
         mView = nullptr;
         mFocus = nullptr;

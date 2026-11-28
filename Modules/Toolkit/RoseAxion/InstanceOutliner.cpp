@@ -65,7 +65,7 @@ namespace eokas::RoseAxion {
         RoseSchemaSelectDialog::Host dlgHost;
         dlgHost.font = mHost.font;
         dlgHost.scale = mHost.scale;
-        dlgHost.schemaNames = mDoc->userSchemaNames();
+        dlgHost.schemaNames = schemaSelectDialogNames(*mDoc);
         dlgHost.initialSelection = String::empty;
         dlgHost.requireSelection = true;
         dlgHost.onCancel = [this]()

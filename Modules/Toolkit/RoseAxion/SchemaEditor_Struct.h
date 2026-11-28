@@ -36,7 +36,7 @@ namespace eokas::RoseAxion {
         const String& font() const;
         float scale() const;
         void commitMemberName(u32_t memberIndex, const String& text);
-        void closeSchemaSelect();
+        void closeSchemaSelect(bool resetKindIndex = true);
         void openSchemaSelectIfNeeded();
 
         RoseDocument* mDoc = nullptr;
@@ -45,6 +45,7 @@ namespace eokas::RoseAxion {
         UIWidget* mFocus = nullptr;
         UIWidget* mOverlay = nullptr;
         int mKindIndex = -2;
+        int mBoundSchemaIndex = -1;
         int mRenameIndex = -1;
         int mFocusMemberIndex = -1;
         String mRenameSeed;

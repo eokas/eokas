@@ -127,6 +127,60 @@ namespace eokas::RoseAxion {
     void styleRoseListRow(PaintPanel& row, const RoseTheme& t, bool selected, float scale, bool hoverLift = true);
     std::shared_ptr<PaintPanel> makeRoseCard(const RoseTheme& t, const RoseCardStyle& style);
 
+    struct RoseChartBar
+    {
+        String label;
+        float value = 0.0f;
+        Color color;
+        std::function<void()> onActivate;
+    };
+
+    struct RoseChartSlice
+    {
+        String label;
+        float value = 0.0f;
+        Color color;
+    };
+
+    class RoseHBarChart : public UIWidget
+    {
+    public:
+        std::vector<RoseChartBar> bars;
+        float labelWidth = 96.0f;
+        float rowHeight = 26.0f;
+        float rowGap = 6.0f;
+        float pad = 4.0f;
+        Color track;
+        Color ink;
+        String font;
+        float fontSize = 12.0f;
+
+        RoseHBarChart();
+        void layout() override;
+        void render(UIPrimitive& primitive) override;
+        bool handleClick(float screenX, float screenY) override;
+
+    private:
+        float valueMax() const;
+        int rowAtY(float localY) const;
+    };
+
+    class RoseDonutChart : public UIWidget
+    {
+    public:
+        std::vector<RoseChartSlice> slices;
+        float ringThickness = 12.0f;
+        Color emptyColor;
+        std::function<void()> onActivate;
+
+        RoseDonutChart();
+        void render(UIPrimitive& primitive) override;
+        bool handleClick(float screenX, float screenY) override;
+
+    private:
+        void addArcRing(UIPrimitive& primitive, float cx, float cy, float rOuter, float rInner, float a0, float a1, const Color& color) const;
+    };
+
     struct RoseEditorRowWidths
     {
         float nameW = 0.0f;

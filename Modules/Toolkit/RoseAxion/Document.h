@@ -90,7 +90,11 @@ namespace eokas::RoseAxion {
         bool save(const String& path);
 
         size_t loadedLibraryBytes() const { return mLoadedLibraryBytes; }
+        String libraryName() const;
         String librarySizeText() const;
+        String instancePreviewText(u32_t index) const;
+        String schemaDetailText(u32_t index) const;
+        u32_t schemaMetricValue(u32_t index) const;
 
         u32_t userSchemaCount() const;
         bool hasActiveSchema() const;
