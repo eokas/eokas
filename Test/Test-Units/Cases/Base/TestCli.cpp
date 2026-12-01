@@ -22,3 +22,33 @@ EOKAS_TEST_CASE(cli) {
     EOKAS_EXPECT(program.toString().contains("tool"));
     return 0;
 }
+
+EOKAS_TEST_CASE(cli_remaining_args) {
+    std::vector<String> extras;
+    cli::Command program("tool", "demo");
+    program.subCommand("run", "run")
+        .option("--bin", "bin name", "")
+        .action([&](const cli::Command& cmd) {
+            extras = cmd.remaining();
+        });
+
+    const char* noOpts[] = {"tool", "run"};
+    program.exec(2, noOpts);
+    EOKAS_EXPECT(extras.empty());
+
+    extras.clear();
+    const char* passthrough[] = {"tool", "run", "--", "a", "b"};
+    program.exec(5, passthrough);
+    EOKAS_EXPECT(extras.size() == 2);
+    EOKAS_EXPECT(extras[0] == "a");
+    EOKAS_EXPECT(extras[1] == "b");
+
+    extras.clear();
+    const char* mixed[] = {"tool", "run", "--bin", "app", "x", "y"};
+    program.exec(6, mixed);
+    EOKAS_EXPECT(program.fetchCommand("run").has_value());
+    EOKAS_EXPECT(extras.size() == 2);
+    EOKAS_EXPECT(extras[0] == "x");
+    EOKAS_EXPECT(extras[1] == "y");
+    return 0;
+}
