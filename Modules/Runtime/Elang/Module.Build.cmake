@@ -23,6 +23,7 @@ file(GLOB EOKAS_SOURCE_FILES
         "${EOKAS_TARGET_DIR}/src/app/Scanner.cpp"
         "${EOKAS_TARGET_DIR}/src/sema/*.cpp"
         "${EOKAS_TARGET_DIR}/src/cpp/CppBackend.cpp"
+        "${EOKAS_TARGET_DIR}/src/pkg/*.cpp"
 )
 
 message("EOKAS_HEADER_DIRS = ${EOKAS_HEADER_DIRS}")

@@ -32,21 +32,8 @@ namespace eokas
     ==== entry
     ============================================================================
     */
-    String cpp_backend_t::generate(sema_module_t* module)
+    void cpp_backend_t::emit_preamble()
     {
-        m_out.str("");
-        m_out.clear();
-        m_indent = 0;
-        m_error.clear();
-        m_module = module;
-
-        if (module == nullptr)
-        {
-            m_error = "module is null.";
-            return "";
-        }
-
-        this->line(String::format("// Generated from eokas module: %s", module->get_name().cstr()));
         this->line("// Target standard: C++20 (sema-driven backend)");
         this->line("#include <cstdint>");
         this->line("#include <string>");
@@ -55,13 +42,102 @@ namespace eokas
         this->line("#include <utility>");
         this->line("#include <iostream>");
         this->line("");
+    }
 
+    void cpp_backend_t::emit_runtime_begin()
+    {
+        this->line("namespace eokas_rt {");
+        this->line("");
+        m_indent++;
+    }
+
+    void cpp_backend_t::emit_runtime_end()
+    {
+        m_indent--;
+        this->line("} // namespace eokas_rt");
+        this->line("");
+    }
+
+    void cpp_backend_t::emit_host_main()
+    {
+        this->line("int main(int argc, char** argv) {");
+        m_indent++;
+        this->line("std::vector<std::string> args;");
+        this->line("for (int i = 1; i < argc; ++i)");
+        this->line("    args.emplace_back(argv[i]);");
+        this->line("return static_cast<int>(eokas_rt::eokas_entry(args));");
+        m_indent--;
+        this->line("}");
+        this->line("");
+    }
+
+    bool cpp_backend_t::emit_module(sema_module_t* module)
+    {
+        if (module == nullptr)
+        {
+            m_error = "module is null.";
+            return false;
+        }
+
+        m_module = module;
+        this->line(String::format("// Generated from eokas module: %s", module->get_name().cstr()));
         for (sema_decl_t* decl : module->toplevels())
         {
             if (!this->gen_decl(decl))
-                return "";
+                return false;
+        }
+        this->line("");
+        return true;
+    }
+
+    String cpp_backend_t::generate(sema_module_t* module)
+    {
+        m_out.str("");
+        m_out.clear();
+        m_indent = 0;
+        m_error.clear();
+        m_hasEntry = false;
+
+        if (module == nullptr)
+        {
+            m_error = "module is null.";
+            return "";
         }
 
+        this->emit_preamble();
+        this->emit_runtime_begin();
+        if (!this->emit_module(module))
+            return "";
+        this->emit_runtime_end();
+        if (m_hasEntry)
+            this->emit_host_main();
+        return String(m_out.str());
+    }
+
+    String cpp_backend_t::generate_program(const std::vector<sema_module_t*>& modules)
+    {
+        m_out.str("");
+        m_out.clear();
+        m_indent = 0;
+        m_error.clear();
+        m_hasEntry = false;
+
+        if (modules.empty())
+        {
+            m_error = "no modules to generate.";
+            return "";
+        }
+
+        this->emit_preamble();
+        this->emit_runtime_begin();
+        for (sema_module_t* module : modules)
+        {
+            if (!this->emit_module(module))
+                return "";
+        }
+        this->emit_runtime_end();
+        if (m_hasEntry)
+            this->emit_host_main();
         return String(m_out.str());
     }
 
@@ -147,7 +223,7 @@ namespace eokas
         {
             if (method == nullptr)
                 continue;
-            this->line(this->gen_func_signature(method->name, method));
+            this->line(this->gen_func_signature(method->name, method, true));
             this->gen_func_body(method);
         }
 
@@ -265,13 +341,15 @@ namespace eokas
 
         if (func->isMain)
         {
-            this->line("int main(int argc, char** argv) {");
+            m_hasEntry = true;
+            this->line("std::int32_t eokas_entry(const std::vector<std::string>& args) {");
             m_indent++;
             for (auto* stmt : func->body)
             {
                 if (!this->gen_stmt(stmt))
                     return false;
             }
+            this->line("return 0;");
             m_indent--;
             this->line("}");
             this->line("");
@@ -366,7 +444,7 @@ namespace eokas
         }
     }
 
-    String cpp_backend_t::gen_func_signature(const String& name, sema_func_t* func)
+    String cpp_backend_t::gen_func_signature(const String& name, sema_func_t* func, bool isMethod)
     {
         String ret = this->gen_type(func->ret);
         String params;
@@ -377,6 +455,8 @@ namespace eokas
             params += " ";
             params += func->params[i].name;
         }
+        if (isMethod)
+            return String::format("%s %s(%s) const {", ret.cstr(), name.cstr(), params.cstr());
         return String::format("%s %s(%s) {", ret.cstr(), name.cstr(), params.cstr());
     }
 
@@ -665,6 +745,20 @@ namespace eokas
                 return this->gen_func_ref(static_cast<sema_expr_func_ref_t*>(expr));
             case sema_expr_kind_t::FUNC_DEF:
                 return this->gen_func_lambda(static_cast<sema_expr_func_def_t*>(expr)->func);
+            case sema_expr_kind_t::ARRAY_VALUE:
+            {
+                auto* n = static_cast<sema_expr_array_value_t*>(expr);
+                String inner = "void";
+                if (n->type != nullptr)
+                    inner = this->gen_type(n->type);
+                String elems;
+                for (size_t i = 0; i < n->elements.size(); i++)
+                {
+                    if (i > 0) elems += ", ";
+                    elems += this->gen_expr(n->elements[i]);
+                }
+                return String::format("std::vector<%s>{%s}", inner.cstr(), elems.cstr());
+            }
             case sema_expr_kind_t::ARRAY_REF:
             {
                 auto* n = static_cast<sema_expr_array_ref_t*>(expr);
@@ -672,8 +766,8 @@ namespace eokas
                     this->gen_expr(n->obj).cstr(),
                     this->gen_expr(n->key).cstr());
             }
-            case sema_expr_kind_t::OBJECT_DEF:
-                return this->gen_object_def(static_cast<sema_expr_object_def_t*>(expr));
+            case sema_expr_kind_t::OBJECT_VALUE:
+                return this->gen_object_value(static_cast<sema_expr_object_value_t*>(expr));
             case sema_expr_kind_t::OBJECT_REF:
             {
                 auto* n = static_cast<sema_expr_object_ref_t*>(expr);
@@ -749,7 +843,7 @@ namespace eokas
         return String::format("%s%s(%s)", callee.cstr(), targs.cstr(), args.cstr());
     }
 
-    String cpp_backend_t::gen_object_def(sema_expr_object_def_t* expr)
+    String cpp_backend_t::gen_object_value(sema_expr_object_value_t* expr)
     {
         if (expr == nullptr)
             return "";

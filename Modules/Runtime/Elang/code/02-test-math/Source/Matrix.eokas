@@ -1,0 +1,391 @@
+module eokas.math.matrix {
+    import eokas.math;
+    import eokas.math.vector;
+
+    func det3(val a00: F32, val a01: F32, val a02: F32, val a10: F32, val a11: F32, val a12: F32, val a20: F32, val a21: F32, val a22: F32) -> F32 {
+        return a00 * (a11 * a22 - a12 * a21) - a01 * (a10 * a22 - a12 * a20) + a02 * (a10 * a21 - a11 * a20);
+    }
+
+    export struct Mat2 {
+        var m00: F32 = 0.0f;
+        var m01: F32 = 0.0f;
+        var m10: F32 = 0.0f;
+        var m11: F32 = 0.0f;
+
+        func add(val rhs: Mat2) -> Mat2 {
+            return Mat2 {
+                m00 = this.m00 + rhs.m00, m01 = this.m01 + rhs.m01,
+                m10 = this.m10 + rhs.m10, m11 = this.m11 + rhs.m11
+            };
+        }
+
+        func sub(val rhs: Mat2) -> Mat2 {
+            return Mat2 {
+                m00 = this.m00 - rhs.m00, m01 = this.m01 - rhs.m01,
+                m10 = this.m10 - rhs.m10, m11 = this.m11 - rhs.m11
+            };
+        }
+
+        func mul(val rhs: Mat2) -> Mat2 {
+            return Mat2 {
+                m00 = this.m00 * rhs.m00 + this.m01 * rhs.m10,
+                m01 = this.m00 * rhs.m01 + this.m01 * rhs.m11,
+                m10 = this.m10 * rhs.m00 + this.m11 * rhs.m10,
+                m11 = this.m10 * rhs.m01 + this.m11 * rhs.m11
+            };
+        }
+
+        func scale(val t: F32) -> Mat2 {
+            return Mat2 {
+                m00 = this.m00 * t, m01 = this.m01 * t,
+                m10 = this.m10 * t, m11 = this.m11 * t
+            };
+        }
+
+        func transpose() -> Mat2 {
+            return Mat2 {
+                m00 = this.m00, m01 = this.m10,
+                m10 = this.m01, m11 = this.m11
+            };
+        }
+
+        func determinant() -> F32 {
+            return this.m00 * this.m11 - this.m01 * this.m10;
+        }
+
+        func inverse() -> Mat2 {
+            val det = this.determinant();
+            if (abs(det) <= epsilon) {
+                return Mat2 { };
+            }
+            val inv = 1.0f / det;
+            return Mat2 {
+                m00 = this.m11 * inv, m01 = (0.0f - this.m01) * inv,
+                m10 = (0.0f - this.m10) * inv, m11 = this.m00 * inv
+            };
+        }
+
+        func equals(val rhs: Mat2) -> Bool {
+            return abs(this.m00 - rhs.m00) <= epsilon && abs(this.m01 - rhs.m01) <= epsilon && abs(this.m10 - rhs.m10) <= epsilon && abs(this.m11 - rhs.m11) <= epsilon;
+        }
+    }
+
+    export struct Mat3 {
+        var m00: F32 = 0.0f;
+        var m01: F32 = 0.0f;
+        var m02: F32 = 0.0f;
+        var m10: F32 = 0.0f;
+        var m11: F32 = 0.0f;
+        var m12: F32 = 0.0f;
+        var m20: F32 = 0.0f;
+        var m21: F32 = 0.0f;
+        var m22: F32 = 0.0f;
+
+        func add(val rhs: Mat3) -> Mat3 {
+            return Mat3 {
+                m00 = this.m00 + rhs.m00, m01 = this.m01 + rhs.m01, m02 = this.m02 + rhs.m02,
+                m10 = this.m10 + rhs.m10, m11 = this.m11 + rhs.m11, m12 = this.m12 + rhs.m12,
+                m20 = this.m20 + rhs.m20, m21 = this.m21 + rhs.m21, m22 = this.m22 + rhs.m22
+            };
+        }
+
+        func sub(val rhs: Mat3) -> Mat3 {
+            return Mat3 {
+                m00 = this.m00 - rhs.m00, m01 = this.m01 - rhs.m01, m02 = this.m02 - rhs.m02,
+                m10 = this.m10 - rhs.m10, m11 = this.m11 - rhs.m11, m12 = this.m12 - rhs.m12,
+                m20 = this.m20 - rhs.m20, m21 = this.m21 - rhs.m21, m22 = this.m22 - rhs.m22
+            };
+        }
+
+        func mul(val rhs: Mat3) -> Mat3 {
+            return Mat3 {
+                m00 = this.m00 * rhs.m00 + this.m01 * rhs.m10 + this.m02 * rhs.m20,
+                m01 = this.m00 * rhs.m01 + this.m01 * rhs.m11 + this.m02 * rhs.m21,
+                m02 = this.m00 * rhs.m02 + this.m01 * rhs.m12 + this.m02 * rhs.m22,
+                m10 = this.m10 * rhs.m00 + this.m11 * rhs.m10 + this.m12 * rhs.m20,
+                m11 = this.m10 * rhs.m01 + this.m11 * rhs.m11 + this.m12 * rhs.m21,
+                m12 = this.m10 * rhs.m02 + this.m11 * rhs.m12 + this.m12 * rhs.m22,
+                m20 = this.m20 * rhs.m00 + this.m21 * rhs.m10 + this.m22 * rhs.m20,
+                m21 = this.m20 * rhs.m01 + this.m21 * rhs.m11 + this.m22 * rhs.m21,
+                m22 = this.m20 * rhs.m02 + this.m21 * rhs.m12 + this.m22 * rhs.m22
+            };
+        }
+
+        func scale(val t: F32) -> Mat3 {
+            return Mat3 {
+                m00 = this.m00 * t, m01 = this.m01 * t, m02 = this.m02 * t,
+                m10 = this.m10 * t, m11 = this.m11 * t, m12 = this.m12 * t,
+                m20 = this.m20 * t, m21 = this.m21 * t, m22 = this.m22 * t
+            };
+        }
+
+        func transpose() -> Mat3 {
+            return Mat3 {
+                m00 = this.m00, m01 = this.m10, m02 = this.m20,
+                m10 = this.m01, m11 = this.m11, m12 = this.m21,
+                m20 = this.m02, m21 = this.m12, m22 = this.m22
+            };
+        }
+
+        func determinant() -> F32 {
+            return this.m00 * (this.m11 * this.m22 - this.m12 * this.m21) - this.m01 * (this.m10 * this.m22 - this.m12 * this.m20) + this.m02 * (this.m10 * this.m21 - this.m11 * this.m20);
+        }
+
+        func inverse() -> Mat3 {
+            val det = this.determinant();
+            if (abs(det) <= epsilon) {
+                return Mat3 { };
+            }
+            val inv = 1.0f / det;
+            val c00 = this.m11 * this.m22 - this.m12 * this.m21;
+            val c01 = this.m02 * this.m21 - this.m01 * this.m22;
+            val c02 = this.m01 * this.m12 - this.m02 * this.m11;
+            val c10 = this.m12 * this.m20 - this.m10 * this.m22;
+            val c11 = this.m00 * this.m22 - this.m02 * this.m20;
+            val c12 = this.m02 * this.m10 - this.m00 * this.m12;
+            val c20 = this.m10 * this.m21 - this.m11 * this.m20;
+            val c21 = this.m01 * this.m20 - this.m00 * this.m21;
+            val c22 = this.m00 * this.m11 - this.m01 * this.m10;
+            return Mat3 {
+                m00 = c00 * inv, m01 = c01 * inv, m02 = c02 * inv,
+                m10 = c10 * inv, m11 = c11 * inv, m12 = c12 * inv,
+                m20 = c20 * inv, m21 = c21 * inv, m22 = c22 * inv
+            };
+        }
+
+        func equals(val rhs: Mat3) -> Bool {
+            return abs(this.m00 - rhs.m00) <= epsilon && abs(this.m01 - rhs.m01) <= epsilon && abs(this.m02 - rhs.m02) <= epsilon && abs(this.m10 - rhs.m10) <= epsilon && abs(this.m11 - rhs.m11) <= epsilon && abs(this.m12 - rhs.m12) <= epsilon && abs(this.m20 - rhs.m20) <= epsilon && abs(this.m21 - rhs.m21) <= epsilon && abs(this.m22 - rhs.m22) <= epsilon;
+        }
+    }
+
+    export struct Mat4 {
+        var m00: F32 = 0.0f;
+        var m01: F32 = 0.0f;
+        var m02: F32 = 0.0f;
+        var m03: F32 = 0.0f;
+        var m10: F32 = 0.0f;
+        var m11: F32 = 0.0f;
+        var m12: F32 = 0.0f;
+        var m13: F32 = 0.0f;
+        var m20: F32 = 0.0f;
+        var m21: F32 = 0.0f;
+        var m22: F32 = 0.0f;
+        var m23: F32 = 0.0f;
+        var m30: F32 = 0.0f;
+        var m31: F32 = 0.0f;
+        var m32: F32 = 0.0f;
+        var m33: F32 = 0.0f;
+
+        func add(val rhs: Mat4) -> Mat4 {
+            return Mat4 {
+                m00 = this.m00 + rhs.m00, m01 = this.m01 + rhs.m01, m02 = this.m02 + rhs.m02, m03 = this.m03 + rhs.m03,
+                m10 = this.m10 + rhs.m10, m11 = this.m11 + rhs.m11, m12 = this.m12 + rhs.m12, m13 = this.m13 + rhs.m13,
+                m20 = this.m20 + rhs.m20, m21 = this.m21 + rhs.m21, m22 = this.m22 + rhs.m22, m23 = this.m23 + rhs.m23,
+                m30 = this.m30 + rhs.m30, m31 = this.m31 + rhs.m31, m32 = this.m32 + rhs.m32, m33 = this.m33 + rhs.m33
+            };
+        }
+
+        func sub(val rhs: Mat4) -> Mat4 {
+            return Mat4 {
+                m00 = this.m00 - rhs.m00, m01 = this.m01 - rhs.m01, m02 = this.m02 - rhs.m02, m03 = this.m03 - rhs.m03,
+                m10 = this.m10 - rhs.m10, m11 = this.m11 - rhs.m11, m12 = this.m12 - rhs.m12, m13 = this.m13 - rhs.m13,
+                m20 = this.m20 - rhs.m20, m21 = this.m21 - rhs.m21, m22 = this.m22 - rhs.m22, m23 = this.m23 - rhs.m23,
+                m30 = this.m30 - rhs.m30, m31 = this.m31 - rhs.m31, m32 = this.m32 - rhs.m32, m33 = this.m33 - rhs.m33
+            };
+        }
+
+        func mul(val rhs: Mat4) -> Mat4 {
+            return Mat4 {
+                m00 = this.m00 * rhs.m00 + this.m01 * rhs.m10 + this.m02 * rhs.m20 + this.m03 * rhs.m30,
+                m01 = this.m00 * rhs.m01 + this.m01 * rhs.m11 + this.m02 * rhs.m21 + this.m03 * rhs.m31,
+                m02 = this.m00 * rhs.m02 + this.m01 * rhs.m12 + this.m02 * rhs.m22 + this.m03 * rhs.m32,
+                m03 = this.m00 * rhs.m03 + this.m01 * rhs.m13 + this.m02 * rhs.m23 + this.m03 * rhs.m33,
+                m10 = this.m10 * rhs.m00 + this.m11 * rhs.m10 + this.m12 * rhs.m20 + this.m13 * rhs.m30,
+                m11 = this.m10 * rhs.m01 + this.m11 * rhs.m11 + this.m12 * rhs.m21 + this.m13 * rhs.m31,
+                m12 = this.m10 * rhs.m02 + this.m11 * rhs.m12 + this.m12 * rhs.m22 + this.m13 * rhs.m32,
+                m13 = this.m10 * rhs.m03 + this.m11 * rhs.m13 + this.m12 * rhs.m23 + this.m13 * rhs.m33,
+                m20 = this.m20 * rhs.m00 + this.m21 * rhs.m10 + this.m22 * rhs.m20 + this.m23 * rhs.m30,
+                m21 = this.m20 * rhs.m01 + this.m21 * rhs.m11 + this.m22 * rhs.m21 + this.m23 * rhs.m31,
+                m22 = this.m20 * rhs.m02 + this.m21 * rhs.m12 + this.m22 * rhs.m22 + this.m23 * rhs.m32,
+                m23 = this.m20 * rhs.m03 + this.m21 * rhs.m13 + this.m22 * rhs.m23 + this.m23 * rhs.m33,
+                m30 = this.m30 * rhs.m00 + this.m31 * rhs.m10 + this.m32 * rhs.m20 + this.m33 * rhs.m30,
+                m31 = this.m30 * rhs.m01 + this.m31 * rhs.m11 + this.m32 * rhs.m21 + this.m33 * rhs.m31,
+                m32 = this.m30 * rhs.m02 + this.m31 * rhs.m12 + this.m32 * rhs.m22 + this.m33 * rhs.m32,
+                m33 = this.m30 * rhs.m03 + this.m31 * rhs.m13 + this.m32 * rhs.m23 + this.m33 * rhs.m33
+            };
+        }
+
+        func scale(val t: F32) -> Mat4 {
+            return Mat4 {
+                m00 = this.m00 * t, m01 = this.m01 * t, m02 = this.m02 * t, m03 = this.m03 * t,
+                m10 = this.m10 * t, m11 = this.m11 * t, m12 = this.m12 * t, m13 = this.m13 * t,
+                m20 = this.m20 * t, m21 = this.m21 * t, m22 = this.m22 * t, m23 = this.m23 * t,
+                m30 = this.m30 * t, m31 = this.m31 * t, m32 = this.m32 * t, m33 = this.m33 * t
+            };
+        }
+
+        func transpose() -> Mat4 {
+            return Mat4 {
+                m00 = this.m00, m01 = this.m10, m02 = this.m20, m03 = this.m30,
+                m10 = this.m01, m11 = this.m11, m12 = this.m21, m13 = this.m31,
+                m20 = this.m02, m21 = this.m12, m22 = this.m22, m23 = this.m32,
+                m30 = this.m03, m31 = this.m13, m32 = this.m23, m33 = this.m33
+            };
+        }
+
+        func determinant() -> F32 {
+            val a00 = this.m00;
+            val a01 = this.m01;
+            val a02 = this.m02;
+            val a03 = this.m03;
+            val a10 = this.m10;
+            val a11 = this.m11;
+            val a12 = this.m12;
+            val a13 = this.m13;
+            val a20 = this.m20;
+            val a21 = this.m21;
+            val a22 = this.m22;
+            val a23 = this.m23;
+            val a30 = this.m30;
+            val a31 = this.m31;
+            val a32 = this.m32;
+            val a33 = this.m33;
+            return a00 * det3(a11, a12, a13, a21, a22, a23, a31, a32, a33) - a01 * det3(a10, a12, a13, a20, a22, a23, a30, a32, a33) + a02 * det3(a10, a11, a13, a20, a21, a23, a30, a31, a33) - a03 * det3(a10, a11, a12, a20, a21, a22, a30, a31, a32);
+        }
+
+        func inverse() -> Mat4 {
+            val det = this.determinant();
+            if (abs(det) <= epsilon) {
+                return Mat4 { };
+            }
+            val inv = 1.0f / det;
+            val a00 = this.m00;
+            val a01 = this.m01;
+            val a02 = this.m02;
+            val a03 = this.m03;
+            val a10 = this.m10;
+            val a11 = this.m11;
+            val a12 = this.m12;
+            val a13 = this.m13;
+            val a20 = this.m20;
+            val a21 = this.m21;
+            val a22 = this.m22;
+            val a23 = this.m23;
+            val a30 = this.m30;
+            val a31 = this.m31;
+            val a32 = this.m32;
+            val a33 = this.m33;
+            return Mat4 {
+                m00 = det3(a11, a12, a13, a21, a22, a23, a31, a32, a33) * inv,
+                m01 = (0.0f - det3(a01, a02, a03, a21, a22, a23, a31, a32, a33)) * inv,
+                m02 = det3(a01, a02, a03, a11, a12, a13, a31, a32, a33) * inv,
+                m03 = (0.0f - det3(a01, a02, a03, a11, a12, a13, a21, a22, a23)) * inv,
+                m10 = (0.0f - det3(a10, a12, a13, a20, a22, a23, a30, a32, a33)) * inv,
+                m11 = det3(a00, a02, a03, a20, a22, a23, a30, a32, a33) * inv,
+                m12 = (0.0f - det3(a00, a02, a03, a10, a12, a13, a30, a32, a33)) * inv,
+                m13 = det3(a00, a02, a03, a10, a12, a13, a20, a22, a23) * inv,
+                m20 = det3(a10, a11, a13, a20, a21, a23, a30, a31, a33) * inv,
+                m21 = (0.0f - det3(a00, a01, a03, a20, a21, a23, a30, a31, a33)) * inv,
+                m22 = det3(a00, a01, a03, a10, a11, a13, a30, a31, a33) * inv,
+                m23 = (0.0f - det3(a00, a01, a03, a10, a11, a13, a20, a21, a23)) * inv,
+                m30 = (0.0f - det3(a10, a11, a12, a20, a21, a22, a30, a31, a32)) * inv,
+                m31 = det3(a00, a01, a02, a20, a21, a22, a30, a31, a32) * inv,
+                m32 = (0.0f - det3(a00, a01, a02, a10, a11, a12, a30, a31, a32)) * inv,
+                m33 = det3(a00, a01, a02, a10, a11, a12, a20, a21, a22) * inv
+            };
+        }
+
+        func equals(val rhs: Mat4) -> Bool {
+            return abs(this.m00 - rhs.m00) <= epsilon && abs(this.m01 - rhs.m01) <= epsilon && abs(this.m02 - rhs.m02) <= epsilon && abs(this.m03 - rhs.m03) <= epsilon && abs(this.m10 - rhs.m10) <= epsilon && abs(this.m11 - rhs.m11) <= epsilon && abs(this.m12 - rhs.m12) <= epsilon && abs(this.m13 - rhs.m13) <= epsilon && abs(this.m20 - rhs.m20) <= epsilon && abs(this.m21 - rhs.m21) <= epsilon && abs(this.m22 - rhs.m22) <= epsilon && abs(this.m23 - rhs.m23) <= epsilon && abs(this.m30 - rhs.m30) <= epsilon && abs(this.m31 - rhs.m31) <= epsilon && abs(this.m32 - rhs.m32) <= epsilon && abs(this.m33 - rhs.m33) <= epsilon;
+        }
+    }
+
+    export func mat2Identity() -> Mat2 {
+        return Mat2 { m00 = 1.0f, m01 = 0.0f, m10 = 0.0f, m11 = 1.0f };
+    }
+
+    export func mat3Identity() -> Mat3 {
+        return Mat3 {
+            m00 = 1.0f, m01 = 0.0f, m02 = 0.0f,
+            m10 = 0.0f, m11 = 1.0f, m12 = 0.0f,
+            m20 = 0.0f, m21 = 0.0f, m22 = 1.0f
+        };
+    }
+
+    export func mat4Identity() -> Mat4 {
+        return Mat4 {
+            m00 = 1.0f, m01 = 0.0f, m02 = 0.0f, m03 = 0.0f,
+            m10 = 0.0f, m11 = 1.0f, m12 = 0.0f, m13 = 0.0f,
+            m20 = 0.0f, m21 = 0.0f, m22 = 1.0f, m23 = 0.0f,
+            m30 = 0.0f, m31 = 0.0f, m32 = 0.0f, m33 = 1.0f
+        };
+    }
+
+    export func mat3Translate(val dir: Vec2) -> Mat3 {
+        var m = mat3Identity();
+        m.m20 = dir.x;
+        m.m21 = dir.y;
+        return m;
+    }
+
+    export func mat3Rotate(val angle: F32) -> Mat3 {
+        val c = cos(angle);
+        val s = sin(angle);
+        var m = mat3Identity();
+        m.m00 = c;
+        m.m01 = s;
+        m.m10 = 0.0f - s;
+        m.m11 = c;
+        return m;
+    }
+
+    export func mat3Scale(val scale: Vec2) -> Mat3 {
+        var m = mat3Identity();
+        m.m00 = scale.x;
+        m.m11 = scale.y;
+        return m;
+    }
+
+    export func mat4Translate(val dir: Vec3) -> Mat4 {
+        var m = mat4Identity();
+        m.m30 = dir.x;
+        m.m31 = dir.y;
+        m.m32 = dir.z;
+        return m;
+    }
+
+    export func mat4RotateAxis(val axis: Vec3, val angle: F32) -> Mat4 {
+        val n = axis.normalized();
+        val c = cos(angle);
+        val s = sin(angle);
+        val t = 1.0f - c;
+        var m = mat4Identity();
+        m.m00 = n.x * n.x * t + c;
+        m.m01 = n.x * n.y * t + n.z * s;
+        m.m02 = n.x * n.z * t - n.y * s;
+        m.m10 = n.y * n.x * t - n.z * s;
+        m.m11 = n.y * n.y * t + c;
+        m.m12 = n.y * n.z * t + n.x * s;
+        m.m20 = n.z * n.x * t + n.y * s;
+        m.m21 = n.z * n.y * t - n.x * s;
+        m.m22 = n.z * n.z * t + c;
+        return m;
+    }
+
+    export func mat4Scale(val scale: Vec3) -> Mat4 {
+        var m = mat4Identity();
+        m.m00 = scale.x;
+        m.m11 = scale.y;
+        m.m22 = scale.z;
+        return m;
+    }
+
+    export func mat4MulVec(val v: Vec4, val m: Mat4) -> Vec4 {
+        return Vec4 {
+            x = v.x * m.m00 + v.y * m.m10 + v.z * m.m20 + v.w * m.m30,
+            y = v.x * m.m01 + v.y * m.m11 + v.z * m.m21 + v.w * m.m31,
+            z = v.x * m.m02 + v.y * m.m12 + v.z * m.m22 + v.w * m.m32,
+            w = v.x * m.m03 + v.y * m.m13 + v.z * m.m23 + v.w * m.m33
+        };
+    }
+};

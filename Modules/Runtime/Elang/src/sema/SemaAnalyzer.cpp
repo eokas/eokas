@@ -2,6 +2,20 @@
 
 namespace eokas
 {
+    namespace
+    {
+        std::vector<String> generic_names(const std::vector<ast_node_generic_def_t*>& defs)
+        {
+            std::vector<String> out;
+            for (auto* gd : defs)
+            {
+                if (gd != nullptr)
+                    out.push_back(gd->name);
+            }
+            return out;
+        }
+    }
+
     sema_analyzer_t::sema_analyzer_t(sema_program_t* program)
         : program(program)
     {
@@ -90,15 +104,9 @@ namespace eokas
 
     void sema_analyzer_t::collect_decls(ast_node_module_t* node)
     {
-        if (node->entry == nullptr)
-        {
-            module->diagnostics().error(module->get_name(), "module entry is null.");
-            return;
-        }
-
         sema_scope_t* root = module->get_root();
 
-        for (ast_node_stmt_t* stmt : node->entry->func_body)
+        for (ast_node_t* stmt : node->items)
         {
             if (stmt == nullptr)
                 continue;
@@ -110,7 +118,7 @@ namespace eokas
                     auto* sd = static_cast<ast_node_struct_def_t*>(stmt);
                     auto* type = module->new_type<sema_type_struct_t>(sd->name);
                     type->node = sd;
-                    type->typeParams = sd->typeParams;
+                    type->typeParams = generic_names(sd->generic_defs);
 
                     auto* sym = module->new_type_symbol();
                     sym->name = sd->name;
@@ -143,7 +151,7 @@ namespace eokas
                     auto* scd = static_cast<ast_node_schema_def_t*>(stmt);
                     auto* type = module->new_type<sema_type_schema_t>(scd->name);
                     type->node = scd;
-                    type->typeParams = scd->typeParams;
+                    type->typeParams = generic_names(scd->generic_defs);
 
                     auto* sym = module->new_type_symbol();
                     sym->name = scd->name;
@@ -161,10 +169,22 @@ namespace eokas
                     pendingMetas.push_back(md);
                     break;
                 }
+                case ast_category_t::PROC_DEF:
+                {
+                    auto* pd = static_cast<ast_node_proc_def_t*>(stmt);
+                    auto* ft = module->new_type<sema_type_func_t>(pd->name);
+                    ft->typeParams = generic_names(pd->generic_defs);
+                    auto* sym = module->new_type_symbol();
+                    sym->name = pd->name;
+                    sym->type = ft;
+                    if (!root->add_type(sym))
+                        module->diagnostics().error(pd->name, "type '%s' is already defined.", pd->name.cstr());
+                    typeByNode[pd] = ft;
+                    pendingProcs.push_back(pd);
+                    break;
+                }
                 case ast_category_t::FUNC_DEF:
                 {
-                    // A top-level func is stored in entry->func_body via reinterpret
-                    // (it is an expr sibling of stmt, see parser_t::parse_module).
                     auto* fd = reinterpret_cast<ast_node_func_def_t*>(stmt);
                     auto* sym = module->new_value_symbol();
                     sym->name = fd->name;
@@ -224,8 +244,8 @@ namespace eokas
         {
             ast_node_func_def_t* fd = pf.first;
             const String& name = pf.second;
-            bool asMain = (name == "main");
-            sema_func_t* func = this->analyze_func_signature(fd, name, asMain, module->get_root());
+            sema_func_t* func = this->analyze_func_signature(fd, name, false, module->get_root());
+            this->apply_entry_function(func);
             funcByNode[fd] = func;
 
             auto* sym = module->get_root()->get_value(name, false);
@@ -247,6 +267,27 @@ namespace eokas
                 meta->fields.push_back(mf);
             }
             metaByNode[md] = meta;
+        }
+
+        for (auto* pd : pendingProcs)
+        {
+            auto* ft = static_cast<sema_type_func_t*>(typeByNode[pd]);
+            if (ft == nullptr)
+                continue;
+            sema_scope_t* scope = module->new_scope(sema_scope_kind_t::FUNCTION, module->get_root());
+            for (auto* gd : pd->generic_defs)
+            {
+                if (gd == nullptr)
+                    continue;
+                auto* gp = module->new_type<sema_type_generic_param_t>(gd->name);
+                auto* sym = module->new_type_symbol();
+                sym->name = gd->name;
+                sym->type = gp;
+                scope->add_type(sym);
+            }
+            for (auto* arg : pd->params)
+                ft->params.push_back(this->resolve_type(arg->type, scope));
+            ft->ret = pd->ret != nullptr ? this->resolve_type(pd->ret, scope) : registry->type_void();
         }
     }
 
@@ -275,15 +316,6 @@ namespace eokas
                 module->diagnostics().error(type->get_name(), "schema base must be a schema.");
         }
 
-        for (auto& m : node->members)
-        {
-            sema_type_schema_t::member_t sm;
-            sm.name = m.name;
-            sm.type = this->resolve_type(m.type, scope);
-            sm.isFunc = false;
-            sm.isConst = m.isConst;
-            type->members.push_back(sm);
-        }
         for (auto* method : node->methods)
         {
             if (method == nullptr)
@@ -388,10 +420,7 @@ namespace eokas
 
     void sema_analyzer_t::build_toplevels(ast_node_module_t* node)
     {
-        if (node->entry == nullptr)
-            return;
-
-        for (ast_node_stmt_t* stmt : node->entry->func_body)
+        for (ast_node_t* stmt : node->items)
         {
             if (stmt == nullptr)
                 continue;
@@ -426,6 +455,8 @@ namespace eokas
                     module->toplevels().push_back(d);
                     break;
                 }
+                case ast_category_t::PROC_DEF:
+                    break;
                 case ast_category_t::FUNC_DEF:
                 {
                     auto* fd = reinterpret_cast<ast_node_func_def_t*>(stmt);
@@ -509,5 +540,48 @@ namespace eokas
                 module->exportedTypes[name] = t;
             }
         }
+    }
+
+    bool sema_analyzer_t::matches_entry_signature(sema_func_t* func) const
+    {
+        if (func == nullptr)
+            return false;
+        if (func->name != "main")
+            return false;
+        if (!func->typeParams.empty())
+            return false;
+        if (func->params.size() != 1)
+            return false;
+
+        const sema_func_t::param_t& param = func->params[0];
+        if (param.name != "args" || param.variable || param.type == nullptr || !param.type->is_heap())
+            return false;
+
+        auto* handle = static_cast<sema_type_handle_t*>(param.type);
+        if (handle->element == nullptr || !handle->element->is_string())
+            return false;
+
+        return func->ret != nullptr && sema_type_registry_t::equals(func->ret, registry->type_i32());
+    }
+
+    void sema_analyzer_t::apply_entry_function(sema_func_t* func)
+    {
+        if (func == nullptr || module == nullptr || program == nullptr)
+            return;
+        if (program->entryModulePath.isEmpty())
+            return;
+        if (module->get_name() != program->entryModulePath)
+            return;
+        if (func->name != "main")
+            return;
+
+        if (this->matches_entry_signature(func))
+        {
+            func->isMain = true;
+            return;
+        }
+
+        module->diagnostics().error(func->name,
+            "entry function must be 'func main(val args: Array<String>) -> I32'.");
     }
 }

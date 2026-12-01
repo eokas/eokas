@@ -2,21 +2,37 @@
 #include "./Parser.h"
 #include "../sema/SemaAnalyzer.h"
 #include "../cpp/CppBackend.h"
+#include "../pkg/Package.h"
 
 using namespace eokas;
 
 #include <stdio.h>
 #include <functional>
 #include <set>
+#include <cstdlib>
+#include <algorithm>
 
-static void eokas_main(const String& fileName);
 static void about(void);
 static void help(void);
-static void bad_command(const char* command);
 static String read_text_file(String& filePath);
+static int fail(const String& message);
+static String shell_quote(const String& value);
+static void collect_eokas_files(const String& dir, std::vector<String>& out);
+static bool compile_to_cpp(
+    const std::vector<String>& files,
+    const String& entryModule,
+    bool requireEntry,
+    String& cppOut,
+    String& error);
+static String find_host_cxx();
+static bool host_compile(const String& compiler, const String& cppPath, const String& exePath, String& error);
+static int spawn_program(const String& exePath, const std::vector<String>& args);
+static int run_file(const String& file, bool spawn, const std::vector<String>& args);
+static int run_package(const String& binName, bool release, const std::vector<String>& args);
 
 int main(int argc, char** argv) {
     cli::Command program(argv[0]);
+    int exitCode = 0;
 
     program.action([&](const cli::Command& cmd) -> void {
         about();
@@ -35,42 +51,92 @@ int main(int argc, char** argv) {
                 throw std::invalid_argument("The argument 'file' is empty.");
 
             printf("=> Source file: %s\n", file.cstr());
-
-            eokas_main(file);
+            exitCode = run_file(file, false, {});
         });
 
     program.subCommand("run", "")
         .option("--file,-f", "", "")
+        .option("--bin", "", "")
+        .option("--release", "", "")
         .action([&](const cli::Command& cmd) -> void {
             auto file = cmd.fetchValue("--file").string();
-            if (file.isEmpty())
-                throw std::invalid_argument("The argument 'file' is empty.");
-            if (!File::exists(file))
-                throw std::invalid_argument(
+            bool release = cmd.fetchValue("--release").string() == "true";
+            auto binName = cmd.fetchValue("--bin").string();
+            const std::vector<String>& args = cmd.remaining();
+
+            if (!file.isEmpty()) {
+                if (!File::exists(file))
+                    throw std::invalid_argument(
                         String::format("The source file '%s' is not found.", file.cstr()).cstr());
+                printf("=> Source file: %s\n", file.cstr());
+                exitCode = run_file(file, true, args);
+                return;
+            }
 
-            printf("=> Source file: %s\n", file.cstr());
-
-            eokas_main(file);
+            exitCode = run_package(binName, release, args);
         });
 
     try {
         program.exec(argc, argv);
-        return 0;
+        return exitCode;
     }
     catch (const std::exception& e) {
-        printf("\033[31mERROR: %s\033[0m", e.what());
+        printf("\033[31mERROR: %s\033[0m\n", e.what());
         return -1;
     }
 }
 
-static void eokas_main(const String& file) {
+static int fail(const String& message) {
+    printf("\033[31mERROR: %s\033[0m\n", message.cstr());
+    return 1;
+}
+
+static String shell_quote(const String& value) {
+    String escaped = "\"";
+    const char* p = value.cstr();
+    for (size_t i = 0; p != nullptr && p[i] != '\0'; i++) {
+        if (p[i] == '"')
+            escaped += "\\\"";
+        else
+            escaped += String::format("%c", p[i]);
+    }
+    escaped += "\"";
+    return escaped;
+}
+
+static void collect_eokas_files(const String& dir, std::vector<String>& out) {
+    if (!File::isFolder(dir))
+        return;
+
+    StringList files = File::listFileNames(dir, [](const String& name) {
+        return name.endsWith(".eokas");
+    });
+    for (const String& name : files) {
+        String path = File::combinePath(dir, name);
+        if (File::isFile(path))
+            out.push_back(File::absolutePath(path));
+    }
+
+    StringList folders = File::listFolderNames(dir);
+    for (const String& name : folders)
+        collect_eokas_files(File::combinePath(dir, name), out);
+}
+
+static bool compile_to_cpp(
+    const std::vector<String>& files,
+    const String& entryModule,
+    bool requireEntry,
+    String& cppOut,
+    String& error)
+{
+    cppOut = "";
+    error = "";
+
     std::vector<std::unique_ptr<parser_t>> parsers;
     std::map<String, std::vector<ast_node_module_t*>> moduleFragments;
     std::map<String, std::vector<ast_node_module_t*>> fileModules;
 
-    std::vector<String> filesToParse;
-    filesToParse.push_back(file);
+    std::vector<String> filesToParse = files;
     std::set<String> parsedFiles;
 
     for (size_t index = 0; index < filesToParse.size(); index++) {
@@ -80,75 +146,71 @@ static void eokas_main(const String& file) {
         parsedFiles.insert(filePath);
 
         String source = read_text_file(filePath);
-        printf("=> Source code:\n");
-        printf("------------------------------------------\n");
-        printf("%s\n", source.replace("%", "%%").cstr());
-        printf("------------------------------------------\n");
-
         parsers.push_back(std::make_unique<parser_t>());
         parser_t& parser = *parsers.back();
         std::vector<ast_node_module_t*> mods = parser.parse_all(source.cstr());
         if (mods.empty()) {
-            const String& error = parser.error();
-            printf("ERROR: %s\n", error.cstr());
-            return;
+            error = parser.error().isEmpty()
+                ? String::format("failed to parse '%s'.", filePath.cstr())
+                : parser.error();
+            return false;
         }
 
         fileModules[filePath] = mods;
-
         for (ast_node_module_t* node : mods) {
             moduleFragments[node->name].push_back(node);
+            if (node->imports.empty())
+                continue;
 
-            if (!node->imports.empty()) {
-                String fileHome = File::basePath(filePath);
-                for (auto& item : node->imports) {
-                    String targetPath = item.second->target;
-
-                    if (targetPath.startsWith(".")) {
-                        targetPath = File::combinePath(fileHome, targetPath);
-                        targetPath = File::absolutePath(targetPath);
-
-                        auto iter = std::find(filesToParse.begin(), filesToParse.end(), targetPath);
-                        if (iter == filesToParse.end())
-                            filesToParse.push_back(targetPath);
-                    }
-                }
+            String fileHome = File::basePath(filePath);
+            for (auto& item : node->imports) {
+                String targetPath = item.second->target;
+                if (!targetPath.startsWith("."))
+                    continue;
+                targetPath = File::absolutePath(File::combinePath(fileHome, targetPath));
+                auto iter = std::find(filesToParse.begin(), filesToParse.end(), targetPath);
+                if (iter == filesToParse.end())
+                    filesToParse.push_back(targetPath);
             }
         }
     }
 
-    auto entryIter = fileModules.find(file);
-    if (entryIter == fileModules.end() || entryIter->second.empty()) {
-        printf("ERROR: main module is not parsed.\n");
-        return;
+    if (moduleFragments.empty()) {
+        error = "no modules were parsed.";
+        return false;
     }
-
-    ast_node_module_t* mainNode = entryIter->second.front();
 
     std::vector<String> moduleOrder;
     std::set<String> scheduled;
-
     std::function<void(const String&)> scheduleModule = [&](const String& path) {
         if (scheduled.find(path) != scheduled.end())
             return;
-
         auto fragIt = moduleFragments.find(path);
         if (fragIt == moduleFragments.end())
             return;
-
         for (ast_node_module_t* m : fragIt->second) {
             for (auto& imp : m->imports)
                 scheduleModule(imp.second->target);
         }
-
         moduleOrder.push_back(path);
         scheduled.insert(path);
     };
-
     for (auto& kv : moduleFragments)
         scheduleModule(kv.first);
 
+    String entryName = entryModule;
+    if (entryName.isEmpty() && !files.empty()) {
+        auto entryIter = fileModules.find(files.front());
+        if (entryIter != fileModules.end() && !entryIter->second.empty())
+            entryName = entryIter->second.front()->name;
+    }
+    if (entryName.isEmpty())
+        entryName = "<main>";
+
     sema_program_t program;
+    if (requireEntry)
+        program.entryModulePath = entryName;
+
     for (const String& modPath : moduleOrder) {
         std::vector<ast_node_module_t*>& frags = moduleFragments[modPath];
         for (size_t i = 0; i < frags.size(); i++) {
@@ -157,41 +219,240 @@ static void eokas_main(const String& file) {
         }
     }
 
-    String mainName = mainNode->name.isEmpty() ? String("<main>") : mainNode->name;
-    sema_module_t* mainModule = program.get_module(mainName);
+    sema_module_t* mainModule = program.get_module(entryName);
     if (mainModule == nullptr) {
-        printf("ERROR: main module '%s' was not analyzed.\n", mainName.cstr());
-        return;
+        error = String::format("main module '%s' was not analyzed.", entryName.cstr());
+        return false;
     }
-    if (!mainModule->ok()) {
-        printf("=> Semantic errors:\n");
-        printf("------------------------------------------\n");
-        printf("%s", mainModule->diagnostics().dump().replace("%", "%%").cstr());
-        printf("------------------------------------------\n");
-        return;
+
+    String allDiags;
+    for (const String& modPath : moduleOrder) {
+        sema_module_t* mod = program.get_module(modPath);
+        if (mod == nullptr)
+            continue;
+        if (!mod->ok())
+            allDiags += mod->diagnostics().dump();
+    }
+    if (!allDiags.isEmpty()) {
+        error = allDiags;
+        return false;
+    }
+
+    if (requireEntry) {
+        bool hasEntry = false;
+        for (sema_decl_t* decl : mainModule->toplevels()) {
+            if (decl != nullptr &&
+                decl->kind == sema_decl_kind_t::FUNC &&
+                decl->func != nullptr &&
+                decl->func->isMain)
+            {
+                hasEntry = true;
+                break;
+            }
+        }
+        if (!hasEntry) {
+            error = String::format(
+                "entry module '%s' must define 'func main(val args: Array<String>) -> I32'.",
+                entryName.cstr());
+            return false;
+        }
+    }
+
+    std::vector<sema_module_t*> ordered;
+    for (const String& modPath : moduleOrder) {
+        sema_module_t* mod = program.get_module(modPath);
+        if (mod != nullptr)
+            ordered.push_back(mod);
     }
 
     cpp_backend_t backend;
-    String source = backend.generate(mainModule);
-    if (source.isEmpty()) {
-        printf("ERROR: %s\n", backend.error().cstr());
-        return;
+    cppOut = backend.generate_program(ordered);
+    if (cppOut.isEmpty()) {
+        error = backend.error().isEmpty() ? String("failed to generate C++.") : backend.error();
+        return false;
     }
+    return true;
+}
+
+static String find_host_cxx() {
+    const char* env = std::getenv("EOKAS_CXX");
+    if (env != nullptr && env[0] != '\0')
+        return env;
+
+#if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
+    const char* names[] = { "cl", "g++", "clang++" };
+#else
+    const char* names[] = { "g++", "clang++" };
+#endif
+    for (const char* name : names) {
+#if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
+        String probe = String::format("where %s >nul 2>nul", name);
+#else
+        String probe = String::format("command -v %s >/dev/null 2>&1", name);
+#endif
+        if (Process::run(probe) == 0)
+            return name;
+    }
+    return "";
+}
+
+static bool host_compile(const String& compiler, const String& cppPath, const String& exePath, String& error) {
+    String tool = File::fileNameWithoutExtension(compiler);
+    String cmd;
+    if (tool == "cl") {
+        String objPath = exePath;
+        if (objPath.endsWith(".exe"))
+            objPath = objPath.substr(0, objPath.length() - 4);
+        objPath += ".obj";
+        cmd = String::format("cl /nologo /std:c++20 /EHsc /Fe%s /Fo%s %s",
+            shell_quote(exePath).cstr(),
+            shell_quote(objPath).cstr(),
+            shell_quote(cppPath).cstr());
+    }
+    else {
+        cmd = String::format("%s -std=c++20 -o %s %s",
+            shell_quote(compiler).cstr(),
+            shell_quote(exePath).cstr(),
+            shell_quote(cppPath).cstr());
+    }
+
+    printf("=> Host compile: %s\n", cmd.cstr());
+    int status = Process::run(cmd);
+    if (status != 0) {
+        error = String::format("host C++ compiler exited with status %d.", status);
+        return false;
+    }
+    return true;
+}
+
+static int spawn_program(const String& exePath, const std::vector<String>& args) {
+    String cmd = shell_quote(exePath);
+    for (const String& arg : args) {
+        cmd += " ";
+        cmd += shell_quote(arg);
+    }
+    printf("=> Run: %s\n", cmd.cstr());
+    return Process::run(exePath, args);
+}
+
+static int run_file(const String& file, bool spawn, const std::vector<String>& args) {
+    String abs = File::absolutePath(file);
+    String cpp;
+    String error;
+    if (!compile_to_cpp({ abs }, "", spawn, cpp, error))
+        return fail(error);
 
     String outPath = String::format("%s.cpp", file.cstr());
     FileStream out(outPath, "w+");
-    if (!out.open()) {
-        printf("ERROR: failed to open output file '%s'.\n", outPath.cstr());
-        return;
-    }
-    out.write((void*) source.cstr(), source.length());
+    if (!out.open())
+        return fail(String::format("failed to open output file '%s'.", outPath.cstr()));
+    out.write((void*) cpp.cstr(), cpp.length());
     out.close();
 
     printf("=> Generate C++ source:\n");
     printf("------------------------------------------\n");
-    printf("%s", source.replace("%", "%%").cstr());
+    printf("%s", cpp.replace("%", "%%").cstr());
     printf("------------------------------------------\n");
     printf("=> Output: %s\n", outPath.cstr());
+
+    if (!spawn)
+        return 0;
+
+    String compiler = find_host_cxx();
+    if (compiler.isEmpty())
+        return fail("no host C++ compiler found (set EOKAS_CXX or add cl/g++/clang++ to PATH).");
+
+    String exePath = outPath;
+    if (exePath.endsWith(".cpp"))
+        exePath = exePath.substr(0, exePath.length() - 4);
+#if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
+    if (!exePath.endsWith(".exe"))
+        exePath += ".exe";
+#endif
+    if (!host_compile(compiler, outPath, exePath, error))
+        return fail(error);
+    return spawn_program(exePath, args);
+}
+
+static int run_package(const String& binName, bool release, const std::vector<String>& args) {
+    String pkgPath = File::combinePath(Process::workingPath(), "eokas.pkg");
+    if (!File::exists(pkgPath))
+        return fail("current directory is not a package root (missing eokas.pkg).");
+
+    package_manifest_t pkg;
+    if (!package_manifest_t::load_file(pkgPath, pkg))
+        return fail(pkg.error);
+
+    String selectError;
+    const package_bin_t* bin = pkg.select_bin(binName, selectError);
+    if (bin == nullptr)
+        return fail(selectError);
+
+    String entryPath = File::combinePath(Process::workingPath(), bin->path);
+    if (!File::exists(entryPath))
+        return fail(String::format("entry file '%s' is not found.", bin->path.cstr()));
+
+    std::vector<String> files;
+    collect_eokas_files(File::combinePath(Process::workingPath(), "Source"), files);
+    String absEntry = File::absolutePath(entryPath);
+    if (std::find(files.begin(), files.end(), absEntry) == files.end())
+        files.insert(files.begin(), absEntry);
+
+    String source = read_text_file(entryPath);
+    parser_t entryParser;
+    std::vector<ast_node_module_t*> entryMods = entryParser.parse_all(source.cstr());
+    if (entryMods.empty())
+        return fail(entryParser.error().isEmpty()
+            ? String::format("failed to parse entry file '%s'.", bin->path.cstr())
+            : entryParser.error());
+
+    bool declared = false;
+    for (ast_node_module_t* node : entryMods) {
+        if (node->name == bin->module) {
+            declared = true;
+            break;
+        }
+    }
+    if (!declared) {
+        return fail(String::format(
+            "entry file '%s' must contain module '%s'.",
+            bin->path.cstr(), bin->module.cstr()));
+    }
+
+    String cpp;
+    String error;
+    if (!compile_to_cpp(files, bin->module, true, cpp, error))
+        return fail(error);
+
+    String profile = release ? "release" : "dev";
+    String outDir = File::combinePath(File::combinePath(Process::workingPath(), "Binary"), profile);
+    if (!File::ensureDir(outDir))
+        return fail(String::format("failed to create '%s'.", outDir.cstr()));
+
+    String cppPath = File::combinePath(outDir, String::format("%s.cpp", bin->name.cstr()));
+    FileStream out(cppPath, "w+");
+    if (!out.open())
+        return fail(String::format("failed to open output file '%s'.", cppPath.cstr()));
+    out.write((void*) cpp.cstr(), cpp.length());
+    out.close();
+
+    printf("=> Generate C++ source:\n");
+    printf("------------------------------------------\n");
+    printf("%s", cpp.replace("%", "%%").cstr());
+    printf("------------------------------------------\n");
+    printf("=> Output: %s\n", cppPath.cstr());
+
+    String compiler = find_host_cxx();
+    if (compiler.isEmpty())
+        return fail("no host C++ compiler found (set EOKAS_CXX or add cl/g++/clang++ to PATH).");
+
+    String exePath = File::combinePath(outDir, bin->name);
+#if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
+    exePath += ".exe";
+#endif
+    if (!host_compile(compiler, cppPath, exePath, error))
+        return fail(error);
+    return spawn_program(exePath, args);
 }
 
 static void about(void) {
@@ -200,19 +461,15 @@ static void about(void) {
 
 static void help(void) {
     printf(
-        "\n-?, -help\n"
+        "\nhelp\n"
         "\tPrint command line help message.\n"
-
-        "\nfileName [-c] [-e] [-t]\n"
-        "\tComple or Execute a file, show exec-time.\n"
-   );
-}
-
-static void bad_command(const char* command) {
-    printf(
-        "The command '%s' is undefined in eokas. "
-        "You can use the command %s to get the help infomation.\n", command, "'eokas -?' or 'eokas -help'"
-   );
+        "\ncompile --file <path>\n"
+        "\tCompile a single .eokas file to C++.\n"
+        "\nrun [--release] [--bin <name>] [--] [<arg>...]\n"
+        "\tBuild and run the current package's entry function.\n"
+        "\nrun --file <path> [--] [<arg>...]\n"
+        "\tCompile, build, and run a single .eokas file.\n"
+    );
 }
 
 static String read_text_file(String& filePath) {
@@ -226,6 +483,5 @@ static String read_text_file(String& filePath) {
     in.close();
 
     String content((const char*)buffer.data(), buffer.size());
-
     return content;
 }

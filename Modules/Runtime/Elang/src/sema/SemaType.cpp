@@ -2,6 +2,62 @@
 
 namespace eokas
 {
+    namespace
+    {
+        struct numeric_class_t
+        {
+            int family = -1; // 0 = signed I, 1 = unsigned U, 2 = float F
+            int bits = 0;
+        };
+
+        bool numeric_classify(const sema_type_primitive_t* p, numeric_class_t& out)
+        {
+            if (p == nullptr)
+                return false;
+            switch (p->prim)
+            {
+                case sema_primitive_kind_t::PRIM_I8:  out = {0, 8}; return true;
+                case sema_primitive_kind_t::PRIM_I16: out = {0, 16}; return true;
+                case sema_primitive_kind_t::PRIM_I32: out = {0, 32}; return true;
+                case sema_primitive_kind_t::PRIM_I64: out = {0, 64}; return true;
+                case sema_primitive_kind_t::PRIM_U8:  out = {1, 8}; return true;
+                case sema_primitive_kind_t::PRIM_U16: out = {1, 16}; return true;
+                case sema_primitive_kind_t::PRIM_U32: out = {1, 32}; return true;
+                case sema_primitive_kind_t::PRIM_U64: out = {1, 64}; return true;
+                case sema_primitive_kind_t::PRIM_F32: out = {2, 32}; return true;
+                case sema_primitive_kind_t::PRIM_F64: out = {2, 64}; return true;
+                default:
+                    return false;
+            }
+        }
+
+        bool numeric_widening(sema_type_t* to, sema_type_t* from)
+        {
+            if (to == nullptr || from == nullptr || !to->is_primitive() || !from->is_primitive())
+                return false;
+            numeric_class_t tc;
+            numeric_class_t fc;
+            if (!numeric_classify(static_cast<sema_type_primitive_t*>(to), tc))
+                return false;
+            if (!numeric_classify(static_cast<sema_type_primitive_t*>(from), fc))
+                return false;
+            return tc.family == fc.family && fc.bits <= tc.bits;
+        }
+
+        sema_type_t* numeric_wider(sema_type_t* a, sema_type_t* b)
+        {
+            if (a == nullptr || b == nullptr)
+                return nullptr;
+            if (numeric_widening(b, a))
+                return b;
+            if (numeric_widening(a, b))
+                return a;
+            if (sema_type_registry_t::equals(a, b))
+                return a;
+            return nullptr;
+        }
+    }
+
     bool sema_type_t::is_void() const
     {
         if (kind != sema_type_kind_t::PRIMITIVE)
@@ -112,18 +168,18 @@ namespace eokas
     sema_type_primitive_t* sema_type_registry_t::get_primitive(const String& name) const
     {
         if (name == "void") return prim_void;
-        if (name == "bool") return prim_bool;
+        if (name == "bool" || name == "Bool") return prim_bool;
         if (name == "String" || name == "string") return prim_string;
-        if (name == "i8") return prim_i8;
-        if (name == "i16") return prim_i16;
-        if (name == "i32") return prim_i32;
-        if (name == "i64") return prim_i64;
-        if (name == "u8") return prim_u8;
-        if (name == "u16") return prim_u16;
-        if (name == "u32") return prim_u32;
-        if (name == "u64") return prim_u64;
-        if (name == "f32") return prim_f32;
-        if (name == "f64") return prim_f64;
+        if (name == "i8" || name == "I8") return prim_i8;
+        if (name == "i16" || name == "I16") return prim_i16;
+        if (name == "i32" || name == "I32") return prim_i32;
+        if (name == "i64" || name == "I64") return prim_i64;
+        if (name == "u8" || name == "U8") return prim_u8;
+        if (name == "u16" || name == "U16") return prim_u16;
+        if (name == "u32" || name == "U32") return prim_u32;
+        if (name == "u64" || name == "U64") return prim_u64;
+        if (name == "f32" || name == "F32") return prim_f32;
+        if (name == "f64" || name == "F64") return prim_f64;
         return nullptr;
     }
 
@@ -200,9 +256,26 @@ namespace eokas
             return false;
         if (to->is_error() || from->is_error())
             return true;
-        // eokas forbids implicit cross-type numeric coercion: assignability is
-        // exact type equality (user struct Assign-contract handled elsewhere).
-        return equals(to, from);
+        if (equals(to, from))
+            return true;
+        if (numeric_widening(to, from))
+            return true;
+        if (to->is_schema() && from->is_struct())
+        {
+            auto* st = static_cast<sema_type_struct_t*>(from);
+            return st->implements(to->get_name());
+        }
+        return false;
+    }
+
+    bool sema_type_registry_t::types_compatible(sema_type_t* a, sema_type_t* b)
+    {
+        return assignable(a, b) || assignable(b, a);
+    }
+
+    sema_type_t* sema_type_registry_t::common_numeric_type(sema_type_t* a, sema_type_t* b)
+    {
+        return numeric_wider(a, b);
     }
 
     String sema_type_registry_t::describe(sema_type_t* t)

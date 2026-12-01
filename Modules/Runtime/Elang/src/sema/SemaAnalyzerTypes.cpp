@@ -14,45 +14,18 @@ namespace eokas
 
         const String& name = node->name;
 
-        if (name == "func")
+        if (name == "void")
+            return registry->type_void();
+
+        if (name == "Array")
         {
-            auto* ft = module->new_type<sema_type_func_t>("func");
-
-            sema_scope_t* typeScope = scope;
-            sema_scope_t* ownedScope = nullptr;
-            if (!node->generic_defs.empty())
+            if (node->type_args.size() != 1)
             {
-                ownedScope = module->new_scope(sema_scope_kind_t::FUNCTION, scope);
-                typeScope = ownedScope;
-                for (auto* gd : node->generic_defs)
-                {
-                    if (gd == nullptr)
-                        continue;
-                    ft->typeParams.push_back(gd->name);
-                    auto* gp = module->new_type<sema_type_generic_param_t>(gd->name);
-                    auto* sym = module->new_type_symbol();
-                    sym->name = gd->name;
-                    sym->type = gp;
-                    typeScope->add_type(sym);
-
-                    for (auto* c : gd->constraints)
-                    {
-                        sema_type_t* constraint = this->resolve_type(c, typeScope);
-                        if (constraint != nullptr && !constraint->is_schema() && !constraint->is_error())
-                            module->diagnostics().error(gd->name,
-                                "generic constraint on '%s' must be a schema.", gd->name.cstr());
-                    }
-                }
+                module->diagnostics().error(name, "Array requires exactly one type argument.");
+                return registry->type_error();
             }
-
-            for (auto* argType : node->func_args)
-                ft->params.push_back(this->resolve_type(argType, typeScope));
-
-            ft->ret = node->func_ret != nullptr
-                ? this->resolve_type(node->func_ret, typeScope)
-                : registry->type_void();
-
-            return ft;
+            sema_type_t* elem = this->resolve_type(node->type_args[0], scope);
+            return module->new_type<sema_type_handle_t>(sema_type_kind_t::HEAP, "Array", elem);
         }
 
         if (name == "Heap" || name == "Slot")
@@ -306,13 +279,11 @@ namespace eokas
             return false;
         if (to->is_error() || expr->type->is_error())
             return true;
-        // numeric literals carry no explicit width, so they adapt to any
-        // matching numeric target type.
-        if (is_int_literal(expr) && (to->is_integer() || to->is_float()))
+        if (is_int_literal(expr) && to->is_integer())
             return true;
         if (is_float_literal(expr) && to->is_float())
             return true;
-        return sema_type_registry_t::equals(to, expr->type);
+        return sema_type_registry_t::assignable(to, expr->type);
     }
 
     String sema_analyzer_t::mangle_instance(const String& base, const std::vector<sema_type_t*>& args)

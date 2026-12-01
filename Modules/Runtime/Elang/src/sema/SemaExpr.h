@@ -110,12 +110,18 @@ namespace eokas
         sema_expr_array_ref_t() : sema_expr_t(sema_expr_kind_t::ARRAY_REF) {}
     };
 
-    struct sema_expr_object_def_t : public sema_expr_t
+    struct sema_expr_array_value_t : public sema_expr_t
+    {
+        std::vector<sema_expr_t*> elements = {};
+        sema_expr_array_value_t() : sema_expr_t(sema_expr_kind_t::ARRAY_VALUE) {}
+    };
+
+    struct sema_expr_object_value_t : public sema_expr_t
     {
         // The struct type being constructed (resolved). `members` preserves
         // source order of the provided fields.
         std::vector<std::pair<String, sema_expr_t*>> members = {};
-        sema_expr_object_def_t() : sema_expr_t(sema_expr_kind_t::OBJECT_DEF) {}
+        sema_expr_object_value_t() : sema_expr_t(sema_expr_kind_t::OBJECT_VALUE) {}
     };
 
     struct sema_expr_object_ref_t : public sema_expr_t

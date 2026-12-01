@@ -1,0 +1,175 @@
+module eokas.math.vector {
+    import eokas.math;
+
+    export struct Vec2 {
+        var x: F32 = 0.0f;
+        var y: F32 = 0.0f;
+
+        func neg() -> Vec2 {
+            return Vec2 { x = 0.0f - this.x, y = 0.0f - this.y };
+        }
+
+        func add(val rhs: Vec2) -> Vec2 {
+            return Vec2 { x = this.x + rhs.x, y = this.y + rhs.y };
+        }
+
+        func sub(val rhs: Vec2) -> Vec2 {
+            return Vec2 { x = this.x - rhs.x, y = this.y - rhs.y };
+        }
+
+        func mul(val rhs: Vec2) -> Vec2 {
+            return Vec2 { x = this.x * rhs.x, y = this.y * rhs.y };
+        }
+
+        func scale(val t: F32) -> Vec2 {
+            return Vec2 { x = this.x * t, y = this.y * t };
+        }
+
+        func dot(val rhs: Vec2) -> F32 {
+            return this.x * rhs.x + this.y * rhs.y;
+        }
+
+        func sqrMagnitude() -> F32 {
+            return this.x * this.x + this.y * this.y;
+        }
+
+        func magnitude() -> F32 {
+            return sqrt(this.sqrMagnitude());
+        }
+
+        func normalized() -> Vec2 {
+            val len = this.magnitude();
+            if (len <= epsilon) {
+                return Vec2 { };
+            }
+            return this.scale(1.0f / len);
+        }
+
+        func equals(val rhs: Vec2) -> Bool {
+            return abs(this.x - rhs.x) <= epsilon && abs(this.y - rhs.y) <= epsilon;
+        }
+    }
+
+    export struct Vec3 {
+        var x: F32 = 0.0f;
+        var y: F32 = 0.0f;
+        var z: F32 = 0.0f;
+
+        func neg() -> Vec3 {
+            return Vec3 { x = 0.0f - this.x, y = 0.0f - this.y, z = 0.0f - this.z };
+        }
+
+        func add(val rhs: Vec3) -> Vec3 {
+            return Vec3 { x = this.x + rhs.x, y = this.y + rhs.y, z = this.z + rhs.z };
+        }
+
+        func sub(val rhs: Vec3) -> Vec3 {
+            return Vec3 { x = this.x - rhs.x, y = this.y - rhs.y, z = this.z - rhs.z };
+        }
+
+        func mul(val rhs: Vec3) -> Vec3 {
+            return Vec3 { x = this.x * rhs.x, y = this.y * rhs.y, z = this.z * rhs.z };
+        }
+
+        func scale(val t: F32) -> Vec3 {
+            return Vec3 { x = this.x * t, y = this.y * t, z = this.z * t };
+        }
+
+        func dot(val rhs: Vec3) -> F32 {
+            return this.x * rhs.x + this.y * rhs.y + this.z * rhs.z;
+        }
+
+        func cross(val rhs: Vec3) -> Vec3 {
+            return Vec3 {
+                x = this.y * rhs.z - this.z * rhs.y,
+                y = this.z * rhs.x - this.x * rhs.z,
+                z = this.x * rhs.y - this.y * rhs.x
+            };
+        }
+
+        func sqrMagnitude() -> F32 {
+            return this.x * this.x + this.y * this.y + this.z * this.z;
+        }
+
+        func magnitude() -> F32 {
+            return sqrt(this.sqrMagnitude());
+        }
+
+        func normalized() -> Vec3 {
+            val len = this.magnitude();
+            if (len <= epsilon) {
+                return Vec3 { };
+            }
+            return this.scale(1.0f / len);
+        }
+
+        func equals(val rhs: Vec3) -> Bool {
+            return abs(this.x - rhs.x) <= epsilon && abs(this.y - rhs.y) <= epsilon && abs(this.z - rhs.z) <= epsilon;
+        }
+    }
+
+    export struct Vec4 {
+        var x: F32 = 0.0f;
+        var y: F32 = 0.0f;
+        var z: F32 = 0.0f;
+        var w: F32 = 0.0f;
+
+        func neg() -> Vec4 {
+            return Vec4 { x = 0.0f - this.x, y = 0.0f - this.y, z = 0.0f - this.z, w = 0.0f - this.w };
+        }
+
+        func add(val rhs: Vec4) -> Vec4 {
+            return Vec4 { x = this.x + rhs.x, y = this.y + rhs.y, z = this.z + rhs.z, w = this.w + rhs.w };
+        }
+
+        func sub(val rhs: Vec4) -> Vec4 {
+            return Vec4 { x = this.x - rhs.x, y = this.y - rhs.y, z = this.z - rhs.z, w = this.w - rhs.w };
+        }
+
+        func mul(val rhs: Vec4) -> Vec4 {
+            return Vec4 { x = this.x * rhs.x, y = this.y * rhs.y, z = this.z * rhs.z, w = this.w * rhs.w };
+        }
+
+        func scale(val t: F32) -> Vec4 {
+            return Vec4 { x = this.x * t, y = this.y * t, z = this.z * t, w = this.w * t };
+        }
+
+        func dot(val rhs: Vec4) -> F32 {
+            return this.x * rhs.x + this.y * rhs.y + this.z * rhs.z + this.w * rhs.w;
+        }
+
+        func sqrMagnitude() -> F32 {
+            return this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w;
+        }
+
+        func magnitude() -> F32 {
+            return sqrt(this.sqrMagnitude());
+        }
+
+        func normalized() -> Vec4 {
+            val len = this.magnitude();
+            if (len <= epsilon) {
+                return Vec4 { };
+            }
+            return this.scale(1.0f / len);
+        }
+
+        func equals(val rhs: Vec4) -> Bool {
+            return abs(this.x - rhs.x) <= epsilon && abs(this.y - rhs.y) <= epsilon && abs(this.z - rhs.z) <= epsilon && abs(this.w - rhs.w) <= epsilon;
+        }
+    }
+
+    export val vec2Zero: Vec2 = Vec2 { };
+    export val vec2One: Vec2 = Vec2 { x = 1.0f, y = 1.0f };
+    export val vec2Right: Vec2 = Vec2 { x = 1.0f, y = 0.0f };
+    export val vec2Up: Vec2 = Vec2 { x = 0.0f, y = 1.0f };
+
+    export val vec3Zero: Vec3 = Vec3 { };
+    export val vec3One: Vec3 = Vec3 { x = 1.0f, y = 1.0f, z = 1.0f };
+    export val vec3Right: Vec3 = Vec3 { x = 1.0f, y = 0.0f, z = 0.0f };
+    export val vec3Up: Vec3 = Vec3 { x = 0.0f, y = 1.0f, z = 0.0f };
+    export val vec3Forward: Vec3 = Vec3 { x = 0.0f, y = 0.0f, z = 1.0f };
+
+    export val vec4Zero: Vec4 = Vec4 { };
+    export val vec4One: Vec4 = Vec4 { x = 1.0f, y = 1.0f, z = 1.0f, w = 1.0f };
+};

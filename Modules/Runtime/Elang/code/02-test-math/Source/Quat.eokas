@@ -1,0 +1,71 @@
+module eokas.math.quat {
+    import eokas.math;
+    import eokas.math.vector;
+
+    export struct Quat {
+        var x: F32 = 0.0f;
+        var y: F32 = 0.0f;
+        var z: F32 = 0.0f;
+        var w: F32 = 1.0f;
+
+        func add(val rhs: Quat) -> Quat {
+            return Quat { x = this.x + rhs.x, y = this.y + rhs.y, z = this.z + rhs.z, w = this.w + rhs.w };
+        }
+
+        func mul(val rhs: Quat) -> Quat {
+            return Quat {
+                x = this.w * rhs.x + this.x * rhs.w + this.y * rhs.z - this.z * rhs.y,
+                y = this.w * rhs.y - this.x * rhs.z + this.y * rhs.w + this.z * rhs.x,
+                z = this.w * rhs.z + this.x * rhs.y - this.y * rhs.x + this.z * rhs.w,
+                w = this.w * rhs.w - this.x * rhs.x - this.y * rhs.y - this.z * rhs.z
+            };
+        }
+
+        func conjugate() -> Quat {
+            return Quat { x = 0.0f - this.x, y = 0.0f - this.y, z = 0.0f - this.z, w = this.w };
+        }
+
+        func sqrMagnitude() -> F32 {
+            return this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w;
+        }
+
+        func magnitude() -> F32 {
+            return sqrt(this.sqrMagnitude());
+        }
+
+        func inverse() -> Quat {
+            val mag = this.magnitude();
+            if (mag <= epsilon) {
+                return Quat { };
+            }
+            val inv = 1.0f / mag;
+            return Quat {
+                x = (0.0f - this.x) * inv,
+                y = (0.0f - this.y) * inv,
+                z = (0.0f - this.z) * inv,
+                w = this.w * inv
+            };
+        }
+
+        func equals(val rhs: Quat) -> Bool {
+            return abs(this.x - rhs.x) <= epsilon && abs(this.y - rhs.y) <= epsilon && abs(this.z - rhs.z) <= epsilon && abs(this.w - rhs.w) <= epsilon;
+        }
+    }
+
+    export func quatIdentity() -> Quat {
+        return Quat { };
+    }
+
+    export func quatAxisAngle(val axis: Vec3, val angle: F32) -> Quat {
+        val n = axis.normalized();
+        val half = angle * 0.5f;
+        val s = sin(half);
+        return Quat { x = n.x * s, y = n.y * s, z = n.z * s, w = cos(half) };
+    }
+
+    export func quatRotateVec3(val q: Quat, val v: Vec3) -> Vec3 {
+        val p = Quat { x = v.x, y = v.y, z = v.z, w = 0.0f };
+        val r = q.mul(p).mul(q.conjugate());
+        return Vec3 { x = r.x, y = r.y, z = r.z };
+    }
+};

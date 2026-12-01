@@ -29,7 +29,7 @@ namespace eokas
 		String name = "";
 		std::map<String, ast_node_import_t*> imports = {};
 		std::map<String, ast_node_export_t*> exports = {};
-		ast_node_func_def_t* entry = nullptr;
+		std::vector<ast_node_t*> items = {};
 
 		explicit ast_node_module_t(ast_node_t* parent)
 			: ast_node_t(ast_category_t::MODULE, parent)
@@ -71,10 +71,7 @@ namespace eokas
 	struct ast_node_type_ref_t : public ast_node_t
 	{
 		String name = "";
-		std::vector<ast_node_generic_def_t*> generic_defs = {};
 		std::vector<ast_node_type_ref_t*> type_args = {};
-		std::vector<ast_node_type_ref_t*> func_args = {};
-		ast_node_type_ref_t* func_ret = nullptr;
 		
 		explicit ast_node_type_ref_t(ast_node_t* parent)
 			: ast_node_t(ast_category_t::TYPE_REF, parent)
@@ -92,6 +89,18 @@ namespace eokas
 	{
 		explicit ast_node_stmt_t(ast_category_t category, ast_node_t* parent)
 			: ast_node_t(category, parent)
+		{}
+	};
+
+	struct ast_node_proc_def_t : public ast_node_t
+	{
+		String name = "";
+		std::vector<ast_node_generic_def_t*> generic_defs = {};
+		std::vector<ast_node_symbol_def_t*> params = {};
+		ast_node_type_ref_t* ret = nullptr;
+
+		explicit ast_node_proc_def_t(ast_node_t* parent)
+			: ast_node_t(ast_category_t::PROC_DEF, parent)
 		{}
 	};
 
@@ -184,6 +193,7 @@ namespace eokas
 	struct ast_node_literal_float_t : public ast_node_expr_t
 	{
 		f64_t value = 0;
+		bool is_f32 = false;
 
 		explicit ast_node_literal_float_t(ast_node_t* parent)
 			: ast_node_expr_t(ast_category_t::LITERAL_FLOAT, parent)
@@ -208,6 +218,16 @@ namespace eokas
 		{}
 	};
 
+	struct ast_node_array_value_t : public ast_node_expr_t
+	{
+		ast_node_type_ref_t* type = nullptr;
+		std::vector<ast_node_expr_t*> elements = {};
+
+		explicit ast_node_array_value_t(ast_node_t* parent)
+			: ast_node_expr_t(ast_category_t::ARRAY_VALUE, parent)
+		{}
+	};
+
 	struct ast_node_array_ref_t : public ast_node_expr_t
 	{
 		ast_node_expr_t* obj = nullptr;
@@ -218,13 +238,13 @@ namespace eokas
 		{}
 	};
 
-	struct ast_node_object_def_t : public ast_node_expr_t
+	struct ast_node_object_value_t : public ast_node_expr_t
 	{
 		ast_node_type_ref_t* type = nullptr;
 		std::map<String, ast_node_expr_t*> members = {};
 
-		explicit ast_node_object_def_t(ast_node_t* parent)
-			: ast_node_expr_t(ast_category_t::OBJECT_DEF, parent)
+		explicit ast_node_object_value_t(ast_node_t* parent)
+			: ast_node_expr_t(ast_category_t::OBJECT_VALUE, parent)
 		{}
 	};
 
@@ -249,7 +269,7 @@ namespace eokas
 		};
 
 		String name = "";
-		std::vector<String> typeParams = {};
+		std::vector<ast_node_generic_def_t*> generic_defs = {};
 		std::vector<ast_node_type_ref_t*> schemas = {};
 		std::vector<member_t> members = {};
 		std::vector<ast_node_func_def_t*> methods = {};
@@ -291,43 +311,14 @@ namespace eokas
 
 	struct ast_node_schema_def_t : public ast_node_stmt_t
 	{
-		struct member_t
-		{
-			String name = "";
-			ast_node_type_ref_t* type = nullptr;
-			ast_node_expr_t* value = nullptr;
-			bool isConst = false;
-		};
-
 		String name = "";
-		std::vector<String> typeParams = {};
+		std::vector<ast_node_generic_def_t*> generic_defs = {};
 		std::vector<ast_node_type_ref_t*> bases = {};
-		std::vector<member_t> members = {};
 		std::vector<ast_node_func_def_t*> methods = {};
 
 		explicit ast_node_schema_def_t(ast_node_t* parent)
 			: ast_node_stmt_t(ast_category_t::SCHEMA_DEF, parent)
 		{ }
-
-		member_t* addMember(const String& name)
-		{
-			if(this->getMember(name) != nullptr)
-				return nullptr;
-
-			auto& m = this->members.emplace_back();
-			m.name = name;
-			return &m;
-		}
-
-		const member_t* getMember(const String& name) const
-		{
-			for(auto& m : members)
-			{
-				if(m.name == name)
-					return &m;
-			}
-			return nullptr;
-		}
 	};
 
 	struct ast_node_meta_def_t : public ast_node_stmt_t
@@ -337,6 +328,7 @@ namespace eokas
 			String name = "";
 			ast_node_type_ref_t* type = nullptr;
 			ast_node_expr_t* value = nullptr;
+			bool variable = true;
 		};
 
 		String name = "";

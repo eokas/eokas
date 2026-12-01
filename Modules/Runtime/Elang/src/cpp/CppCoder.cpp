@@ -57,14 +57,7 @@ namespace eokas
         this->line("#include <iostream>");
         this->line("");
 
-        if (node->entry == nullptr)
-        {
-            m_error = "module entry is null.";
-            return "";
-        }
-
-        // The parser stores all top-level declarations inside entry->func_body.
-        for (ast_node_stmt_t* stmt : node->entry->func_body)
+        for (ast_node_t* stmt : node->items)
         {
             if (!this->gen_toplevel(stmt))
                 return "";
@@ -96,6 +89,12 @@ namespace eokas
                 return this->gen_schema(reinterpret_cast<ast_node_schema_def_t*>(node));
             case ast_category_t::META_DEF:
                 return this->gen_meta(reinterpret_cast<ast_node_meta_def_t*>(node));
+            case ast_category_t::PROC_DEF:
+            {
+                auto* pd = reinterpret_cast<ast_node_proc_def_t*>(node);
+                this->line(String::format("// proc %s", pd->name.cstr()));
+                return true;
+            }
             case ast_category_t::FUNC_DEF:
             {
                 auto* fn = reinterpret_cast<ast_node_func_def_t*>(node);
@@ -124,14 +123,14 @@ namespace eokas
         if (node == nullptr)
             return false;
 
-        if (!node->typeParams.empty())
+        if (!node->generic_defs.empty())
         {
             String tps;
-            for (size_t i = 0; i < node->typeParams.size(); i++)
+            for (size_t i = 0; i < node->generic_defs.size(); i++)
             {
                 if (i > 0) tps += ", ";
                 tps += "typename ";
-                tps += node->typeParams[i];
+                tps += node->generic_defs[i]->name;
             }
             this->line(String::format("template<%s>", tps.cstr()));
         }
@@ -208,7 +207,7 @@ namespace eokas
         // Eokas schema is a compile-time contract -> map to a C++20 concept
         // (best-effort). The type parameter defaults to `T` when the schema
         // declares none.
-        String tparam = node->typeParams.empty() ? String("T") : node->typeParams[0];
+        String tparam = node->generic_defs.empty() ? String("T") : node->generic_defs[0]->name;
 
         this->line(String::format("// schema %s -> C++20 concept (best-effort)", node->name.cstr()));
         this->line(String::format("template<typename %s>", tparam.cstr()));
@@ -326,9 +325,6 @@ namespace eokas
 
         const String& name = node->name;
 
-        if (name == "func")
-            return this->gen_func_type(node);
-
         if (name == "i8") return "std::int8_t";
         if (name == "i16") return "std::int16_t";
         if (name == "i32") return "std::int32_t";
@@ -343,7 +339,7 @@ namespace eokas
         if (name == "void") return "void";
         if (name == "string" || name == "String") return "std::string";
 
-        if (name == "array")
+        if (name == "array" || name == "Array")
         {
             String inner = node->type_args.empty() ? String("void") : this->gen_type(node->type_args[0]);
             return String::format("std::vector<%s>", inner.cstr());
@@ -362,22 +358,6 @@ namespace eokas
         }
         result += ">";
         return result;
-    }
-
-    String cpp_coder_t::gen_func_type(ast_node_type_ref_t* node)
-    {
-        if (node->func_args.empty() && node->func_ret == nullptr)
-            return "std::function<void()>";
-
-        String ret = node->func_ret != nullptr ? this->gen_type(node->func_ret) : String("void");
-
-        String params;
-        for (size_t i = 0; i < node->func_args.size(); i++)
-        {
-            if (i > 0) params += ", ";
-            params += this->gen_type(node->func_args[i]);
-        }
-        return String::format("std::function<%s(%s)>", ret.cstr(), params.cstr());
     }
 
     String cpp_coder_t::map_binary(ast_binary_oper_t op)
@@ -774,6 +754,19 @@ namespace eokas
                 return this->gen_func_ref(reinterpret_cast<ast_node_func_ref_t*>(node));
             case ast_category_t::FUNC_DEF:
                 return this->gen_func_lambda(reinterpret_cast<ast_node_func_def_t*>(node));
+            case ast_category_t::ARRAY_VALUE:
+            {
+                auto* n = reinterpret_cast<ast_node_array_value_t*>(node);
+                String inner = n->type != nullptr && !n->type->type_args.empty()
+                    ? this->gen_type(n->type->type_args[0]) : String("void");
+                String elems;
+                for (size_t i = 0; i < n->elements.size(); i++)
+                {
+                    if (i > 0) elems += ", ";
+                    elems += this->gen_expr(n->elements[i]);
+                }
+                return String::format("std::vector<%s>{%s}", inner.cstr(), elems.cstr());
+            }
             case ast_category_t::ARRAY_REF:
             {
                 auto* n = reinterpret_cast<ast_node_array_ref_t*>(node);
@@ -781,8 +774,8 @@ namespace eokas
                     this->gen_expr(n->obj).cstr(),
                     this->gen_expr(n->key).cstr());
             }
-            case ast_category_t::OBJECT_DEF:
-                return this->gen_object_def(reinterpret_cast<ast_node_object_def_t*>(node));
+            case ast_category_t::OBJECT_VALUE:
+                return this->gen_object_value(reinterpret_cast<ast_node_object_value_t*>(node));
             case ast_category_t::OBJECT_REF:
             {
                 auto* n = reinterpret_cast<ast_node_object_ref_t*>(node);
@@ -867,7 +860,7 @@ namespace eokas
         return String::format("%s%s(%s)", callee.cstr(), targs.cstr(), args.cstr());
     }
 
-    String cpp_coder_t::gen_object_def(ast_node_object_def_t* node)
+    String cpp_coder_t::gen_object_value(ast_node_object_value_t* node)
     {
         if (node == nullptr)
             return "";

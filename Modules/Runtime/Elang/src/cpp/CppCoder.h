@@ -38,7 +38,6 @@ namespace eokas
 
         // ---- types / operators ----
         String gen_type(ast_node_type_ref_t* node);
-        String gen_func_type(ast_node_type_ref_t* node);
         String map_binary(ast_binary_oper_t op);
         String map_unary(ast_unary_oper_t op);
 
@@ -62,7 +61,7 @@ namespace eokas
         String gen_expr(ast_node_expr_t* node);
         String gen_func_lambda(ast_node_func_def_t* node);
         String gen_func_ref(ast_node_func_ref_t* node);
-        String gen_object_def(ast_node_object_def_t* node);
+        String gen_object_value(ast_node_object_value_t* node);
 
         // ---- helpers ----
         String gen_func_signature(const String& name, ast_node_func_def_t* fn);

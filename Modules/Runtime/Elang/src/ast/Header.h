@@ -12,14 +12,16 @@ namespace eokas
 		MODULE, IMPORT, EXPORT,
 
 		GENERIC_DEF, TYPE_REF,
-		
+
+		PROC_DEF,
         FUNC_DEF, FUNC_REF,
         SYMBOL_DEF, SYMBOL_REF,
 
         EXPR_TRINARY, EXPR_BINARY, EXPR_UNARY,
         LITERAL_INT, LITERAL_FLOAT, LITERAL_BOOL, LITERAL_STRING,
+        ARRAY_VALUE,
         ARRAY_REF,
-		OBJECT_DEF, OBJECT_REF,
+		OBJECT_VALUE, OBJECT_REF,
 
 		STRUCT_DEF, ENUM_DEF, SCHEMA_DEF, META_DEF,
 
@@ -71,11 +73,11 @@ namespace eokas
 	struct ast_node_import_t;
     struct ast_node_export_t;
 
-	struct ast_node_type_def_t;
 	struct ast_node_type_ref_t;
 	struct ast_node_expr_t;
 	struct ast_node_stmt_t;
 
+    struct ast_node_proc_def_t;
     struct ast_node_func_def_t;
     struct ast_node_func_ref_t;
 
@@ -91,8 +93,9 @@ namespace eokas
 	struct ast_node_literal_bool_t;
 	struct ast_node_literal_string_t;
 
+	struct ast_node_array_value_t;
 	struct ast_node_array_ref_t;
-	struct ast_node_object_def_t;
+	struct ast_node_object_value_t;
 	struct ast_node_object_ref_t;
 
 	struct ast_node_struct_def_t;

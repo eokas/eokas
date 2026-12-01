@@ -220,9 +220,14 @@ namespace eokas
         static bool equals(sema_type_t* a, sema_type_t* b);
 
         // Whether a value of type `from` may be assigned to a slot of type `to`
-        // under eokas rules (strict: no implicit numeric coercion). User struct
-        // Assign-contract is handled by the analyzer separately.
+        // (numeric widening within I/U/F family, struct -> schema uplift; see spec).
         static bool assignable(sema_type_t* to, sema_type_t* from);
+
+        // Symmetric compatibility for comparisons and binary numeric promotion.
+        static bool types_compatible(sema_type_t* a, sema_type_t* b);
+
+        // Wider of two primitive numeric types in the same I/U/F family, or nullptr.
+        static sema_type_t* common_numeric_type(sema_type_t* a, sema_type_t* b);
 
         // Human readable type name (for diagnostics).
         static String describe(sema_type_t* t);

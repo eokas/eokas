@@ -1,0 +1,11 @@
+{
+  "package": {
+    "name": "run-pkg",
+    "version": "0.1.0",
+    "lang": "eokas@1.0.0"
+  },
+  "modules": ["app.main"],
+  "bins": [
+    { "name": "run-pkg", "path": "Source/main.eokas", "module": "app.main" }
+  ]
+}

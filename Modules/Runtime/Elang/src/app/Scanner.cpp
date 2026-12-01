@@ -113,6 +113,21 @@ namespace eokas
     {
         return m_column;
     }
+
+    scanner_t::checkpoint_t scanner_t::checkpoint() const
+    {
+        return { m_position, m_current, m_token, m_look_ahead_token, m_line, m_column };
+    }
+
+    void scanner_t::restore(const checkpoint_t& cp)
+    {
+        m_position = cp.position;
+        m_current = cp.current;
+        m_token = cp.token;
+        m_look_ahead_token = cp.look_ahead_token;
+        m_line = cp.line;
+        m_column = cp.column;
+    }
     
     void scanner_t::scan()
     {
@@ -150,6 +165,8 @@ namespace eokas
                     else if (m_current == '*') // section comment
                     {
                         this->scan_section_comment();
+                        if (m_token.type == token_t::UNKNOWN)
+                            return;
                         break;
                     }
                     
@@ -270,18 +287,6 @@ namespace eokas
                 
                 case '.':
                     this->save_and_read_char();
-                    if (m_current == '.')
-                    {
-                        this->save_and_read_char();
-                        if (m_current == '.')
-                        {
-                            this->save_and_read_char();
-                            m_token.type = token_t::DOT3;
-                            return;
-                        }
-                        m_token.type = token_t::DOT2;
-                        return;
-                    }
                     m_token.type = token_t::DOT;
                     return;
                 
@@ -308,16 +313,6 @@ namespace eokas
                 case '@':
                     this->save_and_read_char();
                     m_token.type = token_t::AT;
-                    return;
-                
-                case '#':
-                    this->save_and_read_char();
-                    m_token.type = token_t::POUND;
-                    return;
-                
-                case '$':
-                    this->save_and_read_char();
-                    m_token.type = token_t::DOLLAR;
                     return;
                 
                 case '+':
@@ -389,7 +384,6 @@ namespace eokas
                     return;
                 
                 case '"':
-                case '\'':
                     this->scan_string(m_current);
                     return;
                 default:
@@ -415,6 +409,11 @@ namespace eokas
         if (m_current == 'b' || m_current == 'B') // bit
         {
             this->save_and_read_char();
+            if (m_current != '0' && m_current != '1')
+            {
+                m_token.type = token_t::UNKNOWN;
+                return;
+            }
             while (m_current == '0' || m_current == '1')
             {
                 this->save_and_read_char();
@@ -424,6 +423,11 @@ namespace eokas
         else if (m_current == 'x' || m_current == 'X') // hex
         {
             this->save_and_read_char();
+            if (!_ascil_is_hex(m_current))
+            {
+                m_token.type = token_t::UNKNOWN;
+                return;
+            }
             while (_ascil_is_hex(m_current))
             {
                 this->save_and_read_char();
@@ -488,7 +492,7 @@ namespace eokas
                 }
             }
             
-            if (m_current == 'f' || m_current == 'F' || m_current == 'd' || m_current == 'D')
+            if (m_current == 'f' || m_current == 'F')
             {
                 this->save_and_read_char();
                 is_float = true;
@@ -546,13 +550,15 @@ namespace eokas
                         this->save_char('\v');
                         this->read_char();
                         break;
-                    case 'x': // \xFF
+                    case 'x': // \xFF — validate form, keep "\xHH" in the token
                         this->read_char();
                         if (!_ascil_is_hex(m_current))
                         {
                             m_token.type = token_t::UNKNOWN;
                             return;
                         }
+                        this->save_char('\\');
+                        this->save_char('x');
                         this->save_and_read_char();
                         if (!_ascil_is_hex(m_current))
                         {
@@ -605,7 +611,7 @@ namespace eokas
             switch (m_current)
             {
                 case '\0':
-                    m_token.type = token_t::EOS;
+                    m_token.type = token_t::UNKNOWN;
                     return;
                 
                 case '\n':

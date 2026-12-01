@@ -187,6 +187,10 @@ namespace eokas
 
         sema_module_t* create_module(const String& name);
         sema_module_t* get_module(const String& name) const;
+        const std::map<String, sema_module_t*>& all_modules() const { return modules; }
+
+        // When non-empty, `main` in this logical module is the process entry.
+        String entryModulePath = "";
 
         // Looks up an exported value symbol in a previously analyzed module.
         sema_value_symbol_t* lookup_export_value(const String& moduleName, const String& symbol) const;

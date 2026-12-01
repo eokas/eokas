@@ -1,0 +1,17 @@
+{
+  "package": {
+    "name": "test-math",
+    "version": "0.1.0",
+    "lang": "eokas@1.0.0"
+  },
+  "modules": [
+    "eokas.math",
+    "eokas.math.vector",
+    "eokas.math.matrix",
+    "eokas.math.quat",
+    "app.main"
+  ],
+  "bins": [
+    { "name": "test-math", "path": "Source/main.eokas", "module": "app.main" }
+  ]
+}

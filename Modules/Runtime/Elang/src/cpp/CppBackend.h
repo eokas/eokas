@@ -4,6 +4,7 @@
 #include "../sema/SemaBackend.h"
 #include "../sema/SemaModule.h"
 #include <sstream>
+#include <vector>
 
 namespace eokas
 {
@@ -22,9 +23,16 @@ namespace eokas
         ~cpp_backend_t() override = default;
 
         String generate(sema_module_t* module) override;
+        String generate_program(const std::vector<sema_module_t*>& modules);
         const String& error() const override { return m_error; }
 
     private:
+        void emit_preamble();
+        void emit_runtime_begin();
+        void emit_runtime_end();
+        void emit_host_main();
+        bool emit_module(sema_module_t* module);
+
         // ---- declarations ----
         bool gen_decl(sema_decl_t* decl);
         bool gen_struct(sema_type_struct_t* type);
@@ -36,7 +44,7 @@ namespace eokas
 
         // ---- types ----
         String gen_type(sema_type_t* type);
-        String gen_func_signature(const String& name, sema_func_t* func);
+        String gen_func_signature(const String& name, sema_func_t* func, bool isMethod = false);
         bool gen_func_body(sema_func_t* func);
 
         // ---- statements ----
@@ -56,7 +64,7 @@ namespace eokas
         String gen_expr(sema_expr_t* expr);
         String gen_func_lambda(sema_func_t* func);
         String gen_func_ref(sema_expr_func_ref_t* expr);
-        String gen_object_def(sema_expr_object_def_t* expr);
+        String gen_object_value(sema_expr_object_value_t* expr);
         String gen_literal_string(const String& raw);
 
         // ---- operators ----
@@ -73,6 +81,7 @@ namespace eokas
         int m_indent = 0;
         String m_error = "";
         sema_module_t* m_module = nullptr;
+        bool m_hasEntry = false;
     };
 }
 

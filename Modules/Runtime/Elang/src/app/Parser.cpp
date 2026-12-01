@@ -4,6 +4,34 @@
 
 namespace eokas {
 
+	namespace {
+		int hex_nibble(char c) {
+			if(c >= '0' && c <= '9') return c - '0';
+			if(c >= 'A' && c <= 'F') return c - 'A' + 10;
+			if(c >= 'a' && c <= 'f') return c - 'a' + 10;
+			return -1;
+		}
+
+		String decode_x_escapes(const String& raw) {
+			String out;
+			const size_t n = raw.length();
+			for(size_t i = 0; i < n; ) {
+				if(i + 3 < n && raw.at(i) == '\\' && raw.at(i + 1) == 'x') {
+					const int hi = hex_nibble(raw.at(i + 2));
+					const int lo = hex_nibble(raw.at(i + 3));
+					if(hi >= 0 && lo >= 0) {
+						out.append(static_cast<char>((hi << 4) | lo));
+						i += 4;
+						continue;
+					}
+				}
+				out.append(raw.at(i));
+				i += 1;
+			}
+			return out;
+		}
+	}
+
 	parser_t::parser_t()
 		: scanner(new scanner_t())
 		, factory(new ast_factory_t())
@@ -65,6 +93,8 @@ namespace eokas {
 				return dynamic_cast<ast_node_meta_def_t*>(node)->name;
 			case ast_category_t::SYMBOL_DEF:
 				return dynamic_cast<ast_node_symbol_def_t*>(node)->name;
+			case ast_category_t::PROC_DEF:
+				return dynamic_cast<ast_node_proc_def_t*>(node)->name;
 			case ast_category_t::FUNC_DEF:
 				return dynamic_cast<ast_node_func_def_t*>(node)->name;
 			default:
@@ -80,7 +110,6 @@ namespace eokas {
 		this->next_token();
 
 		while(this->check_token(token_t::DOT, false)) {
-			this->next_token();
 			if(!this->check_token(token_t::ID, true, false))
 				return "";
 			path = path + "." + this->token().value;
@@ -90,34 +119,11 @@ namespace eokas {
 		return path;
 	}
 
-	bool parser_t::parse_type_params(std::vector<String>& out) {
-		out.clear();
+	bool parser_t::parse_generic_defs(ast_node_t* p, std::vector<ast_node_generic_def_t*>& out) {
 		if(!this->check_token(token_t::LT, false))
 			return true;
 
-		this->next_token();
 		do {
-			if(!this->check_token(token_t::ID, true, false))
-				return false;
-			out.push_back(this->token().value);
-			this->next_token();
-		} while(this->check_token(token_t::COMMA, false));
-
-		if(!this->check_token(token_t::GT))
-			return false;
-
-		return true;
-	}
-
-	bool parser_t::parse_generic_defs(ast_node_t* p, std::vector<ast_node_generic_def_t*>& out, bool allowConstraints) {
-		if(!this->check_token(token_t::LT, false))
-			return true;
-
-		this->next_token();
-		do {
-			if(!out.empty() && !this->check_token(token_t::COMMA))
-				return false;
-
 			if(!this->check_token(token_t::ID, true, false))
 				return false;
 
@@ -125,8 +131,7 @@ namespace eokas {
 			gd->name = this->token().value;
 			this->next_token();
 
-			if(allowConstraints && this->check_token(token_t::COLON, false)) {
-				this->next_token();
+			if(this->check_token(token_t::COLON, false)) {
 				auto* constraint = this->parse_type(p);
 				if(constraint == nullptr)
 					return false;
@@ -147,7 +152,6 @@ namespace eokas {
 		if(!this->check_token(token_t::COLON, false))
 			return true;
 
-		this->next_token();
 		do {
 			auto* schema = this->parse_type(p);
 			if(schema == nullptr)
@@ -163,11 +167,7 @@ namespace eokas {
 		if(!this->check_token(token_t::LT, false))
 			return true;
 
-		this->next_token();
 		do {
-			if(!out.empty() && !this->check_token(token_t::COMMA))
-				return false;
-
 			auto* arg = this->parse_type(p);
 			if(arg == nullptr)
 				return false;
@@ -190,7 +190,6 @@ namespace eokas {
 			return nullptr;
 
 		auto* module = factory->create<ast_node_module_t>(nullptr);
-		module->entry = factory->create<ast_node_func_def_t>(module);
 
 		module->name = this->parse_dotted_path();
 		if(module->name.isEmpty())
@@ -200,8 +199,8 @@ namespace eokas {
 
 		while(this->token().type != token_t::EOS) {
 			if(this->check_token(token_t::RCB, false)) {
-				this->next_token();
-				this->check_token(token_t::SEMICOLON, false);
+				if(!this->check_token(token_t::SEMICOLON))
+					return nullptr;
 				break;
 			}
 
@@ -239,13 +238,17 @@ namespace eokas {
 					}
 					module->exports.insert(std::make_pair(key, _export));
 					if(decl != nullptr)
-						module->entry->func_body.push_back(reinterpret_cast<ast_node_stmt_t*>(decl));
+						module->items.push_back(decl);
 				} break;
 				default: {
-					ast_node_stmt_t* stmt = this->parse_stmt(module->entry);
-					if(stmt == nullptr)
+					ast_node_t* item = this->parse_exportable_decl(module);
+					if(item == nullptr)
 						return nullptr;
-					module->entry->func_body.push_back(stmt);
+					if(item->category == ast_category_t::SYMBOL_DEF) {
+						if(!this->check_token(token_t::SEMICOLON))
+							return nullptr;
+					}
+					module->items.push_back(item);
 				} break;
 			}
 		}
@@ -268,13 +271,11 @@ namespace eokas {
 		this->next_token();
 
 		if(this->check_token(token_t::ASSIGN, false)) {
-			this->next_token();
 			node->alias = first;
 			node->target = this->parse_dotted_path();
 		} else {
 			node->target = first;
 			while(this->check_token(token_t::DOT, false)) {
-				this->next_token();
 				if(!this->check_token(token_t::ID, true, false))
 					return nullptr;
 				node->target = node->target + "." + this->token().value;
@@ -365,6 +366,9 @@ namespace eokas {
 			case token_t::META:
 				node = this->parse_stmt_meta_def(p);
 			break;
+			case token_t::PROC:
+				node = this->parse_proc_def(p);
+			break;
 			case token_t::FUNC: {
 				auto* func = this->parse_named_func_def(p);
 				node = func;
@@ -386,52 +390,6 @@ namespace eokas {
 	}
 
 	ast_node_type_ref_t* parser_t::parse_type(ast_node_t* p) {
-		if(this->check_token(token_t::FUNC, false)) {
-			this->next_token();
-
-			auto* node = factory->create<ast_node_type_ref_t>(p);
-			node->name = "func";
-
-			if(!this->parse_generic_defs(p, node->generic_defs, true))
-				return nullptr;
-
-			if(!this->check_token(token_t::LRB))
-				return nullptr;
-
-			do {
-				if(this->token().type == token_t::RRB)
-					break;
-
-				if(!this->check_token(token_t::VAR, false, false) && !this->check_token(token_t::VAL, false, false))
-					return nullptr;
-				this->next_token();
-
-				if(!this->check_token(token_t::ID, true, false))
-					return nullptr;
-				this->next_token();
-
-				if(!this->check_token(token_t::COLON))
-					return nullptr;
-
-				auto* argType = this->parse_type(node);
-				if(argType == nullptr)
-					return nullptr;
-				node->func_args.push_back(argType);
-			} while(this->check_token(token_t::COMMA, false));
-
-			if(!this->check_token(token_t::RRB))
-				return nullptr;
-
-			if(!this->check_token(token_t::ARROW))
-				return nullptr;
-
-			node->func_ret = this->parse_type(node);
-			if(node->func_ret == nullptr)
-				return nullptr;
-
-			return node;
-		}
-
 		if(!this->check_token(token_t::ID, true, false))
 			return nullptr;
 
@@ -444,6 +402,15 @@ namespace eokas {
 			return nullptr;
 
 		return node;
+	}
+
+	ast_node_type_ref_t* parser_t::parse_return_type(ast_node_t* p) {
+		if(this->check_token(token_t::VOID, false)) {
+			auto* node = factory->create<ast_node_type_ref_t>(p);
+			node->name = "void";
+			return node;
+		}
+		return this->parse_type(p);
 	}
 
 	ast_node_expr_t* parser_t::parse_expr(ast_node_t* p) {
@@ -516,8 +483,18 @@ namespace eokas {
 
 	ast_node_expr_t* parser_t::parse_expr_unary(ast_node_t* p) {
 		ast_unary_oper_t oper = this->check_unary_oper(false, true);
-		ast_node_expr_t* right = nullptr;
+		if(oper != ast_unary_oper_t::UNKNOWN) {
+			ast_node_expr_t* right = this->parse_expr_unary(p);
+			if(right == nullptr)
+				return nullptr;
+			auto* unary = factory->create<ast_node_expr_unary_t>(p);
+			unary->op = oper;
+			unary->right = right;
+			right->parent = unary;
+			return unary;
+		}
 
+		ast_node_expr_t* right = nullptr;
 		token_t& token = this->token();
 		switch(token.type) {
 			case token_t::INT_B:
@@ -549,14 +526,7 @@ namespace eokas {
 			return nullptr;
 		}
 
-		if(oper == ast_unary_oper_t::UNKNOWN)
-			return right;
-
-		auto* unary = factory->create<ast_node_expr_unary_t>(p);
-		unary->op = oper;
-		unary->right = right;
-		right->parent = unary;
-		return unary;
+		return right;
 	}
 
 	ast_node_expr_t* parser_t::parse_expr_suffixed(ast_node_t* p) {
@@ -599,40 +569,42 @@ namespace eokas {
 			return expr;
 		}
 
-		if(this->check_token(token_t::SELF, false) || this->check_token(token_t::THIS, false)) {
+		if(this->token().type == token_t::SELF || this->token().type == token_t::THIS) {
 			auto* node = factory->create<ast_node_symbol_ref_t>(p);
 			node->name = this->token().value;
 			this->next_token();
 			return node;
 		}
 
-		if(this->check_token(token_t::ID, false)) {
+		if(this->token().type == token_t::ID) {
 			String typeName = this->token().value;
 			this->next_token();
 
-			if(this->check_token(token_t::LCB, false)) {
+			if(this->check_token(token_t::LCB, false, false)) {
+				if(typeName == "Array") {
+					this->error("array value requires Array<T>{...}.");
+					return nullptr;
+				}
 				auto* typeNode = factory->create<ast_node_type_ref_t>(p);
 				typeNode->name = typeName;
-				return this->parse_object_def(p, typeNode);
+				return this->parse_brace_value(p, typeNode);
 			}
 
-			if(this->check_token(token_t::LT, false)) {
+			if(this->check_token(token_t::LT, false, false)) {
+				auto cp = scanner->checkpoint();
+				String savedErr = errormsg;
 				auto* typeNode = factory->create<ast_node_type_ref_t>(p);
 				typeNode->name = typeName;
-				if(!this->parse_generic_type_args(p, typeNode->type_args))
-					return nullptr;
-
-				if(this->check_token(token_t::LCB, false))
-					return this->parse_object_def(p, typeNode);
-
-				if(this->check_token(token_t::LRB, false)) {
+				if(this->parse_generic_type_args(p, typeNode->type_args)
+				   && (this->token().type == token_t::LCB || this->token().type == token_t::LRB)) {
+					if(this->token().type == token_t::LCB)
+						return this->parse_brace_value(p, typeNode);
 					auto* sym = factory->create<ast_node_symbol_ref_t>(p);
 					sym->name = typeName;
 					return this->parse_func_call(p, sym, typeNode->type_args);
 				}
-
-				this->error_token_unexpected();
-				return nullptr;
+				scanner->restore(cp);
+				errormsg = savedErr;
 			}
 
 			auto* node = factory->create<ast_node_symbol_ref_t>(p);
@@ -677,7 +649,15 @@ namespace eokas {
 			return nullptr;
 		}
 		auto* node = factory->create<ast_node_literal_float_t>(p);
-		node->value = String::stringToValue<f32_t>(this->token().value);
+		String lex = this->token().value;
+		if(!lex.isEmpty()) {
+			char last = lex.at(lex.length() - 1);
+			if(last == 'f' || last == 'F') {
+				node->is_f32 = true;
+				lex = lex.substr(0, lex.length() - 1);
+			}
+		}
+		node->value = String::stringToValue<f64_t>(lex);
 		this->next_token();
 		return node;
 	}
@@ -699,13 +679,32 @@ namespace eokas {
 			return nullptr;
 		}
 		auto* node = factory->create<ast_node_literal_string_t>(p);
-		node->value = this->token().value;
+		node->value = decode_x_escapes(this->token().value);
 		this->next_token();
 		return node;
 	}
 
-	ast_node_func_def_t* parser_t::parse_named_func_def(ast_node_t* p) {
-		return dynamic_cast<ast_node_func_def_t*>(this->parse_func_def(p, true));
+	ast_node_proc_def_t* parser_t::parse_proc_def(ast_node_t* p) {
+		if(!this->check_token(token_t::PROC))
+			return nullptr;
+
+		auto* node = factory->create<ast_node_proc_def_t>(p);
+		if(!this->check_token(token_t::ID, true, false))
+			return nullptr;
+		node->name = this->token().value;
+		this->next_token();
+		if(!this->parse_generic_defs(p, node->generic_defs))
+			return nullptr;
+		if(!this->parse_value_params(node, node->params))
+			return nullptr;
+		if(!this->check_token(token_t::ARROW))
+			return nullptr;
+		node->ret = this->parse_return_type(node);
+		if(node->ret == nullptr)
+			return nullptr;
+		if(!this->check_token(token_t::SEMICOLON))
+			return nullptr;
+		return node;
 	}
 
 	ast_node_expr_t* parser_t::parse_func_def(ast_node_t* p, bool require_body) {
@@ -714,7 +713,7 @@ namespace eokas {
 
 		auto* node = factory->create<ast_node_func_def_t>(p);
 
-		if(this->check_token(token_t::ID, false)) {
+		if(this->token().type == token_t::ID) {
 			token_t& ahead = this->look_ahead_token();
 			if(ahead.type == token_t::LT || ahead.type == token_t::LRB) {
 				node->name = this->token().value;
@@ -722,23 +721,23 @@ namespace eokas {
 			}
 		}
 
-		if(!this->parse_generic_defs(p, node->generic_defs, false))
+		if(!this->parse_generic_defs(p, node->generic_defs))
 			return nullptr;
 
-		if(!this->parse_func_params(node))
+		if(!this->parse_value_params(node, node->func_args))
 			return nullptr;
 
 		if(!this->check_token(token_t::ARROW))
 			return nullptr;
 
-		node->func_ret = this->parse_type(node);
+		node->func_ret = this->parse_return_type(node);
 		if(node->func_ret == nullptr)
 			return nullptr;
 
 		if(require_body) {
 			if(!this->parse_func_body(node))
 				return nullptr;
-		} else if(this->check_token(token_t::LCB, false)) {
+		} else if(this->check_token(token_t::LCB, false, false)) {
 			if(!this->parse_func_body(node))
 				return nullptr;
 		}
@@ -746,7 +745,11 @@ namespace eokas {
 		return node;
 	}
 
-	bool parser_t::parse_func_params(ast_node_func_def_t* node) {
+	ast_node_func_def_t* parser_t::parse_named_func_def(ast_node_t* p) {
+		return dynamic_cast<ast_node_func_def_t*>(this->parse_func_def(p, true));
+	}
+
+	bool parser_t::parse_value_params(ast_node_t* parent, std::vector<ast_node_symbol_def_t*>& out) {
 		if(!this->check_token(token_t::LRB))
 			return false;
 
@@ -766,7 +769,7 @@ namespace eokas {
 			if(!this->check_token(token_t::ID, true, false))
 				return false;
 			const String name = this->token().value;
-			for(auto* existing : node->func_args) {
+			for(auto* existing : out) {
 				if(existing != nullptr && existing->name == name) {
 					this->error_token_unexpected();
 					return false;
@@ -777,21 +780,18 @@ namespace eokas {
 			if(!this->check_token(token_t::COLON))
 				return false;
 
-			ast_node_type_ref_t* type = this->parse_type(node);
+			ast_node_type_ref_t* type = this->parse_type(parent);
 			if(type == nullptr)
 				return false;
 
-			auto* arg = factory->create<ast_node_symbol_def_t>(node);
+			auto* arg = factory->create<ast_node_symbol_def_t>(parent);
 			arg->name = name;
 			arg->type = type;
 			arg->variable = isVar;
-			node->func_args.push_back(arg);
+			out.push_back(arg);
 		} while(this->check_token(token_t::COMMA, false));
 
-		if(!this->check_token(token_t::RRB))
-			return false;
-
-		return true;
+		return this->check_token(token_t::RRB);
 	}
 
 	bool parser_t::parse_func_body(ast_node_func_def_t* node) {
@@ -812,7 +812,7 @@ namespace eokas {
 		auto* node = factory->create<ast_node_func_ref_t>(p);
 		node->type_args = typeArgs;
 
-		if(node->type_args.empty() && this->check_token(token_t::LT, false)) {
+		if(node->type_args.empty() && this->check_token(token_t::LT, false, false)) {
 			if(!this->parse_generic_type_args(p, node->type_args))
 				return nullptr;
 		}
@@ -835,8 +835,54 @@ namespace eokas {
 		return node;
 	}
 
-	ast_node_expr_t* parser_t::parse_object_def(ast_node_t* p, ast_node_type_ref_t* type) {
-		auto* node = factory->create<ast_node_object_def_t>(p);
+	ast_node_expr_t* parser_t::parse_brace_value(ast_node_t* p, ast_node_type_ref_t* type) {
+		auto cp = scanner->checkpoint();
+		String savedErr = errormsg;
+		this->next_token();
+		bool empty = this->token().type == token_t::RCB;
+		bool isStruct = false;
+		if(this->token().type == token_t::ID)
+			isStruct = this->look_ahead_token().type == token_t::ASSIGN;
+		scanner->restore(cp);
+		errormsg = savedErr;
+
+		if(type->name == "Array") {
+			if(type->type_args.empty()) {
+				this->error("array value requires Array<T>{...}.");
+				return nullptr;
+			}
+			if(isStruct) {
+				this->error("array value cannot use field = expr.");
+				return nullptr;
+			}
+			return this->parse_array_value(p, type);
+		}
+		if(isStruct || empty)
+			return this->parse_object_value(p, type);
+		return this->parse_array_value(p, type);
+	}
+
+	ast_node_expr_t* parser_t::parse_array_value(ast_node_t* p, ast_node_type_ref_t* type) {
+		auto* node = factory->create<ast_node_array_value_t>(p);
+		node->type = type;
+		type->parent = node;
+		if(!this->check_token(token_t::LCB))
+			return nullptr;
+		do {
+			if(this->token().type == token_t::RCB)
+				break;
+			ast_node_expr_t* elem = this->parse_expr(node);
+			if(elem == nullptr)
+				return nullptr;
+			node->elements.push_back(elem);
+		} while(this->check_token(token_t::COMMA, false));
+		if(!this->check_token(token_t::RCB))
+			return nullptr;
+		return node;
+	}
+
+	ast_node_expr_t* parser_t::parse_object_value(ast_node_t* p, ast_node_type_ref_t* type) {
+		auto* node = factory->create<ast_node_object_value_t>(p);
 		node->type = type;
 		type->parent = node;
 
@@ -856,14 +902,14 @@ namespace eokas {
 		return node;
 	}
 
-	bool parser_t::parse_object_field(ast_node_object_def_t* node) {
+	bool parser_t::parse_object_field(ast_node_object_value_t* node) {
 		if(!this->check_token(token_t::ID, true, false))
 			return false;
 
 		const String key = this->token().value;
 		this->next_token();
 
-		if(!this->check_token(token_t::ASSIGN, false) && !this->check_token(token_t::COLON, false))
+		if(!this->check_token(token_t::ASSIGN))
 			return false;
 
 		ast_node_expr_t* expr = this->parse_expr(node);
@@ -921,7 +967,6 @@ namespace eokas {
 		this->next_token();
 
 		if(this->check_token(token_t::LRB, false)) {
-			this->next_token();
 			while(!this->check_token(token_t::RRB, false)) {
 				if(!node->args.empty() && !this->check_token(token_t::COMMA))
 					return nullptr;
@@ -946,7 +991,7 @@ namespace eokas {
 
 	bool parser_t::parse_annotations(ast_node_t* p, std::vector<ast_node_annotation_t*>& out) {
 		out.clear();
-		while(this->check_token(token_t::AT, false)) {
+		while(this->check_token(token_t::AT, false, false)) {
 			auto* ann = this->parse_annotation(p);
 			if(ann == nullptr)
 				return false;
@@ -964,24 +1009,6 @@ namespace eokas {
 		bool semicolon = false;
 
 		switch(this->token().type) {
-			case token_t::MODULE:
-				this->error("nested module definition is not allowed.");
-				return nullptr;
-			case token_t::STRUCT:
-				stmt = reinterpret_cast<ast_node_stmt_t*>(this->parse_stmt_struct_def(p));
-			break;
-			case token_t::ENUM:
-				stmt = reinterpret_cast<ast_node_stmt_t*>(this->parse_stmt_enum_def(p));
-			break;
-			case token_t::SCHEMA:
-				stmt = reinterpret_cast<ast_node_stmt_t*>(this->parse_stmt_schema_def(p));
-			break;
-			case token_t::META:
-				stmt = reinterpret_cast<ast_node_stmt_t*>(this->parse_stmt_meta_def(p));
-			break;
-			case token_t::FUNC:
-				stmt = reinterpret_cast<ast_node_stmt_t*>(this->parse_named_func_def(p));
-			break;
 			case token_t::VAR:
 			case token_t::VAL:
 				stmt = this->parse_stmt_symbol_def(p);
@@ -1044,7 +1071,7 @@ namespace eokas {
 		node->name = this->token().value;
 		this->next_token();
 
-		if(!this->parse_type_params(node->typeParams))
+		if(!this->parse_generic_defs(p, node->generic_defs))
 			return nullptr;
 
 		if(!this->parse_schema_clause(p, node->schemas))
@@ -1053,24 +1080,23 @@ namespace eokas {
 		if(!this->check_token(token_t::LCB))
 			return nullptr;
 
-		do {
-			if(this->token().type == token_t::RCB)
-				break;
-
+		while(this->token().type != token_t::RCB) {
 			if(this->token().type == token_t::FUNC) {
 				auto* method = this->parse_func_def(node, true);
 				if(method == nullptr)
 					return nullptr;
 				node->methods.push_back(dynamic_cast<ast_node_func_def_t*>(method));
-			} else if(!this->parse_stmt_struct_member(node)) {
-				return nullptr;
+			} else {
+				if(!this->parse_stmt_struct_member(node))
+					return nullptr;
+				if(!this->check_token(token_t::SEMICOLON))
+					return nullptr;
 			}
-		} while(this->check_token(token_t::SEMICOLON, false));
+		}
 
 		if(!this->check_token(token_t::RCB))
 			return nullptr;
 
-		this->check_token(token_t::SEMICOLON, false);
 		return node;
 	}
 
@@ -1164,7 +1190,6 @@ namespace eokas {
 		if(!this->check_token(token_t::RCB))
 			return nullptr;
 
-		this->check_token(token_t::SEMICOLON, false);
 		return node;
 	}
 
@@ -1179,7 +1204,7 @@ namespace eokas {
 		node->name = this->token().value;
 		this->next_token();
 
-		if(!this->parse_type_params(node->typeParams))
+		if(!this->parse_generic_defs(p, node->generic_defs))
 			return nullptr;
 
 		if(!this->parse_schema_clause(p, node->bases))
@@ -1188,74 +1213,31 @@ namespace eokas {
 		if(!this->check_token(token_t::LCB))
 			return nullptr;
 
-		do {
-			if(this->token().type == token_t::RCB)
-				break;
+		while(this->token().type != token_t::RCB) {
 			if(!this->parse_stmt_schema_member(node))
 				return nullptr;
-		} while(this->check_token(token_t::SEMICOLON, false));
+		}
 
 		if(!this->check_token(token_t::RCB))
 			return nullptr;
 
-		this->check_token(token_t::SEMICOLON, false);
 		return node;
 	}
 
 	bool parser_t::parse_stmt_schema_member(ast_node_schema_def_t* p) {
-		if(this->check_token(token_t::FUNC, false)) {
-			auto* method = this->parse_func_def(p, false);
-			if(method == nullptr)
-				return false;
-			if(!this->check_token(token_t::SEMICOLON))
-				return false;
-			p->methods.push_back(dynamic_cast<ast_node_func_def_t*>(method));
-			return true;
-		}
-
-		bool isConst = false;
-		switch(this->token().type) {
-			case token_t::VAL:
-				isConst = true;
-				this->next_token();
-			break;
-			case token_t::VAR:
-				isConst = false;
-				this->next_token();
-			break;
-			default:
-				return false;
-		}
-
-		if(!this->check_token(token_t::ID, true, false))
-			return false;
-
-		const String& name = this->token().value;
-		auto* node = p->addMember(name);
-		if(node == nullptr) {
+		if(!this->check_token(token_t::FUNC, false, false)) {
 			this->error_token_unexpected();
 			return false;
 		}
-		this->next_token();
-
-		if(!this->check_token(token_t::COLON))
+		auto* method = this->parse_func_def(p, false);
+		if(method == nullptr)
 			return false;
-
-		node->type = this->parse_type(p);
-		if(node->type == nullptr)
-			return false;
-
-		node->isConst = isConst;
-
-		if(this->check_token(token_t::ASSIGN, false)) {
-			node->value = this->parse_expr(p);
-			if(node->value == nullptr)
+		auto* fn = dynamic_cast<ast_node_func_def_t*>(method);
+		if(fn->func_body.empty()) {
+			if(!this->check_token(token_t::SEMICOLON))
 				return false;
 		}
-
-		if(!this->check_token(token_t::SEMICOLON))
-			return false;
-
+		p->methods.push_back(fn);
 		return true;
 	}
 
@@ -1273,22 +1255,21 @@ namespace eokas {
 		if(!this->check_token(token_t::LCB))
 			return nullptr;
 
-		do {
-			if(this->token().type == token_t::RCB)
-				break;
+		while(this->token().type != token_t::RCB) {
 			if(!this->parse_stmt_meta_field(node))
 				return nullptr;
-		} while(this->check_token(token_t::SEMICOLON, false));
+			if(!this->check_token(token_t::SEMICOLON))
+				return nullptr;
+		}
 
 		if(!this->check_token(token_t::RCB))
 			return nullptr;
 
-		this->check_token(token_t::SEMICOLON, false);
 		return node;
 	}
 
 	bool parser_t::parse_stmt_meta_field(ast_node_meta_def_t* p) {
-		if(!this->check_token(token_t::VAL))
+		if(!this->check_token(token_t::VAR))
 			return false;
 
 		if(!this->check_token(token_t::ID, true, false))
@@ -1492,9 +1473,9 @@ namespace eokas {
 		if(!this->check_token(token_t::LCB))
 			return nullptr;
 
+		bool hasDefault = false;
 		while(!this->check_token(token_t::RCB, false)) {
 			if(this->check_token(token_t::CASE, false)) {
-				this->next_token();
 				ast_node_switch_t::case_t switchCase;
 				switchCase.value = this->parse_expr(node);
 				if(switchCase.value == nullptr)
@@ -1514,11 +1495,17 @@ namespace eokas {
 
 				node->cases.push_back(switchCase);
 			} else if(this->check_token(token_t::DEFAULT, false)) {
-				this->next_token();
+				if(hasDefault) {
+					this->error("duplicate default in switch.");
+					return nullptr;
+				}
+				hasDefault = true;
 				if(!this->check_token(token_t::COLON))
 					return nullptr;
 
-				while(this->token().type != token_t::RCB) {
+				while(this->token().type != token_t::CASE
+					&& this->token().type != token_t::DEFAULT
+					&& this->token().type != token_t::RCB) {
 					auto* stmt = this->parse_stmt(node);
 					if(stmt == nullptr)
 						return nullptr;
@@ -1717,6 +1704,8 @@ namespace eokas {
 		const char* value = token.value.cstr();
 		if(token.type == token_t::EOS)
 			this->error("Unexpected eos");
+		else if(token.type == token_t::UNKNOWN)
+			this->error("Lexical error '%s'", value);
 		else
 			this->error("Unexpected token '%s'", value);
 	}

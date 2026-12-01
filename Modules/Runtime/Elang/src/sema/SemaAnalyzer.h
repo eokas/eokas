@@ -47,6 +47,8 @@ namespace eokas
         void complete_schema(sema_type_schema_t* type);
         sema_func_t* analyze_func_signature(ast_node_func_def_t* node, const String& name, bool asMain, sema_scope_t* scope);
         void analyze_func_body(sema_func_t* func);
+        bool matches_entry_signature(sema_func_t* func) const;
+        void apply_entry_function(sema_func_t* func);
 
         // ---- statements ----
         sema_stmt_t* analyze_stmt(ast_node_stmt_t* node, sema_scope_t* scope);
@@ -69,7 +71,8 @@ namespace eokas
         sema_expr_t* analyze_func_ref(ast_node_func_ref_t* node, sema_scope_t* scope);
         sema_expr_t* analyze_func_def(ast_node_func_def_t* node, sema_scope_t* scope);
         sema_expr_t* analyze_array_ref(ast_node_array_ref_t* node, sema_scope_t* scope);
-        sema_expr_t* analyze_object_def(ast_node_object_def_t* node, sema_scope_t* scope);
+        sema_expr_t* analyze_array_value(ast_node_array_value_t* node, sema_scope_t* scope);
+        sema_expr_t* analyze_object_value(ast_node_object_value_t* node, sema_scope_t* scope);
         sema_expr_t* analyze_object_ref(ast_node_object_ref_t* node, sema_scope_t* scope);
 
         // ---- operator typing ----
@@ -112,6 +115,7 @@ namespace eokas
         std::vector<std::pair<ast_node_func_def_t*, String>> pendingFuncs = {};
         std::vector<ast_node_symbol_def_t*> pendingGlobals = {};
         std::vector<ast_node_meta_def_t*> pendingMetas = {};
+        std::vector<ast_node_proc_def_t*> pendingProcs = {};
         std::vector<sema_func_t*> pendingMethods = {};
 
         std::map<String, String> importAliases = {};

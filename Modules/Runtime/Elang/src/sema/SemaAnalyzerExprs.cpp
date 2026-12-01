@@ -4,10 +4,26 @@ namespace eokas
 {
     namespace
     {
-        // Combines two numeric operand types under literal-flexibility rules.
-        // Returns the resulting concrete numeric type, or nullptr on mismatch.
-        sema_type_t* numeric_combine(sema_type_registry_t* reg,
-                                     sema_expr_t* l, sema_expr_t* r)
+        sema_type_t* numeric_combine_literals(sema_type_registry_t* reg,
+                                              sema_expr_t* l, sema_expr_t* r,
+                                              sema_type_t* lt, sema_type_t* rt,
+                                              bool ll, bool rl)
+        {
+            if (ll && rl)
+            {
+                bool anyFloat = (l->kind == sema_expr_kind_t::LITERAL_FLOAT) || (r->kind == sema_expr_kind_t::LITERAL_FLOAT);
+                return anyFloat ? (sema_type_t*) reg->type_f64() : (sema_type_t*) reg->type_i32();
+            }
+            if (ll && !rl)
+                return rt;
+            if (!ll && rl)
+                return lt;
+            return nullptr;
+        }
+
+        // Widening combine for + - * / and compatible checks.
+        sema_type_t* numeric_combine_widen(sema_type_registry_t* reg,
+                                             sema_expr_t* l, sema_expr_t* r)
         {
             sema_type_t* lt = l->type;
             sema_type_t* rt = r->type;
@@ -19,16 +35,35 @@ namespace eokas
             if (!lt->is_numeric() || !rt->is_numeric())
                 return nullptr;
 
-            if (ll && rl)
+            if (ll || rl)
             {
-                bool anyFloat = (l->kind == sema_expr_kind_t::LITERAL_FLOAT) || (r->kind == sema_expr_kind_t::LITERAL_FLOAT);
-                return anyFloat ? (sema_type_t*) reg->type_f64() : (sema_type_t*) reg->type_i32();
+                sema_type_t* lit = numeric_combine_literals(reg, l, r, lt, rt, ll, rl);
+                if (lit != nullptr)
+                    return lit;
             }
+            return sema_type_registry_t::common_numeric_type(lt, rt);
+        }
+
+        // Exact integer type match for %, bitwise, and shift (literals may adapt).
+        sema_type_t* numeric_combine_exact_integer(sema_type_registry_t* reg,
+                                                    sema_expr_t* l, sema_expr_t* r)
+        {
+            sema_type_t* lt = l->type;
+            sema_type_t* rt = r->type;
+            bool ll = l->kind == sema_expr_kind_t::LITERAL_INT;
+            bool rl = r->kind == sema_expr_kind_t::LITERAL_INT;
+
+            if (lt == nullptr || rt == nullptr)
+                return nullptr;
+            if (!lt->is_integer() || !rt->is_integer())
+                return nullptr;
+
+            if (ll && rl)
+                return (sema_type_t*) reg->type_i32();
             if (ll && !rl)
-                return rt; // literal adapts to the concrete operand
+                return rt;
             if (!ll && rl)
                 return lt;
-            // both concrete: require exact match (no implicit coercion)
             return sema_type_registry_t::equals(lt, rt) ? lt : nullptr;
         }
     }
@@ -61,8 +96,9 @@ namespace eokas
             case ast_category_t::LITERAL_FLOAT:
             {
                 auto* lit = module->new_expr<sema_expr_literal_float_t>();
-                lit->value = static_cast<ast_node_literal_float_t*>(node)->value;
-                lit->type = registry->type_f64();
+                auto* n = static_cast<ast_node_literal_float_t*>(node);
+                lit->value = n->value;
+                lit->type = n->is_f32 ? registry->type_f32() : registry->type_f64();
                 return lit;
             }
             case ast_category_t::LITERAL_BOOL:
@@ -85,10 +121,12 @@ namespace eokas
                 return this->analyze_func_ref(static_cast<ast_node_func_ref_t*>(node), scope);
             case ast_category_t::FUNC_DEF:
                 return this->analyze_func_def(static_cast<ast_node_func_def_t*>(node), scope);
+            case ast_category_t::ARRAY_VALUE:
+                return this->analyze_array_value(static_cast<ast_node_array_value_t*>(node), scope);
             case ast_category_t::ARRAY_REF:
                 return this->analyze_array_ref(static_cast<ast_node_array_ref_t*>(node), scope);
-            case ast_category_t::OBJECT_DEF:
-                return this->analyze_object_def(static_cast<ast_node_object_def_t*>(node), scope);
+            case ast_category_t::OBJECT_VALUE:
+                return this->analyze_object_value(static_cast<ast_node_object_value_t*>(node), scope);
             case ast_category_t::OBJECT_REF:
                 return this->analyze_object_ref(static_cast<ast_node_object_ref_t*>(node), scope);
             default:
@@ -291,9 +329,18 @@ namespace eokas
         return out;
     }
 
-    sema_expr_t* sema_analyzer_t::analyze_object_def(ast_node_object_def_t* node, sema_scope_t* scope)
+    sema_expr_t* sema_analyzer_t::analyze_array_value(ast_node_array_value_t* node, sema_scope_t* scope)
     {
-        auto* out = module->new_expr<sema_expr_object_def_t>();
+        auto* out = module->new_expr<sema_expr_array_value_t>();
+        out->type = node->type != nullptr ? this->resolve_type(node->type, scope) : registry->type_error();
+        for (auto* e : node->elements)
+            out->elements.push_back(this->analyze_expr(e, scope));
+        return out;
+    }
+
+    sema_expr_t* sema_analyzer_t::analyze_object_value(ast_node_object_value_t* node, sema_scope_t* scope)
+    {
+        auto* out = module->new_expr<sema_expr_object_value_t>();
 
         sema_type_t* type = node->type != nullptr ? this->resolve_type(node->type, scope) : nullptr;
         if (type == nullptr || !type->is_struct())
@@ -520,7 +567,7 @@ namespace eokas
             case ast_binary_oper_t::MUL:
             case ast_binary_oper_t::DIV:
             {
-                sema_type_t* t = numeric_combine(registry, l, r);
+                sema_type_t* t = numeric_combine_widen(registry, l, r);
                 if (t == nullptr)
                 {
                     module->diagnostics().error("operator", "arithmetic operands have incompatible types '%s' and '%s'.",
@@ -532,7 +579,7 @@ namespace eokas
             }
             case ast_binary_oper_t::MOD:
             {
-                sema_type_t* t = numeric_combine(registry, l, r);
+                sema_type_t* t = numeric_combine_exact_integer(registry, l, r);
                 if (t == nullptr || !t->is_integer())
                 {
                     module->diagnostics().error("operator", "'%%' requires matching integer operands.");
@@ -543,7 +590,8 @@ namespace eokas
             case ast_binary_oper_t::EQ:
             case ast_binary_oper_t::NE:
             {
-                bool ok = this->compatible(l->type, r) || this->compatible(r->type, l);
+                bool ok = sema_type_registry_t::types_compatible(l->type, r->type)
+                    || this->compatible(l->type, r) || this->compatible(r->type, l);
                 if (!ok)
                     module->diagnostics().error("operator", "cannot compare '%s' with '%s'.",
                         sema_type_registry_t::describe(l->type).cstr(),
@@ -556,7 +604,8 @@ namespace eokas
             case ast_binary_oper_t::GE:
             {
                 bool ok = (l->type->is_numeric() || l->type->is_string()) &&
-                          (this->compatible(l->type, r) || this->compatible(r->type, l));
+                          (sema_type_registry_t::types_compatible(l->type, r->type)
+                           || this->compatible(l->type, r) || this->compatible(r->type, l));
                 if (!ok)
                     module->diagnostics().error("operator", "cannot order '%s' with '%s'.",
                         sema_type_registry_t::describe(l->type).cstr(),
@@ -574,7 +623,7 @@ namespace eokas
             case ast_binary_oper_t::BIT_OR:
             case ast_binary_oper_t::BIT_XOR:
             {
-                sema_type_t* t = numeric_combine(registry, l, r);
+                sema_type_t* t = numeric_combine_exact_integer(registry, l, r);
                 if (t == nullptr || !t->is_integer())
                 {
                     module->diagnostics().error("operator", "bitwise operands must be matching integers.");
@@ -585,9 +634,10 @@ namespace eokas
             case ast_binary_oper_t::SHIFT_L:
             case ast_binary_oper_t::SHIFT_R:
             {
-                if (!l->type->is_integer() || !r->type->is_integer())
+                sema_type_t* t = numeric_combine_exact_integer(registry, l, r);
+                if (t == nullptr)
                 {
-                    module->diagnostics().error("operator", "shift operands must be integers.");
+                    module->diagnostics().error("operator", "shift operands must be matching integers.");
                     return registry->type_error();
                 }
                 return l->type;

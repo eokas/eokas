@@ -1,0 +1,258 @@
+module app.main {
+    import eokas.math;
+    import eokas.math.vector;
+    import eokas.math.matrix;
+    import eokas.math.quat;
+
+    func almostEq(val a: F32, val b: F32) -> Bool {
+        val d = a - b;
+        return abs(d) <= 0.001f;
+    }
+
+    func testScalar() -> I32 {
+        if (!almostEq(min(3.0f, 7.0f), 3.0f)) {
+            return 101;
+        }
+        if (!almostEq(max(3.0f, 7.0f), 7.0f)) {
+            return 102;
+        }
+        if (!almostEq(clamp(5.0f, 0.0f, 3.0f), 3.0f)) {
+            return 103;
+        }
+        if (!almostEq(clamp(-1.0f, 0.0f, 3.0f), 0.0f)) {
+            return 104;
+        }
+        if (!almostEq(lerp(0.0f, 10.0f, 0.25f), 2.5f)) {
+            return 105;
+        }
+        if (!almostEq(sqrt(25.0f), 5.0f)) {
+            return 106;
+        }
+        if (!almostEq(sin(0.0f), 0.0f)) {
+            return 107;
+        }
+        if (!almostEq(cos(0.0f), 1.0f)) {
+            return 108;
+        }
+        if (!almostEq(cos(pi), -1.0f)) {
+            return 109;
+        }
+        if (!almostEq(radianToAngle(pi), 180.0f)) {
+            return 110;
+        }
+        if (!almostEq(angleToRadian(180.0f), pi)) {
+            return 111;
+        }
+        if (!almostEq(abs(-4.0f), 4.0f)) {
+            return 112;
+        }
+        if (!almostEq(tan(0.0f), 0.0f)) {
+            return 113;
+        }
+        if (!almostEq(sin(pi), 0.0f)) {
+            return 114;
+        }
+        if (!almostEq(sin(piDiv2), 1.0f)) {
+            return 115;
+        }
+        return 0;
+    }
+
+    func testVec2() -> I32 {
+        val a = Vec2 { x = 3.0f, y = 4.0f };
+        if (!almostEq(a.sqrMagnitude(), 25.0f)) {
+            return 201;
+        }
+        if (!almostEq(a.magnitude(), 5.0f)) {
+            return 202;
+        }
+        val s = Vec2 { x = 1.0f, y = 2.0f }.add(Vec2 { x = 3.0f, y = 4.0f });
+        if (!s.equals(Vec2 { x = 4.0f, y = 6.0f })) {
+            return 203;
+        }
+        val d = Vec2 { x = 4.0f, y = 6.0f }.sub(Vec2 { x = 1.0f, y = 2.0f });
+        if (!d.equals(Vec2 { x = 3.0f, y = 4.0f })) {
+            return 204;
+        }
+        val p = Vec2 { x = 2.0f, y = 3.0f }.mul(Vec2 { x = 4.0f, y = 5.0f });
+        if (!p.equals(Vec2 { x = 8.0f, y = 15.0f })) {
+            return 205;
+        }
+        if (!almostEq(vec2Right.dot(vec2Up), 0.0f)) {
+            return 206;
+        }
+        if (!Vec2 { x = 1.0f, y = -2.0f }.neg().equals(Vec2 { x = -1.0f, y = 2.0f })) {
+            return 207;
+        }
+        if (!Vec2 { x = 1.0f, y = 2.0f }.scale(3.0f).equals(Vec2 { x = 3.0f, y = 6.0f })) {
+            return 208;
+        }
+        val n = a.normalized();
+        if (!almostEq(n.magnitude(), 1.0f)) {
+            return 209;
+        }
+        if (!vec2Zero.equals(Vec2 { })) {
+            return 210;
+        }
+        if (!vec2One.equals(Vec2 { x = 1.0f, y = 1.0f })) {
+            return 211;
+        }
+        return 0;
+    }
+
+    func testVec3() -> I32 {
+        val crossed = vec3Right.cross(vec3Up);
+        if (!crossed.equals(vec3Forward)) {
+            return 301;
+        }
+        val s = Vec3 { x = 1.0f, y = 2.0f, z = 3.0f }.add(Vec3 { x = 4.0f, y = 5.0f, z = 6.0f });
+        if (!s.equals(Vec3 { x = 5.0f, y = 7.0f, z = 9.0f })) {
+            return 302;
+        }
+        val v = Vec3 { x = 0.0f, y = 3.0f, z = 4.0f };
+        if (!almostEq(v.magnitude(), 5.0f)) {
+            return 303;
+        }
+        if (!almostEq(vec3Right.dot(vec3Up), 0.0f)) {
+            return 304;
+        }
+        val n = v.normalized();
+        if (!almostEq(n.magnitude(), 1.0f)) {
+            return 305;
+        }
+        if (!vec3One.equals(Vec3 { x = 1.0f, y = 1.0f, z = 1.0f })) {
+            return 306;
+        }
+        return 0;
+    }
+
+    func testVec4() -> I32 {
+        val s = Vec4 { x = 1.0f, y = 2.0f, z = 3.0f, w = 4.0f }.add(Vec4 { x = 4.0f, y = 3.0f, z = 2.0f, w = 1.0f });
+        if (!s.equals(Vec4 { x = 5.0f, y = 5.0f, z = 5.0f, w = 5.0f })) {
+            return 401;
+        }
+        if (!almostEq(Vec4 { x = 1.0f, y = 0.0f, z = 0.0f, w = 0.0f }.dot(Vec4 { x = 0.0f, y = 1.0f, z = 0.0f, w = 0.0f }), 0.0f)) {
+            return 402;
+        }
+        val v = Vec4 { x = 0.0f, y = 0.0f, z = 3.0f, w = 4.0f };
+        if (!almostEq(v.magnitude(), 5.0f)) {
+            return 403;
+        }
+        if (!vec4One.equals(Vec4 { x = 1.0f, y = 1.0f, z = 1.0f, w = 1.0f })) {
+            return 404;
+        }
+        return 0;
+    }
+
+    func testMatrix() -> I32 {
+        val i2 = mat2Identity();
+        val a2 = Mat2 { m00 = 1.0f, m01 = 2.0f, m10 = 3.0f, m11 = 4.0f };
+        if (!i2.mul(a2).equals(a2)) {
+            return 501;
+        }
+        val t2 = a2.transpose();
+        if (!t2.equals(Mat2 { m00 = 1.0f, m01 = 3.0f, m10 = 2.0f, m11 = 4.0f })) {
+            return 502;
+        }
+        val d = Mat2 { m00 = 4.0f, m01 = 0.0f, m10 = 0.0f, m11 = 2.0f };
+        if (!almostEq(d.determinant(), 8.0f)) {
+            return 503;
+        }
+        val inv2 = d.inverse();
+        if (!inv2.equals(Mat2 { m00 = 0.25f, m01 = 0.0f, m10 = 0.0f, m11 = 0.5f })) {
+            return 504;
+        }
+        if (!d.mul(inv2).equals(mat2Identity())) {
+            return 505;
+        }
+
+        val i3 = mat3Identity();
+        val a3 = Mat3 {
+            m00 = 1.0f, m01 = 2.0f, m02 = 0.0f,
+            m10 = 0.0f, m11 = 1.0f, m12 = 0.0f,
+            m20 = 0.0f, m21 = 0.0f, m22 = 1.0f
+        };
+        if (!i3.mul(a3).equals(a3)) {
+            return 506;
+        }
+        val t3 = a3.transpose();
+        if (!almostEq(t3.m01, 0.0f) || !almostEq(t3.m10, 2.0f)) {
+            return 507;
+        }
+        val inv3 = a3.inverse();
+        if (!a3.mul(inv3).equals(mat3Identity())) {
+            return 508;
+        }
+
+        val i4 = mat4Identity();
+        val p = Vec4 { x = 1.0f, y = 2.0f, z = 3.0f, w = 1.0f };
+        val idp = mat4MulVec(p, i4);
+        if (!idp.equals(p)) {
+            return 509;
+        }
+        val tr = mat4Translate(Vec3 { x = 10.0f, y = 20.0f, z = 30.0f });
+        val tp = mat4MulVec(p, tr);
+        if (!almostEq(tp.x, 11.0f) || !almostEq(tp.y, 22.0f) || !almostEq(tp.z, 33.0f) || !almostEq(tp.w, 1.0f)) {
+            return 510;
+        }
+        val sc = mat4Scale(Vec3 { x = 2.0f, y = 3.0f, z = 4.0f });
+        val sp = mat4MulVec(Vec4 { x = 1.0f, y = 1.0f, z = 1.0f, w = 1.0f }, sc);
+        if (!almostEq(sp.x, 2.0f) || !almostEq(sp.y, 3.0f) || !almostEq(sp.z, 4.0f)) {
+            return 511;
+        }
+        return 0;
+    }
+
+    func testQuat() -> I32 {
+        val id = quatIdentity();
+        if (!almostEq(id.x, 0.0f) || !almostEq(id.y, 0.0f) || !almostEq(id.z, 0.0f) || !almostEq(id.w, 1.0f)) {
+            return 601;
+        }
+        val c = id.conjugate();
+        if (!c.equals(id)) {
+            return 602;
+        }
+        val q = quatAxisAngle(vec3Forward, angleToRadian(90.0f));
+        val rotated = quatRotateVec3(q, vec3Right);
+        if (!rotated.equals(vec3Up)) {
+            return 603;
+        }
+        val qid = q.mul(quatIdentity());
+        if (!qid.equals(q)) {
+            return 604;
+        }
+        val mag = q.magnitude();
+        if (!almostEq(mag, 1.0f)) {
+            return 605;
+        }
+        return 0;
+    }
+
+    func main(val args: Array<String>) -> I32 {
+        val s = testScalar();
+        if (s != 0) {
+            return s;
+        }
+        val v2 = testVec2();
+        if (v2 != 0) {
+            return v2;
+        }
+        val v3 = testVec3();
+        if (v3 != 0) {
+            return v3;
+        }
+        val v4 = testVec4();
+        if (v4 != 0) {
+            return v4;
+        }
+        val m = testMatrix();
+        if (m != 0) {
+            return m;
+        }
+        val q = testQuat();
+        if (q != 0) {
+            return q;
+        }
+        return 0;
+    }
+};
