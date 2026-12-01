@@ -1,5 +1,6 @@
 
 #include "./Cli.h"
+#include <algorithm>
 
 namespace eokas::cli {
     
@@ -76,59 +77,66 @@ namespace eokas::cli {
     void Command::exec(size_t argc, char const* const* argv) {
         if (argc <= 0 || this->name != String(argv[0]))
             throw std::invalid_argument("Invalid arguments");
-        
-        std::vector<StringValue> args;
-        for (size_t i = 0; i < argc; i++) {
-            String arg = argv[i];
-            args.emplace_back(arg);
-        }
-        
-        bool isArgumentsConsumedByCommands = false;
-        bool isArgumentsConsumedByOptions = false;
-        
-        // process sub-commands.
-        if (args.size() > 1 && this->subCommands.size() > 0) {
-            String cmdName = args[1];
+
+        this->extras.clear();
+
+        if (argc > 1 && this->subCommands.size() > 0) {
+            String cmdName = argv[1];
             for (auto& cmd: this->subCommands) {
-                // compatible with "-v,--version"
                 auto fragments = cmd.first.split(",");
                 if (std::find(fragments.begin(), fragments.end(), cmdName) == fragments.end())
                     continue;
-                
-                isArgumentsConsumedByCommands = true;
                 return cmd.second.exec(argc - 1, argv + 1);
             }
-            
+
+            if (this->options.size() <= 0)
+                throw std::invalid_argument("Invalid arguments.");
         }
-        
-        // process options.
-        if (args.size() > 1 && this->options.size() > 0) {
-            for (auto& opt: this->options) {
-                // compatible with "-v,--version"
-                auto fragments = opt.first.split(",");
-                for (const auto& frag: fragments) {
-                    auto argIter = std::find(args.begin(), args.end(), frag);
-                    if (argIter == args.end())
-                        continue;
-                    
-                    ++argIter;
-                    
-                    // --option0 --option1
-                    opt.second.value = argIter == args.end() || argIter->string().startsWith("-") ? "true" : *argIter;
-                    
-                    isArgumentsConsumedByOptions = true;
-                }
+
+        bool passthrough = false;
+        for (size_t i = 1; i < argc; i++) {
+            String arg = argv[i];
+            if (passthrough) {
+                this->extras.push_back(arg);
+                continue;
             }
+            if (arg == "--") {
+                passthrough = true;
+                continue;
+            }
+
+            bool matchedOption = false;
+            for (auto& opt: this->options) {
+                auto fragments = opt.first.split(",");
+                if (std::find(fragments.begin(), fragments.end(), arg) == fragments.end())
+                    continue;
+
+                matchedOption = true;
+                if (i + 1 < argc) {
+                    String next = argv[i + 1];
+                    if (next != "--" && !next.startsWith("-")) {
+                        opt.second.value = next;
+                        i += 1;
+                    }
+                    else {
+                        opt.second.value = "true";
+                    }
+                }
+                else {
+                    opt.second.value = "true";
+                }
+                break;
+            }
+
+            if (matchedOption)
+                continue;
+
+            if (arg.startsWith("-") && arg != "-")
+                throw std::invalid_argument(String::format("Unknown option '%s'.", arg.cstr()).cstr());
+
+            this->extras.push_back(arg);
         }
-        
-        // Only has commands but arguments were not consumed by commands.
-        if (this->subCommands.size() > 0 && this->options.size() <= 0 && !isArgumentsConsumedByCommands)
-            throw std::invalid_argument("Invalid arguments.");
-        
-        // Has options but arguments didn't consumed by options.
-        if (this->options.size() > 0 && !isArgumentsConsumedByOptions)
-            throw std::invalid_argument("Invalid arguments");
-        
+
         return this->func(*this);
     }
     

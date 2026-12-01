@@ -92,18 +92,6 @@ namespace eokas {
         static String fileNameWithoutExtension(const String& path);
         static String fileExtension(const String& path);
         static String combinePath(const String& path1, const String& path2);
-    };
-    
-    /*
-    =================================================================
-    == Process interface
-    =================================================================
-    */
-    class Process {
-    public:
-        static FileStream open(const String& command, const String& mode);
-        static u32_t getPID();
-        static String executingPath();
-        static String workingPath();
+        static bool ensureDir(const String& path);
     };
 }

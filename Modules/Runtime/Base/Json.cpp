@@ -34,7 +34,7 @@ namespace eokas {
         }
         
         HomNode nextValue() {
-            char c = this->nextChar();
+            char c = this->nextCleanChar();
             switch (c) {
                 case '[':
                     return this->nextArray();

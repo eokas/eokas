@@ -2,6 +2,8 @@
 #include "./IO.h"
 #include "./String.h"
 #include <regex>
+#include <cerrno>
+#include <cstring>
 
 #if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
 #include <Windows.h>
@@ -378,30 +380,31 @@ namespace eokas {
     #endif
     }
     
-    String File::basePath(const String& path)
+    static size_t lastPathSeparator(const String& path)
     {
         size_t index1 = path.rfind('/');
         size_t index2 = path.rfind('\\');
-        if (index1 == String::npos && index2 == String::npos)
-            return "./";
         if (index1 == String::npos)
-            return path.substr(0, index2);
+            return index2;
         if (index2 == String::npos)
-            return path.substr(0, index1);
-        return path.substr(0, index1 < index2 ? index1 : index2);
+            return index1;
+        return index1 > index2 ? index1 : index2;
+    }
+
+    String File::basePath(const String& path)
+    {
+        size_t index = lastPathSeparator(path);
+        if (index == String::npos)
+            return "./";
+        return path.substr(0, index);
     }
     
     String File::fileName(const String& path)
     {
-        size_t index1 = path.rfind('/');
-        size_t index2 = path.rfind('\\');
-        if (index1 == String::npos && index2 == String::npos)
+        size_t index = lastPathSeparator(path);
+        if (index == String::npos)
             return path;
-        if (index1 == String::npos)
-            return path.substr(index2);
-        if (index2 == String::npos)
-            return path.substr(index1);
-        return path.substr(index1 < index2 ? index1 : index2);
+        return path.substr(index + 1);
     }
     
     String File::fileNameWithoutExtension(const String& path)
@@ -433,51 +436,26 @@ namespace eokas {
         
         return path1 + "/" + path2;
     }
-    
-    FileStream Process::open(const eokas::String& command, const eokas::String& mode) {
+
+    bool File::ensureDir(const String& path)
+    {
+        if (path.isEmpty())
+            return false;
+        if (isFolder(path))
+            return true;
+
+        String parent = File::basePath(path);
+        if (!parent.isEmpty() && parent != path)
+        {
+            if (!isFolder(parent) && !ensureDir(parent))
+                return false;
+        }
+
 #if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
-        FILE* handle = _popen(command.cstr(), mode.cstr());
-        return FileStream(handle);
+        int ret = _mkdir(path.cstr());
 #else
-        FILE* handle = popen(command.cstr(), mode.cstr());
-        return FileStream(handle);
+        int ret = mkdir(path.cstr(), 0755);
 #endif
-    }
-    
-    u32_t Process::getPID() {
-#if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
-        return GetCurrentProcessId();
-#else
-        return getpid();
-#endif
-    }
-    
-    String Process::executingPath() {
-#if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
-        char buf[MAX_PATH];
-        DWORD ret = GetModuleFileNameA(NULL, buf, MAX_PATH);
-        if (ret == 0)
-            return "";
-        return buf;
-#else
-        char buf[PATH_MAX];
-        size_t ret = readlink("/proc/self/exe", buf, PATH_MAX - 1);
-        if (ret <= 0 || (ret > PATH_MAX - 1))
-            return "";
-        buf[ret] = '\0';
-        return buf;
-#endif
-    }
-    
-    String Process::workingPath() {
-#if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
-        char buf[MAX_PATH] = { 0 };
-        _getcwd(buf, MAX_PATH);
-        return buf;
-#else
-        char buf[1024] = { 0 };
-        getcwd(buf, 1024);
-        return buf;
-#endif
+        return ret == 0 || errno == EEXIST || isFolder(path);
     }
 }

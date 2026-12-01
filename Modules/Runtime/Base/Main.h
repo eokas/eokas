@@ -20,6 +20,7 @@
 #include "./Pixels.h"
 #include "./Socket.h"
 #include "./IO.h"
+#include "./Process.h"
 #include "./Cli.h"
 #include "./Timer.h"
 #include "./Memory.h"

@@ -23,6 +23,7 @@ namespace eokas::cli {
         Func func;
         
         std::map<String, Command> subCommands = {};
+        std::vector<String> extras = {};
         
         Command();
         
@@ -39,6 +40,8 @@ namespace eokas::cli {
         std::optional<Option> fetchOption(const String& shortName) const;
         
         std::optional<Command> fetchCommand(const String& shortName) const;
+
+        const std::vector<String>& remaining() const { return extras; }
         
         String toString() const;
         
