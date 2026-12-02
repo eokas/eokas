@@ -1,0 +1,10 @@
+module app.main {
+    import stdio;
+    import stdlib;
+
+    func main(val args: Array<String>) -> I32 {
+        printf("Hello, Eokas C interop.\n");
+        system("pause");
+        return 0;
+    }
+};

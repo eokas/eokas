@@ -2,7 +2,7 @@
   "package": {
     "name": "test-math",
     "version": "0.1.0",
-    "lang": "eokas@1.0.0"
+    "lang": "Eokas@01"
   },
   "modules": [
     "eokas.math",

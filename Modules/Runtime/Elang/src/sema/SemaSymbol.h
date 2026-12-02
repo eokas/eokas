@@ -16,6 +16,7 @@ namespace eokas
         bool mutability = false;     // true for `var`, false for `val`
         bool exported = false;
         bool isBuiltin = false;      // kernel pre-imported value (e.g. make / drop)
+        bool externC = false;        // imported C function (C ABI)
         ast_node_t* decl = nullptr;  // originating AST declaration (optional)
         sema_scope_t* scope = nullptr;
     };

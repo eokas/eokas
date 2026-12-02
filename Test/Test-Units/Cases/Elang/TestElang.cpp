@@ -4,6 +4,7 @@
 #include "Elang/src/cpp/CppBackend.h"
 #include "Elang/src/sema/SemaAnalyzer.h"
 #include "Elang/src/pkg/Package.h"
+#include "Elang/src/pkg/CHeaderBinder.h"
 
 using namespace eokas;
 
@@ -127,13 +128,14 @@ EOKAS_TEST_CASE(elang_parser_rejects) {
 EOKAS_TEST_CASE(elang_package_manifest) {
     const char* json =
         "{"
-        "  \"package\": { \"name\": \"run-pkg\", \"version\": \"0.1.0\", \"lang\": \"eokas@1.0.0\" },"
+        "  \"package\": { \"name\": \"run-pkg\", \"version\": \"0.1.0\", \"lang\": \"Eokas@01\" },"
         "  \"modules\": [\"app.main\"],"
         "  \"bins\": [{ \"name\": \"run-pkg\", \"path\": \"Source/main.eokas\", \"module\": \"app.main\" }]"
         "}";
     package_manifest_t pkg;
     EOKAS_EXPECT(package_manifest_t::load_json(json, pkg));
     EOKAS_EXPECT(pkg.name == "run-pkg");
+    EOKAS_EXPECT(pkg.lang == "Eokas@01");
     EOKAS_EXPECT(pkg.modules.size() == 1);
     EOKAS_EXPECT(pkg.modules[0] == "app.main");
     EOKAS_EXPECT(pkg.bins.size() == 1);
@@ -146,15 +148,126 @@ EOKAS_TEST_CASE(elang_package_manifest) {
 
     package_manifest_t missingModule;
     EOKAS_EXPECT(!package_manifest_t::load_json(
-        "{\"modules\":[\"app.main\"],\"bins\":[{\"name\":\"x\",\"module\":\"app.other\"}]}",
+        "{\"package\":{\"name\":\"x\",\"version\":\"0.1.0\",\"lang\":\"Eokas@01\"},"
+        "\"modules\":[\"app.main\"],\"bins\":[{\"name\":\"x\",\"module\":\"app.other\"}]}",
         missingModule));
     EOKAS_EXPECT(!missingModule.error.isEmpty());
 
     package_manifest_t missingBins;
-    EOKAS_EXPECT(package_manifest_t::load_json("{\"modules\":[\"app.main\"]}", missingBins));
+    EOKAS_EXPECT(package_manifest_t::load_json(
+        "{\"package\":{\"name\":\"x\",\"version\":\"0.1.0\",\"lang\":\"Eokas@01\"},\"modules\":[\"app.main\"]}",
+        missingBins));
     String noBinError;
     EOKAS_EXPECT(missingBins.select_bin("", noBinError) == nullptr);
     EOKAS_EXPECT(noBinError.contains("no bins"));
+
+    package_manifest_t badLang;
+    EOKAS_EXPECT(!package_manifest_t::load_json(
+        "{\"package\":{\"name\":\"x\",\"version\":\"0.1.0\",\"lang\":\"eokas@01\"},\"modules\":[\"app.main\"]}",
+        badLang));
+    EOKAS_EXPECT(badLang.error.contains("Eokas@01"));
+
+    package_manifest_t cPkg;
+    EOKAS_EXPECT(package_manifest_t::load_json(
+        "{"
+        "  \"package\": { \"name\": \"c\", \"version\": \"0.1.0\", \"lang\": \"C@11\" },"
+        "  \"modules\": [\"stdio\", \"stdlib\"],"
+        "  \"cModules\": { \"stdio\": \"Source/stdio.h\", \"stdlib\": \"Source/stdlib.h\" }"
+        "}",
+        cPkg));
+    EOKAS_EXPECT(cPkg.is_c11());
+    EOKAS_EXPECT(cPkg.cModules.size() == 2);
+
+    package_manifest_t cMismatch;
+    EOKAS_EXPECT(!package_manifest_t::load_json(
+        "{"
+        "  \"package\": { \"name\": \"c\", \"version\": \"0.1.0\", \"lang\": \"C@11\" },"
+        "  \"modules\": [\"stdio\"],"
+        "  \"cModules\": { \"stdio\": \"Source/stdio.h\", \"stdlib\": \"Source/stdlib.h\" }"
+        "}",
+        cMismatch));
+
+    package_manifest_t eokasWithCModules;
+    EOKAS_EXPECT(!package_manifest_t::load_json(
+        "{"
+        "  \"package\": { \"name\": \"x\", \"version\": \"0.1.0\", \"lang\": \"Eokas@01\" },"
+        "  \"modules\": [\"app.main\"],"
+        "  \"cModules\": { \"stdio\": \"Source/stdio.h\" }"
+        "}",
+        eokasWithCModules));
+    return 0;
+}
+
+EOKAS_TEST_CASE(elang_c_header_binder) {
+    sema_program_t program;
+    c_header_binder_t binder;
+    String error;
+    const char* header =
+        "#pragma once\n"
+        "#include <stdint.h>\n"
+        "int32_t printf(const char* format, ...);\n"
+        "int32_t system(const char* command);\n";
+    EOKAS_EXPECT(binder.bind_source(&program, "stdio", header, error));
+    EOKAS_EXPECT(error.isEmpty());
+
+    sema_module_t* module = program.get_module("stdio");
+    EOKAS_EXPECT(module != nullptr);
+    EOKAS_EXPECT(module->isC);
+    EOKAS_EXPECT(module->exportedValues.find("printf") != module->exportedValues.end());
+    EOKAS_EXPECT(module->exportedValues.find("system") != module->exportedValues.end());
+
+    sema_value_symbol_t* printfSym = module->exportedValues["printf"];
+    EOKAS_EXPECT(printfSym != nullptr);
+    EOKAS_EXPECT(printfSym->externC);
+    EOKAS_EXPECT(printfSym->type != nullptr);
+    EOKAS_EXPECT(printfSym->type->is_func());
+    auto* ft = static_cast<sema_type_func_t*>(printfSym->type);
+    EOKAS_EXPECT(ft->varg);
+    EOKAS_EXPECT(ft->params.size() == 1);
+    EOKAS_EXPECT(ft->params[0] != nullptr && ft->params[0]->is_string());
+    EOKAS_EXPECT(ft->ret != nullptr && ft->ret->is_integer());
+
+    sema_program_t bad;
+    String badError;
+    EOKAS_EXPECT(!binder.bind_source(&bad, "stdio", "int printf(const char* format);\n", badError));
+    EOKAS_EXPECT(badError.contains("unfixed-width"));
+    return 0;
+}
+
+EOKAS_TEST_CASE(elang_c_call_codegen) {
+    sema_program_t program;
+    c_header_binder_t binder;
+    String error;
+    EOKAS_EXPECT(binder.bind_source(
+        &program,
+        "stdio",
+        "int32_t printf(const char* format, ...);\n",
+        error));
+
+    parser_t p;
+    ast_node_module_t* ast = p.parse(
+        "module app.main {\n"
+        "  import stdio;\n"
+        "  func main(val args: Array<String>) -> I32 {\n"
+        "    printf(\"Hello\\n\");\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n");
+    EOKAS_EXPECT(ast != nullptr);
+
+    program.entryModulePath = "app.main";
+    sema_analyzer_t analyzer(&program);
+    sema_module_t* module = analyzer.analyze(ast);
+    EOKAS_EXPECT(module != nullptr);
+    EOKAS_EXPECT(module->ok());
+
+    cpp_backend_t backend;
+    String source = backend.generate_program({ program.get_module("stdio"), module });
+    EOKAS_EXPECT(backend.error().isEmpty());
+    EOKAS_EXPECT(source.contains("extern \"C\""));
+    EOKAS_EXPECT(source.contains("printf("));
+    EOKAS_EXPECT(source.contains(".c_str()"));
+    EOKAS_EXPECT(!source.contains("std::int32_t printf(") || source.contains("extern \"C\""));
     return 0;
 }
 

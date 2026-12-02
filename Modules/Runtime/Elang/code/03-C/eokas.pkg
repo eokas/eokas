@@ -1,0 +1,13 @@
+{
+  "package": {
+    "name": "c",
+    "version": "0.1.0",
+    "lang": "C@11"
+  },
+  "modules": ["stdio", "stdlib"],
+  "cModules": {
+    "stdio": "Source/stdio.h",
+    "stdlib": "Source/stdlib.h"
+  },
+  "lib": {}
+}

@@ -158,6 +158,7 @@ namespace eokas
         std::vector<sema_stmt_t*> body = {};
         sema_scope_t* scope = nullptr;
         bool isMain = false;
+        bool externC = false;
         ast_node_func_def_t* node = nullptr;
     };
 }

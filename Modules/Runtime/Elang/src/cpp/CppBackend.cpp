@@ -71,6 +71,62 @@ namespace eokas
         this->line("");
     }
 
+    bool cpp_backend_t::emit_c_prototype(sema_func_t* func)
+    {
+        if (func == nullptr)
+            return true;
+
+        String ret = this->gen_c_type(func->ret);
+        String params;
+        for (size_t i = 0; i < func->params.size(); i++)
+        {
+            if (i > 0)
+                params += ", ";
+            params += this->gen_c_type(func->params[i].type);
+            params += " ";
+            params += func->params[i].name;
+        }
+        if (func->type != nullptr && func->type->varg)
+        {
+            if (!params.isEmpty())
+                params += ", ";
+            params += "...";
+        }
+        this->line(String::format("%s %s(%s);", ret.cstr(), func->name.cstr(), params.cstr()));
+        return true;
+    }
+
+    bool cpp_backend_t::emit_c_prototypes(const std::vector<sema_module_t*>& modules)
+    {
+        bool any = false;
+        for (sema_module_t* module : modules)
+        {
+            if (module == nullptr || !module->isC)
+                continue;
+            if (!any)
+            {
+                this->line("extern \"C\" {");
+                m_indent++;
+                any = true;
+            }
+            this->line(String::format("// C module: %s", module->get_name().cstr()));
+            for (sema_decl_t* decl : module->toplevels())
+            {
+                if (decl == nullptr || decl->kind != sema_decl_kind_t::FUNC)
+                    continue;
+                if (!this->emit_c_prototype(decl->func))
+                    return false;
+            }
+        }
+        if (any)
+        {
+            m_indent--;
+            this->line("}");
+            this->line("");
+        }
+        return true;
+    }
+
     bool cpp_backend_t::emit_module(sema_module_t* module)
     {
         if (module == nullptr)
@@ -78,6 +134,8 @@ namespace eokas
             m_error = "module is null.";
             return false;
         }
+        if (module->isC)
+            return true;
 
         m_module = module;
         this->line(String::format("// Generated from eokas module: %s", module->get_name().cstr()));
@@ -129,6 +187,8 @@ namespace eokas
         }
 
         this->emit_preamble();
+        if (!this->emit_c_prototypes(modules))
+            return "";
         this->emit_runtime_begin();
         for (sema_module_t* module : modules)
         {
@@ -442,6 +502,23 @@ namespace eokas
             default:
                 return "void";
         }
+    }
+
+    String cpp_backend_t::gen_c_type(sema_type_t* type)
+    {
+        if (type == nullptr)
+            return "void";
+        if (type->is_string())
+            return "const char*";
+        return this->gen_type(type);
+    }
+
+    bool cpp_backend_t::is_extern_c_callee(sema_expr_t* callee)
+    {
+        if (callee == nullptr || callee->kind != sema_expr_kind_t::SYMBOL_REF)
+            return false;
+        auto* ref = static_cast<sema_expr_symbol_ref_t*>(callee);
+        return ref->symbol != nullptr && ref->symbol->externC;
     }
 
     String cpp_backend_t::gen_func_signature(const String& name, sema_func_t* func, bool isMethod)
@@ -833,11 +910,15 @@ namespace eokas
             targs += ">";
         }
 
+        bool externC = is_extern_c_callee(expr->callee);
         String args;
         for (size_t i = 0; i < expr->args.size(); i++)
         {
             if (i > 0) args += ", ";
-            args += this->gen_expr(expr->args[i]);
+            String a = this->gen_expr(expr->args[i]);
+            if (externC && expr->args[i] != nullptr && expr->args[i]->type != nullptr && expr->args[i]->type->is_string())
+                a += ".c_str()";
+            args += a;
         }
 
         return String::format("%s%s(%s)", callee.cstr(), targs.cstr(), args.cstr());

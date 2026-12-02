@@ -3,6 +3,7 @@
 #include "../sema/SemaAnalyzer.h"
 #include "../cpp/CppBackend.h"
 #include "../pkg/Package.h"
+#include "../pkg/CHeaderBinder.h"
 
 using namespace eokas;
 
@@ -17,15 +18,29 @@ static void help(void);
 static String read_text_file(String& filePath);
 static int fail(const String& message);
 static String shell_quote(const String& value);
+struct c_header_ref_t
+{
+    String modulePath = "";
+    String headerPath = "";
+};
+
 static void collect_eokas_files(const String& dir, std::vector<String>& out);
+static void collect_c_files(const String& dir, std::vector<String>& out);
 static bool compile_to_cpp(
     const std::vector<String>& files,
     const String& entryModule,
     bool requireEntry,
+    const std::vector<c_header_ref_t>& cHeaders,
     String& cppOut,
     String& error);
 static String find_host_cxx();
-static bool host_compile(const String& compiler, const String& cppPath, const String& exePath, String& error);
+static bool compile_c11_files(const std::vector<String>& cFiles, const String& outDir, std::vector<String>& objs, String& error);
+static bool host_compile(
+    const String& compiler,
+    const String& cppPath,
+    const String& exePath,
+    const std::vector<String>& extra,
+    String& error);
 static int spawn_program(const String& exePath, const std::vector<String>& args);
 static int run_file(const String& file, bool spawn, const std::vector<String>& args);
 static int run_package(const String& binName, bool release, const std::vector<String>& args);
@@ -91,6 +106,12 @@ static int fail(const String& message) {
     return 1;
 }
 
+static String command_arg(const String& value) {
+    if (value.contains(" ") || value.contains("\t"))
+        return shell_quote(value);
+    return value;
+}
+
 static String shell_quote(const String& value) {
     String escaped = "\"";
     const char* p = value.cstr();
@@ -104,12 +125,12 @@ static String shell_quote(const String& value) {
     return escaped;
 }
 
-static void collect_eokas_files(const String& dir, std::vector<String>& out) {
+static void collect_source_files(const String& dir, const char* ext, std::vector<String>& out) {
     if (!File::isFolder(dir))
         return;
 
-    StringList files = File::listFileNames(dir, [](const String& name) {
-        return name.endsWith(".eokas");
+    StringList files = File::listFileNames(dir, [ext](const String& name) {
+        return name.endsWith(ext);
     });
     for (const String& name : files) {
         String path = File::combinePath(dir, name);
@@ -119,13 +140,22 @@ static void collect_eokas_files(const String& dir, std::vector<String>& out) {
 
     StringList folders = File::listFolderNames(dir);
     for (const String& name : folders)
-        collect_eokas_files(File::combinePath(dir, name), out);
+        collect_source_files(File::combinePath(dir, name), ext, out);
+}
+
+static void collect_eokas_files(const String& dir, std::vector<String>& out) {
+    collect_source_files(dir, ".eokas", out);
+}
+
+static void collect_c_files(const String& dir, std::vector<String>& out) {
+    collect_source_files(dir, ".c", out);
 }
 
 static bool compile_to_cpp(
     const std::vector<String>& files,
     const String& entryModule,
     bool requireEntry,
+    const std::vector<c_header_ref_t>& cHeaders,
     String& cppOut,
     String& error)
 {
@@ -211,6 +241,16 @@ static bool compile_to_cpp(
     if (requireEntry)
         program.entryModulePath = entryName;
 
+    c_header_binder_t binder;
+    std::vector<sema_module_t*> cModules;
+    for (const c_header_ref_t& header : cHeaders) {
+        if (!binder.bind_file(&program, header.modulePath, header.headerPath, error))
+            return false;
+        sema_module_t* cmod = program.get_module(header.modulePath);
+        if (cmod != nullptr)
+            cModules.push_back(cmod);
+    }
+
     for (const String& modPath : moduleOrder) {
         std::vector<ast_node_module_t*>& frags = moduleFragments[modPath];
         for (size_t i = 0; i < frags.size(); i++) {
@@ -226,12 +266,11 @@ static bool compile_to_cpp(
     }
 
     String allDiags;
-    for (const String& modPath : moduleOrder) {
-        sema_module_t* mod = program.get_module(modPath);
-        if (mod == nullptr)
+    for (auto& kv : program.all_modules()) {
+        sema_module_t* mod = kv.second;
+        if (mod == nullptr || mod->ok())
             continue;
-        if (!mod->ok())
-            allDiags += mod->diagnostics().dump();
+        allDiags += mod->diagnostics().dump();
     }
     if (!allDiags.isEmpty()) {
         error = allDiags;
@@ -259,6 +298,10 @@ static bool compile_to_cpp(
     }
 
     std::vector<sema_module_t*> ordered;
+    for (sema_module_t* cmod : cModules) {
+        if (cmod != nullptr)
+            ordered.push_back(cmod);
+    }
     for (const String& modPath : moduleOrder) {
         sema_module_t* mod = program.get_module(modPath);
         if (mod != nullptr)
@@ -296,24 +339,91 @@ static String find_host_cxx() {
     return "";
 }
 
-static bool host_compile(const String& compiler, const String& cppPath, const String& exePath, String& error) {
+static bool compile_c11_files(const std::vector<String>& cFiles, const String& outDir, std::vector<String>& objs, String& error) {
+    objs.clear();
+    if (cFiles.empty())
+        return true;
+    if (!File::ensureDir(outDir)) {
+        error = String::format("failed to create '%s'.", outDir.cstr());
+        return false;
+    }
+
+    String cxx = find_host_cxx();
+    if (cxx.isEmpty()) {
+        error = "no host C compiler found (set EOKAS_CXX or add cl/g++/clang++ to PATH).";
+        return false;
+    }
+    String tool = File::fileNameWithoutExtension(cxx);
+
+    for (const String& cFile : cFiles) {
+        String base = File::fileNameWithoutExtension(cFile);
+#if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
+        String objPath = File::combinePath(outDir, String::format("%s.obj", base.cstr()));
+#else
+        String objPath = File::combinePath(outDir, String::format("%s.o", base.cstr()));
+#endif
+        String cmd;
+        if (tool == "cl") {
+            cmd = String::format("%s /nologo /std:c11 /TC /c /Fo%s %s",
+                command_arg(cxx).cstr(),
+                shell_quote(objPath).cstr(),
+                shell_quote(cFile).cstr());
+        }
+        else {
+            String cc = cxx;
+            if (tool == "g++")
+                cc = "gcc";
+            else if (tool == "clang++")
+                cc = "clang";
+            cmd = String::format("%s -std=c11 -c -o %s %s",
+                command_arg(cc).cstr(),
+                shell_quote(objPath).cstr(),
+                shell_quote(cFile).cstr());
+        }
+        printf("=> Host C11 compile: %s\n", cmd.cstr());
+        int status = Process::run(cmd);
+        if (status != 0) {
+            error = String::format("host C compiler exited with status %d.", status);
+            return false;
+        }
+        objs.push_back(objPath);
+    }
+    return true;
+}
+
+static bool host_compile(
+    const String& compiler,
+    const String& cppPath,
+    const String& exePath,
+    const std::vector<String>& extra,
+    String& error)
+{
     String tool = File::fileNameWithoutExtension(compiler);
+    String extraArgs;
+    for (const String& item : extra) {
+        extraArgs += " ";
+        extraArgs += shell_quote(item);
+    }
+
     String cmd;
     if (tool == "cl") {
         String objPath = exePath;
         if (objPath.endsWith(".exe"))
             objPath = objPath.substr(0, objPath.length() - 4);
         objPath += ".obj";
-        cmd = String::format("cl /nologo /std:c++20 /EHsc /Fe%s /Fo%s %s",
+        cmd = String::format("%s /nologo /std:c++20 /EHsc /Fe%s /Fo%s %s%s",
+            command_arg(compiler).cstr(),
             shell_quote(exePath).cstr(),
             shell_quote(objPath).cstr(),
-            shell_quote(cppPath).cstr());
+            shell_quote(cppPath).cstr(),
+            extraArgs.cstr());
     }
     else {
-        cmd = String::format("%s -std=c++20 -o %s %s",
-            shell_quote(compiler).cstr(),
+        cmd = String::format("%s -std=c++20 -o %s %s%s",
+            command_arg(compiler).cstr(),
             shell_quote(exePath).cstr(),
-            shell_quote(cppPath).cstr());
+            shell_quote(cppPath).cstr(),
+            extraArgs.cstr());
     }
 
     printf("=> Host compile: %s\n", cmd.cstr());
@@ -339,7 +449,7 @@ static int run_file(const String& file, bool spawn, const std::vector<String>& a
     String abs = File::absolutePath(file);
     String cpp;
     String error;
-    if (!compile_to_cpp({ abs }, "", spawn, cpp, error))
+    if (!compile_to_cpp({ abs }, "", spawn, {}, cpp, error))
         return fail(error);
 
     String outPath = String::format("%s.cpp", file.cstr());
@@ -369,7 +479,7 @@ static int run_file(const String& file, bool spawn, const std::vector<String>& a
     if (!exePath.endsWith(".exe"))
         exePath += ".exe";
 #endif
-    if (!host_compile(compiler, outPath, exePath, error))
+    if (!host_compile(compiler, outPath, exePath, {}, error))
         return fail(error);
     return spawn_program(exePath, args);
 }
@@ -382,6 +492,9 @@ static int run_package(const String& binName, bool release, const std::vector<St
     package_manifest_t pkg;
     if (!package_manifest_t::load_file(pkgPath, pkg))
         return fail(pkg.error);
+
+    if (pkg.is_c11())
+        return fail("C@11 packages are not executable; run an Eokas@01 package that depends on them.");
 
     String selectError;
     const package_bin_t* bin = pkg.select_bin(binName, selectError);
@@ -419,12 +532,59 @@ static int run_package(const String& binName, bool release, const std::vector<St
             bin->path.cstr(), bin->module.cstr()));
     }
 
+    String profile = release ? "release" : "dev";
+    std::vector<c_header_ref_t> cHeaders;
+    std::vector<String> extraLink;
+    for (const package_dep_t& dep : pkg.dependencies) {
+        String depRoot = File::absolutePath(File::combinePath(Process::workingPath(), dep.path));
+        String depPkgPath = File::combinePath(depRoot, "eokas.pkg");
+        if (!File::exists(depPkgPath)) {
+            return fail(String::format(
+                "dependency '%s' path '%s' is not a package root (missing eokas.pkg).",
+                dep.name.cstr(), dep.path.cstr()));
+        }
+
+        package_manifest_t depPkg;
+        if (!package_manifest_t::load_file(depPkgPath, depPkg))
+            return fail(String::format("dependency '%s': %s", dep.name.cstr(), depPkg.error.cstr()));
+
+        if (depPkg.is_c11()) {
+            for (const auto& kv : depPkg.cModules) {
+                c_header_ref_t header;
+                header.modulePath = kv.first;
+                header.headerPath = File::combinePath(depRoot, kv.second);
+                if (!File::exists(header.headerPath)) {
+                    return fail(String::format(
+                        "C module '%s' header '%s' is not found.",
+                        kv.first.cstr(), header.headerPath.cstr()));
+                }
+                cHeaders.push_back(header);
+            }
+
+            std::vector<String> cFiles;
+            collect_c_files(File::combinePath(depRoot, "Source"), cFiles);
+            if (!cFiles.empty()) {
+                String depOut = File::combinePath(File::combinePath(depRoot, "Binary"), profile);
+                String cError;
+                std::vector<String> objs;
+                if (!compile_c11_files(cFiles, depOut, objs, cError))
+                    return fail(cError);
+                extraLink.insert(extraLink.end(), objs.begin(), objs.end());
+            }
+        }
+        else if (depPkg.is_eokas()) {
+            collect_eokas_files(File::combinePath(depRoot, "Source"), files);
+        }
+        else {
+            return fail(String::format("dependency '%s' has unsupported package.lang.", dep.name.cstr()));
+        }
+    }
+
     String cpp;
     String error;
-    if (!compile_to_cpp(files, bin->module, true, cpp, error))
+    if (!compile_to_cpp(files, bin->module, true, cHeaders, cpp, error))
         return fail(error);
 
-    String profile = release ? "release" : "dev";
     String outDir = File::combinePath(File::combinePath(Process::workingPath(), "Binary"), profile);
     if (!File::ensureDir(outDir))
         return fail(String::format("failed to create '%s'.", outDir.cstr()));
@@ -450,7 +610,7 @@ static int run_package(const String& binName, bool release, const std::vector<St
 #if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
     exePath += ".exe";
 #endif
-    if (!host_compile(compiler, cppPath, exePath, error))
+    if (!host_compile(compiler, cppPath, exePath, extraLink, error))
         return fail(error);
     return spawn_program(exePath, args);
 }

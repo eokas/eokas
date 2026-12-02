@@ -1,0 +1,14 @@
+{
+  "package": {
+    "name": "demo-c",
+    "version": "0.1.0",
+    "lang": "Eokas@01"
+  },
+  "modules": ["app.main"],
+  "dependencies": {
+    "c": { "path": "../03-C" }
+  },
+  "bins": [
+    { "name": "demo-c", "path": "Source/main.eokas", "module": "app.main" }
+  ]
+}

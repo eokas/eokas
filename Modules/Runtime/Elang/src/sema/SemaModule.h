@@ -148,6 +148,9 @@ namespace eokas
         std::map<String, sema_value_symbol_t*> exportedValues = {};
         std::map<String, sema_type_symbol_t*> exportedTypes = {};
 
+        // True when this logical module was bound from a C@11 header.
+        bool isC = false;
+
     private:
         sema_program_t* program;
         String name;

@@ -31,6 +31,8 @@ namespace eokas
         void emit_runtime_begin();
         void emit_runtime_end();
         void emit_host_main();
+        bool emit_c_prototypes(const std::vector<sema_module_t*>& modules);
+        bool emit_c_prototype(sema_func_t* func);
         bool emit_module(sema_module_t* module);
 
         // ---- declarations ----
@@ -44,7 +46,9 @@ namespace eokas
 
         // ---- types ----
         String gen_type(sema_type_t* type);
+        String gen_c_type(sema_type_t* type);
         String gen_func_signature(const String& name, sema_func_t* func, bool isMethod = false);
+        static bool is_extern_c_callee(sema_expr_t* callee);
         bool gen_func_body(sema_func_t* func);
 
         // ---- statements ----

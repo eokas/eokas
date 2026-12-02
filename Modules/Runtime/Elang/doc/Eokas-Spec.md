@@ -189,7 +189,7 @@ var mixed: Array<I32> = Array<I32>{0, 1 + 2, 3};
 
 ### 内置引用 `Ref<T>`
 
-`Ref<T>` 表示对单个类型为 `T` 的对象的引用。其对象表示与 **C 语言指针** 在 ABI 层面对齐（可空、解引用约定、与 C 互操作传递）；规范不固定 `sizeof`，但要求实现按平台指针对齐。
+`Ref<T>` 表示对单个类型为 `T` 的对象的引用。其对象表示与 **C 语言指针** 在 ABI 层面对齐（可空、解引用约定、与 C 互操作传递）；`T*`、`void*` 与 `Ref<T>`、`Ref<U8>` 的映射见「C 语言互操作」之「类型映射」。规范不固定 `sizeof`，但要求实现按平台指针对齐。
 
 **读写表面**
 
@@ -1361,7 +1361,7 @@ import myIo = eokas.io;
 | `import TargetModulePath;` | **默认导入**：将目标模块的**全部** `export` 符号并入当前模块顶层作用域；在本模块体内以**无前缀**直接访问（如 `print(...)`）。**不得**用模块名的任一段或完整 `ModulePath` 作限定前缀（**禁止** `io.print(...)`、`eokas.io.print(...)` 等形式）。 |
 | `import Alias = TargetModulePath;` | **别名导入**：符号不进入无前缀作用域，须以 `Alias` 作限定名访问（如 `myIo.print(...)`），语义见「运算符」中成员访问的**限定名**规则。 |
 
-`TargetModulePath` 语法与 `module` 后的模块名相同，须由工具链解析为已存在的逻辑模块（跨包查找见「工具链」之「包管理」之「依赖解析与模块查找」；**不**得以包边界改变 `import` 的语义）。同一 `module` 体内**不得**重复 `import` 同一目标模块或同一 `Alias`；导入符号与当前模块顶层同名时为编译错误。`import`**不**自动把符号再 `export` 到本模块对外接口。
+`TargetModulePath` 语法与 `module` 后的模块名相同，须由工具链解析为已存在的逻辑模块（跨包查找见「工具链」之「包管理」之「依赖解析与模块查找」；**不**得以包边界改变 `import` 的语义）。提供方为 **`C@11`** 包时，模块符号来自 `cModules` 头文件绑定，**无** `.eokas` 中 `module` 块（见「C 语言互操作」）。同一 `module` 体内**不得**重复 `import` 同一目标模块或同一 `Alias`；导入符号与当前模块顶层同名时为编译错误。`import`**不**自动把符号再 `export` 到本模块对外接口。
 
 ### 导出（`export`）
 
@@ -1438,7 +1438,7 @@ struct MyStruct {
 
 #### 反射全局变量
 
-对每个已编译的逻辑模块，编译器**必须**在该模块的目标文件中生成恰好一个**只读**全局变量，承载上述结构信息与注解条目的规范化表示（具体内存布局与符号命名由实现规定，须对链接器可见且在最终链接映像中按 `ModulePath` 唯一，与模块来自哪个包无关）。工具链**不得**将反射载荷写入 `eokas.pkg` 或其它包级 JSON 文件。未链接进最终程序的模块，其反射全局变量不会进入进程地址空间。
+对每个由 **Eokas 编译器**自 `.eokas` 编译的逻辑模块，编译器**必须**在该模块的目标文件中生成恰好一个**只读**全局变量，承载上述结构信息与注解条目的规范化表示（具体内存布局与符号命名由实现规定，须对链接器可见且在最终链接映像中按 `ModulePath` 唯一，与模块来自哪个包无关）。**C 包**经 `cModules` 提供的逻辑模块**不适用**本条（见「C 语言互操作」之「反射」）。工具链**不得**将反射载荷写入 `eokas.pkg` 或其它包级 JSON 文件。未链接进最终程序的模块，其反射全局变量不会进入进程地址空间。
 
 `eokas.pkg` 中的 `modules` 字段（见「工具链」之「包管理」之「包描述文件」）仅声明本包提供哪些 `ModulePath`，**不得**承载「反射」小节规定的结构字段。
 
@@ -1453,6 +1453,181 @@ struct MyStruct {
 | `ModuleReflect` | 只读视图：枚举类型、字段、注解等（反射 API 细节由实现与后续版本补充） |
 
 对 `eokas.reflect` 的查询**仅**读取已链接逻辑模块内的反射全局变量，**不**将 `eokas.pkg` 中的 `modules` 字段当作反射数据，**不**直接读写 `struct` 实例的运行时内存布局。
+
+## C 语言互操作
+
+本节规定 **Eokas 程序调用 C 语言实现** 的语义与工具链行为。**本版**仅覆盖 **Eokas → C**（经包依赖导入 C 模块并调用）；**不**规定 C 调用 Eokas、**不**规定将 Eokas 函数导出为 C 可链接符号。实现细节（头文件解析器、具体编译器标志）由工具链文档补充，但**不得**与本节可观察语义冲突。
+
+### 概述与范围
+
+- **C 包**：`eokas.pkg` 中 `package.lang` 为 **`C@11`** 的包；`Source/` 容纳 C 头文件与源文件（`.h`、`.c`），`Binary/<profile>/` 容纳 C 编译与链接产物（见「工具链」之「包布局」）。
+- **Eokas 包**：`package.lang` 为 **`Eokas@01`** 的包；互操作消费方**必须**为 Eokas 包。
+- **单向**：Eokas 源码可 `import` C 包提供的 `ModulePath` 并调用其中的 C 函数、使用映射后的类型；反向调用与混合包（同一包根内同时以 Eokas 与 C 规则登记模块）**不在本版**规定。
+
+### 包种类与 `package.lang`
+
+工具链**不得**引入 `package.kind` 等第二套包种类字段；**必须**用既有必填字段 **`package.lang`** 区分：
+
+| `package.lang` | 包种类 | 说明 |
+| -------------- | ------ | ---- |
+| **`Eokas@01`** | Eokas 包 | 本版 Eokas 包**唯一**合法取值；与 `package.version`（SemVer）**相互独立** |
+| **`C@11`** | C 包 | 本版 C 包**唯一**合法取值；工具链**必须**按 **ISO C11** 编译本包 `Source/**/*.c` 并解析互操作头文件 |
+
+`package.lang` 的书写为 **`{Language}@{Standard}`**：`Eokas@01` 表示 Eokas 语言的 01 标准，`C@11` 表示 C 语言的 ISO C11 标准。字符串**区分大小写**；**不得**写 `eokas@01`、`c@11` 等。扩展其它 `Eokas@…`、`C@…` 取值须在规范后续版本显式列出。
+
+依赖解析时，**必须**校验依赖图中各包的 `lang` 与本节允许取值一致；Eokas 消费者依赖 C 包时，被依赖方**必须**为 `C@11`。
+
+### C 包模块登记（`cModules`）
+
+C 包逻辑模块**无** Eokas 源码级 `module { }` 块；由 `eokas.pkg` 登记 `ModulePath` 与主头文件的绑定。
+
+| 规则 | 内容 |
+| ---- | ---- |
+| 字段 | C 包**必须**含顶层对象 **`cModules`**：键为 `ModulePath` 字符串，值为相对包根的主头文件路径 |
+| 路径 | 主头文件**必须**位于 `Source/` 下 |
+| `modules` | `modules` 数组列出的 `ModulePath` 集合**必须**与 `cModules` 的键集合**完全相同**（集合相等，顺序无关） |
+| Eokas 包 | **不得**出现 `cModules` |
+| 校验 | **不得**按 `Source/` 内文件路径或目录结构推断 `ModulePath`（与「工具链」之「依赖解析与模块查找」一致） |
+
+示例：
+
+```json
+{
+  "package": { "name": "my.c.lib", "version": "0.1.0", "lang": "C@11" },
+  "modules": ["my.c.lib"],
+  "cModules": { "my.c.lib": "Source/my_lib.h" }
+}
+```
+
+### 导入 C 模块（`import`）
+
+`import TargetModulePath;` 与 `import Alias = TargetModulePath;` 的语义与「模块」之「导入」**相同**。
+
+- 提供方包 `package.lang` 为 **`C@11`** 时，工具链**必须**加载 `cModules[TargetModulePath]` 所指主头文件，按本节规则生成该模块**对外可见**的符号表面（等效于已通过 `export` 注册的 Eokas 顶层项）。
+- C 提供方**无** `.eokas` 中的 `module` 声明；调用方**不得**因包种类改变 `import` 语句形式。
+- 由 C 头文件绑定导入的顶层 **`func`** 为**无函数体**的 C 函数声明，**仅**用于互操作；在 Eokas 源码包内 **`export func` 仍必须含函数体**（见「模块」之「导出」），本条**不**放宽该规则。
+
+通过 `#include` 纳入、但**非**该 `ModulePath` 在 `cModules` 中登记之主头文件的其它头文件，其符号**不**自动并入该模块导出；跨模块仍依赖包图与各包的 `cModules` 登记。
+
+### 无 `typedef` 与 C 别名解析
+
+Eokas **无** `typedef` 或类型别名语法。C 头文件中的 `typedef` **仅**供工具链解析 C 类型；映射进导入方可见符号的形式**只能**是：`func`、`proc`、`struct`、`enum`、`val`（整型 `#define`）。**不得**虚构「别名类型」模块项。
+
+#### 起源类型（Origin）
+
+对 C 类型位置（形参、返回类型、`struct` 字段等）若书写为 `typedef` 名 **Alias**，工具链**必须**先解析 **起源类型**：沿 C `typedef` 链剥除别名，直至得到宽度标量、具名 `struct` / `enum`、具名函数指针类型 **Name**，或经指针等 C 类型构造器形成的类型；再仅将起源类型按本节「类型映射」变为 Eokas 类型。
+
+| 起源类型 | Eokas 类型位置上的写法 |
+| -------- | ---------------------- |
+| 映射表覆盖的 C 标量 | `I8`…`U64`、`F32`、`F64`、`Bool`、`String`、`void` 等；**不得**出现 C `typedef` 名 |
+| `struct Name` | `struct Name` |
+| `enum Name` | `enum Name` |
+| 指向已映射 `T` 的指针 | `Ref<T>`（含 `const T*`） |
+| 具名函数指针 `Name`（如 `typedef R (*Name)(…);`） | 类型名 **`Name`**，且模块内**必须**存在同名 **`proc Name(…) -> R;`** |
+
+链式别名示例：`typedef int32_t A; typedef A B;` 用于形参 `B x` 时，导入模块可见签名为 `val x: I32`。标量 `typedef` **不**产生单独模块项。
+
+### 头文件符号导出
+
+下列 C 声明（经预处理、工具链可解析子集）映射为模块对外项：
+
+| C 声明 | Eokas 模块项 | 备注 |
+| ------ | ------------ | ---- |
+| 函数原型 | 无体顶层 **`func`** | 实现在 `.c`；链接名为 C 符号 |
+| `struct`（具名） | **`struct Name`**（仅字段，**无**实例方法，**不得** `schema` 遵循） | 布局与 C ABI 一致 |
+| `enum` | **`enum Name`** | |
+| `#define` 整型常量 | **`val Name: <映射整数类型> = …;`** | **仅**整数常量；函数式宏、字符串宏**不支持** |
+| `typedef` 函数指针 **Name** | **`proc Name(...) -> R;`** | `proc` 内类型按起源映射 |
+| 标量 / 指针 `typedef` | （无模块项） | 仅在签名中展开为映射类型 |
+| 全局对象 | 本版**不**导入 | |
+| 内联、位域、柔性数组成员、无名函数指针等 | **不支持**或报错 | |
+
+### 类型映射
+
+**主映射表：**
+
+| C | Eokas |
+| --- | --- |
+| `int8_t` … `int64_t` | `I8` … `I64` |
+| `uint8_t` … `uint64_t` | `U8` … `U64` |
+| `float` / `double` | `F32` / `F64` |
+| 整型语境 `0` / 非 `0` | `Bool` `false` / `true` |
+| `const char*` | `String` |
+| `struct Xxx` | `struct Xxx`（同名字段递归映射） |
+
+**扩展与边界：**
+
+| C | Eokas | 规则 |
+| --- | --- | --- |
+| `void`（仅函数返回） | `void` | |
+| `T*`（`T` 已映射） | `Ref<T>` | 见「内置引用 `Ref<T>`」与 C 指针 ABI |
+| `void*` | `Ref<U8>` | 不透明字节地址 |
+| 具名函数指针 **Name** | **`proc Name(...)->R;`** / 类型位置 **Name** | 公开 API **不得**使用无名函数指针 |
+| `int` / `long` 等未定宽类型 | 公开 API **不得**使用 | 应使用 `<stdint.h>` 宽度类型 |
+| `size_t` / `intptr_t` / `uintptr_t` | `U64` / `I64` / `U64` | 与 64 位目标假设一致 |
+| `char`（非标量指针） | `I8` | |
+| `String` 调用 C | 实参相容于 `const char*` | 调用完成前须保持有效；**不得**用于可写 `char*` |
+| `Bool` 调用 C | 传 **0** / **1** | 自 C 读 `int`：**0** → `false`，非 **0** → `true` |
+| C `struct` 按值 / 经 `Ref` | 字段顺序与对齐与 C **相同** | Eokas **不得**重排自 C 导入的 `struct` 字段 |
+
+指针映射、`Ref<T>` 可空语义及 `valid()` 与 C 空指针的对应关系见「内置数据类型」之「内置引用 `Ref<T>`」。
+
+### 调用、回调与链接
+
+- Eokas 调用导入的 C **`func`** 时，实参与返回按映射表及「类型相容」判定；C 边界**不**放宽 I/U/F 族互转规则。
+- 形参 **`var`** 与 **`Ref<T>`**、C 可写指针的对应由实现按 C ABI 生成代码，细则见「函数」之「形参 `val` 与 `var`」。
+- 形参类型为导入的 **`proc`** **Name** 时，可传入与该 **`proc`** 签名相容的 Eokas 函数值（如顶层 **`func`**）；本版**不**规定 C 侧保管该指针或再次回调时的生命周期义务（由 API 契约负责）。
+- Eokas 包依赖 C 包时，链接阶段**必须**链入 C 包在 `Binary/<profile>/` 产出的库；未解析 C 符号为**链接错误**。默认调用约定为目标平台 C ABI。
+
+C 包构建：`eokas build` **必须**编译 `Source/**/*.c` 并生成库至 `Binary/<profile>/`（见「工具链」之「构建」）。
+
+### 反射
+
+由 C 头文件提供的逻辑模块**不要求**生成「元数据与反射」之「反射全局变量」。**仅**由 Eokas 编译器编译的 `.eokas` 逻辑模块适用「每个已编译逻辑模块恰好一个反射全局变量」规则。
+
+### 示例
+
+C 头文件：
+
+```c
+typedef int32_t (*EventHandler)(int32_t code);
+typedef int32_t ByteCount;
+void my_lib_register(EventHandler cb);
+void my_lib_set_limit(ByteCount n);
+```
+
+`import my.c.lib;` 后可见项等效于：
+
+```eokas
+proc EventHandler(val code: I32) -> I32;
+func my_lib_register(val cb: EventHandler) -> void;
+func my_lib_set_limit(val n: I32) -> void;
+```
+
+Eokas 使用方：
+
+```eokas
+module app.main {
+    import my.c.lib;
+    func on_event(val code: I32) -> I32 { return code; }
+    func main(val args: Array<String>) -> I32 {
+        my_lib_register(on_event);
+        my_lib_set_limit(1024);
+        return 0;
+    }
+};
+```
+
+依赖 C 包的 Eokas 包清单节选：
+
+```json
+{
+  "package": { "name": "my-app", "version": "0.1.0", "lang": "Eokas@01" },
+  "modules": ["app.main"],
+  "dependencies": { "my.c.lib": "^0.1.0" },
+  "bins": [{ "name": "my-app", "module": "app.main" }]
+}
+```
 
 ## 工具链
 
@@ -1481,8 +1656,8 @@ struct MyStruct {
 
 | 路径 / 文件 | 说明 |
 | ----------- | ---- |
-| `Source/` | 应用程序与库源码（`.eokas`）；**必须**包含本包参与编译的全部此类文件 |
-| `Binary/` | 构建产物根目录；具体产物位于 `Binary/<profile>/`（见「工具链」之「构建」之「构建配置」） |
+| `Source/` | **Eokas 包**（`package.lang` 为 **`Eokas@01`**）：全部 `.eokas` 源码；**C 包**（**`C@11`**）：互操作头文件与 `.c` 源文件（见「C 语言互操作」） |
+| `Binary/` | 构建产物根目录；具体产物位于 `Binary/<profile>/`（见「工具链」之「构建」之「构建配置」）；C 包须含 C 库产物 |
 | `Tests/` | 可选；与 `Source/` 并列的集成测试源码（`.eokas`）；**不得**替代 `Source/` 存放主工程源码 |
 | `eokas.pkg` | 包描述文件，语法为 **JSON**，键名采用 **camelCase** |
 | `eokas.lock` | 可选；依赖解析的精确锁定文件（见「工具链」之「包管理」之「锁文件」） |
@@ -1499,6 +1674,7 @@ struct MyStruct {
 | ---- | ---- | ---- |
 | `package` | 是（成员包） | 包元数据：`name`、`version`、`lang` 等 |
 | `modules` | 是（成员包） | 本包提供的 `ModulePath` 字符串数组 |
+| `cModules` | 是（**仅** `C@11` 包） | `ModulePath` → `Source/` 下主头文件相对路径（见「C 语言互操作」） |
 | `dependencies` | 否 | 运行时依赖：包名 → 版本要求或依赖对象 |
 | `devDependencies` | 否 | 仅开发/测试用依赖（不参与库包发布默认链接闭包） |
 | `buildDependencies` | 否 | 构建脚本或构建期工具依赖（语义同 Cargo；见「构建」之「库产物」） |
@@ -1516,7 +1692,7 @@ struct MyStruct {
 | ---- | ---- | ---- |
 | `name` | 是 | 注册表内包名；须匹配 `^[a-z][a-z0-9._-]*$` |
 | `version` | 是 | SemVer 字符串 |
-| `lang` | 是 | 语言/工具链约束，如 `eokas@1.0.0` |
+| `lang` | 是 | 语言/工具链约束：**`Eokas@01`**（Eokas 包）或 **`C@11`**（C 包）；本版**仅**允许此二取值（见「C 语言互操作」）；与 `version` 的 SemVer **无关** |
 | `description` | 否 | 简短说明 |
 | `authors` | 否 | 作者字符串数组 |
 | `license` | 否 | SPDX 许可标识或约定字符串 |
@@ -1524,7 +1700,16 @@ struct MyStruct {
 
 ##### `modules` 字段
 
-`modules` 为 JSON 字符串数组，列出本包对外登记的全部 `ModulePath`。工具链扫描 `Source/**/*.eokas` 中每个 `module` 声明得到的 `ModulePath` 集合**必须**与 `modules` **完全相同**（集合相等，顺序无关）。不一致、重复登记或登记不存在的路径均为**包校验错误**。**不得**在 `modules` 或 `eokas.pkg` 其它字段中写入反射结构（见「元数据与反射」）。
+`modules` 为 JSON 字符串数组，列出本包对外登记的全部 `ModulePath`。**不得**在 `modules` 或 `eokas.pkg` 其它字段中写入反射结构（见「元数据与反射」）。
+
+- **`Eokas@01` 包**：工具链扫描 `Source/**/*.eokas` 中每个 `module` 声明得到的 `ModulePath` 集合**必须**与 `modules` **完全相同**（集合相等，顺序无关）。**不得**含 `cModules`。
+- **`C@11` 包**：`modules` 键集合**必须**与 `cModules` 键集合**完全相同**。**不得**要求与 `.eokas` 扫描一致（可无 `.eokas` 文件）。
+
+不一致、重复登记或登记不存在的路径均为**包校验错误**。
+
+##### `cModules` 对象
+
+仅 **`package.lang`** 为 **`C@11`** 的包**必须**写出本字段。键为 `ModulePath`，值为相对包根、且位于 `Source/` 下的主头文件路径。规则见「C 语言互操作」之「C 包模块登记（`cModules`）」。
 
 ##### 依赖字段
 
@@ -1593,14 +1778,14 @@ struct MyStruct {
 
 **本地缓存**（用户主目录下由实现规定的根，如 `.eokas/registry/`、`.eokas/git/`）存放自注册表下载或自 Git 检出的包内容。解析 `eokas.lock` 后，工具链在缓存与路径依赖中定位各依赖包的包根及其 `eokas.pkg`，供模块查找与编译。
 
-`eokas publish` 将当前包版本（须与 `package.version` 一致且未占用）上传至注册表，并校验 `modules` 与 `Source/` 扫描一致。
+`eokas publish` 将当前包版本（须与 `package.version` 一致且未占用）上传至注册表，并校验：`Eokas@01` 包之 `modules` 与 `Source/**/*.eokas` 扫描一致；`C@11` 包之 `modules` 与 `cModules` 一致且所列头文件、`.c` 可构建。
 
 #### 依赖解析与模块查找
 
 1. 读取当前包（及工作区上下文）的 `eokas.pkg` 与 `eokas.lock`（若存在）。
-2. 合并 `dependencies`（及当前命令所需的 `devDependencies` / `buildDependencies`）得到依赖图，按 SemVer 与锁文件解析为具体包版本。
-3. 对每个待编译包，加载其 `eokas.pkg` 的 `modules` 列表。
-4. 编译期解析 `import` / `export` 中的 `TargetModulePath` 时，在**当前包**与**已解析依赖包**的 `modules` 并集中查找提供方；找到后加载对应包内源码中的 `module` 定义。**不得**按 `Source/` 内文件路径或目录结构推断 `ModulePath`。**不得**用依赖包名作为 `ModulePath` 前缀。
+2. 合并 `dependencies`（及当前命令所需的 `devDependencies` / `buildDependencies`）得到依赖图，按 SemVer 与锁文件解析为具体包版本；校验各包 `package.lang` 为 **`Eokas@01`** 或 **`C@11`**，且与本节角色一致（见「C 语言互操作」）。
+3. 对每个待编译包，加载其 `eokas.pkg` 的 `modules` 列表（C 包同时加载 `cModules`）。
+4. 编译期解析 `import` / `export` 中的 `TargetModulePath` 时，在**当前包**与**已解析依赖包**的 `modules` 并集中查找提供方。提供方为 **`Eokas@01` 包**时，加载对应 `.eokas` 中的 `module` 定义；提供方为 **`C@11` 包**时，加载 `cModules[TargetModulePath]` 主头文件并按「C 语言互操作」生成符号表面。**不得**按 `Source/` 内文件路径或目录结构推断 `ModulePath`。**不得**用依赖包名作为 `ModulePath` 前缀。
 
 #### 功能特性
 
@@ -1636,7 +1821,7 @@ struct MyStruct {
   "package": {
     "name": "eokas.math",
     "version": "0.1.0",
-    "lang": "eokas@1.0.0",
+    "lang": "Eokas@01",
     "description": "Vector and math utilities",
     "license": "MIT"
   },
@@ -1651,6 +1836,21 @@ struct MyStruct {
 }
 ```
 
+**C 库包**（`my.c.lib`）：
+
+```json
+{
+  "package": {
+    "name": "my.c.lib",
+    "version": "0.1.0",
+    "lang": "C@11"
+  },
+  "modules": ["my.c.lib"],
+  "cModules": { "my.c.lib": "Source/my_lib.h" },
+  "lib": {}
+}
+```
+
 **可执行包**：
 
 ```json
@@ -1658,7 +1858,7 @@ struct MyStruct {
   "package": {
     "name": "my-app",
     "version": "0.1.0",
-    "lang": "eokas@1.0.0"
+    "lang": "Eokas@01"
   },
   "modules": ["app.main", "app.ui"],
   "dependencies": {
@@ -1688,7 +1888,7 @@ struct MyStruct {
 
 `eokas.pkg` 中的 `profile` 对象键名为 `dev`、`release`（可扩展时须在规范后续版本列出）；未在清单中写出 `profile` 时，`eokas build` 默认使用 **`dev`**。`--release` 等价于选用 `release` profile。
 
-`eokas build` 行为概要：解析依赖（见「包管理」之「依赖解析与模块查找」）→ 按包编译各逻辑模块为目标文件 → 按 `lib` / `bins` 链接 → 输出至 `Binary/<profile>/`。
+`eokas build` 行为概要：解析依赖（见「包管理」之「依赖解析与模块查找」）→ 对 **`C@11`** 依赖包编译 C 源并产出库至 `Binary/<profile>/` → 对 **`Eokas@01`** 包编译各 `.eokas` 逻辑模块为目标文件 → 按 `lib` / `bins` 链接（链接闭包**必须**含所依赖 C 包库）→ 输出至 `Binary/<profile>/`。
 
 #### 库产物
 

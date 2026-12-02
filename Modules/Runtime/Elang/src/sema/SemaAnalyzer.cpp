@@ -81,7 +81,7 @@ namespace eokas
                 dep = program->get_module(alias);
             if (dep == nullptr)
             {
-                module->diagnostics().warning(alias,
+                module->diagnostics().error(alias,
                     "imported module '%s' has not been analyzed; its symbols are unavailable.",
                     fullName.cstr());
                 continue;
