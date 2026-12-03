@@ -1,0 +1,12 @@
+{
+  "package": {
+    "name": "cxx.dyn",
+    "version": "0.1.0",
+    "lang": "C++@17"
+  },
+  "modules": ["cxx.dyn"],
+  "cModules": {
+    "cxx.dyn": "Source/dyn.hpp"
+  },
+  "target": { "kind": "dynamic" }
+}

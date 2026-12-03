@@ -1,0 +1,9 @@
+{
+  "package": {
+    "name": "run-pkg",
+    "version": "0.1.0",
+    "lang": "Eokas@01"
+  },
+  "modules": ["app.main"],
+  "target": { "name": "run-pkg", "kind": "executable" }
+}

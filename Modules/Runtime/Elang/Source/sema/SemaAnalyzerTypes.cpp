@@ -1,0 +1,386 @@
+#include "SemaAnalyzer.h"
+
+namespace eokas
+{
+    /*
+    ============================================================================
+    ==== type resolution
+    ============================================================================
+    */
+    SemaType* SemaAnalyzer::resolveType(AstNodeTypeRef* node, SemaScope* scope)
+    {
+        if (node == nullptr)
+            return registry->typeVoid();
+
+        const String& name = node->name;
+
+        if (name == "void")
+            return registry->typeVoid();
+
+        if (name == "Array")
+            return this->resolveHandleType(name, SemaTypeKind::ARRAY, node, scope);
+        if (name == "Ref")
+            return this->resolveHandleType(name, SemaTypeKind::REF, node, scope);
+
+        if (auto* prim = registry->getPrimitive(name))
+            return prim;
+
+        SemaTypeSymbol* sym = scope->getType(name);
+        if (sym == nullptr || sym->type == nullptr)
+        {
+            module->diagnostics().error(name, "unknown type '%s'.", name.cstr());
+            return registry->typeError();
+        }
+
+        SemaType* t = sym->type;
+
+        if (t->isStruct())
+        {
+            auto* st = static_cast<SemaTypeStruct*>(t);
+            if (!st->typeParams.empty())
+            {
+                if (node->typeArgs.empty())
+                {
+                    module->diagnostics().error(name, "generic type '%s' requires type arguments.", name.cstr());
+                    return registry->typeError();
+                }
+                std::vector<SemaType*> args;
+                for (auto* a : node->typeArgs)
+                    args.push_back(this->resolveType(a, scope));
+                if (args.size() != st->typeParams.size())
+                    module->diagnostics().error(name, "type '%s' expects %d type arguments, got %d.",
+                        name.cstr(), (int) st->typeParams.size(), (int) args.size());
+                return this->instantiateStruct(st, args, scope);
+            }
+
+            if (!node->typeArgs.empty())
+                module->diagnostics().error(name, "type '%s' is not generic.", name.cstr());
+            return t;
+        }
+
+        return t; // enum / schema / generic-param
+    }
+
+    SemaType* SemaAnalyzer::resolveHandleType(const String& name, SemaTypeKind kind, AstNodeTypeRef* node, SemaScope* scope)
+    {
+        if (node->typeArgs.size() != 1)
+        {
+            module->diagnostics().error(name, "%s requires exactly one type argument.", name.cstr());
+            return registry->typeError();
+        }
+        SemaType* elem = this->resolveType(node->typeArgs[0], scope);
+        return module->newType<SemaTypeHandle>(kind, name, elem);
+    }
+
+    SemaTypeStruct* SemaAnalyzer::instantiateStruct(SemaTypeStruct* tpl, const std::vector<SemaType*>& args, SemaScope* scope)
+    {
+        (void) scope;
+        String key = this->mangleInstance(tpl->getName(), args);
+        if (auto* cached = module->findInstance(key))
+            return cached;
+
+        auto* inst = module->newType<SemaTypeStruct>(tpl->getName());
+        inst->typeArgs = args;
+        inst->node = tpl->node;
+        inst->methods = tpl->methods; // template methods (generic) reused for lookup
+        module->cacheInstance(key, inst);
+
+        if (tpl->node == nullptr)
+            return inst;
+
+        SemaScope* paramScope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
+        for (size_t i = 0; i < tpl->typeParams.size() && i < args.size(); i++)
+        {
+            auto* psym = this->addTypeSymbol(paramScope, tpl->typeParams[i], args[i], "type");
+            (void) psym;
+        }
+
+        for (auto& m : tpl->node->members)
+        {
+            SemaTypeStruct::Field field;
+            field.name = m.name;
+            field.type = this->resolveType(m.type, paramScope);
+            field.isConst = m.isConst;
+            inst->fields.push_back(field);
+        }
+        for (auto* schemaType : tpl->node->schemas)
+        {
+            SemaType* s = this->resolveType(schemaType, paramScope);
+            if (s != nullptr && s->isSchema())
+                inst->schemas.push_back(static_cast<SemaTypeSchema*>(s));
+        }
+
+        return inst;
+    }
+
+    SemaType* SemaAnalyzer::substituteType(SemaType* t, const std::map<String, SemaType*>& binding)
+    {
+        if (t == nullptr)
+            return nullptr;
+
+        switch (t->getKind())
+        {
+            case SemaTypeKind::GENERIC_PARAM:
+            {
+                auto iter = binding.find(t->getName());
+                return iter != binding.end() ? iter->second : t;
+            }
+            case SemaTypeKind::ARRAY:
+            case SemaTypeKind::REF:
+            {
+                auto* h = static_cast<SemaTypeHandle*>(t);
+                SemaType* elem = this->substituteType(h->element, binding);
+                if (elem == h->element)
+                    return t;
+                return module->newType<SemaTypeHandle>(t->getKind(), t->getName(), elem);
+            }
+            case SemaTypeKind::FUNC:
+            {
+                auto* f = static_cast<SemaTypeFunc*>(t);
+                auto* nf = module->newType<SemaTypeFunc>("func");
+                nf->ret = this->substituteType(f->ret, binding);
+                for (auto* p : f->params)
+                    nf->params.push_back(this->substituteType(p, binding));
+                nf->varg = f->varg;
+                nf->typeParams = f->typeParams;
+                return nf;
+            }
+            case SemaTypeKind::STRUCT:
+            {
+                auto* st = static_cast<SemaTypeStruct*>(t);
+                if (st->typeArgs.empty())
+                    return t;
+
+                std::vector<SemaType*> args;
+                bool changed = false;
+                for (auto* a : st->typeArgs)
+                {
+                    SemaType* sa = this->substituteType(a, binding);
+                    if (sa != a)
+                        changed = true;
+                    args.push_back(sa);
+                }
+                if (!changed)
+                    return t;
+
+                auto* tsym = module->getRoot()->getType(st->getName());
+                if (tsym == nullptr || tsym->type == nullptr || !tsym->type->isStruct())
+                    return t;
+                return this->instantiateStruct(static_cast<SemaTypeStruct*>(tsym->type), args, module->getRoot());
+            }
+            default:
+                return t;
+        }
+    }
+
+    /*
+    ============================================================================
+    ==== functions
+    ============================================================================
+    */
+    SemaFunc* SemaAnalyzer::analyzeFuncSignature(AstNodeFuncDef* node, const String& name, SemaScope* parentScope)
+    {
+        auto* func = module->newFunc();
+        func->name = name;
+        func->node = node;
+
+        SemaScope* scope = module->newScope(SemaScopeKind::FUNCTION, parentScope);
+        func->scope = scope;
+
+        for (auto* gd : node->genericDefs)
+        {
+            if (gd == nullptr)
+                continue;
+            func->typeParams.push_back(gd->name);
+        }
+        this->bindGenericParams(scope, func->typeParams);
+
+        auto* ft = module->newType<SemaTypeFunc>("func");
+        ft->typeParams = func->typeParams;
+
+        for (auto* arg : node->funcArgs)
+        {
+            if (arg == nullptr)
+                continue;
+            SemaFunc::Param p;
+            p.name = arg->name;
+            p.type = this->resolveType(arg->type, scope);
+            p.variable = arg->variable;
+            func->params.push_back(p);
+            ft->params.push_back(p.type);
+
+            if (this->isSchemaType(p.type))
+                module->diagnostics().error(name, "parameter '%s' may not have a schema type.", arg->name.cstr());
+
+            auto* vsym = this->addValueSymbol(scope, arg->name, arg->variable, arg);
+            vsym->type = p.type;
+        }
+
+        func->ret = node->funcRet != nullptr ? this->resolveType(node->funcRet, scope) : registry->typeVoid();
+        ft->ret = func->ret;
+        func->type = ft;
+
+        return func;
+    }
+
+    void SemaAnalyzer::analyzeFuncBody(SemaFunc* func)
+    {
+        if (func == nullptr || func->node == nullptr)
+            return;
+
+        SemaType* savedRet = currentReturnType;
+        currentReturnType = func->ret;
+
+        for (AstNodeStmt* stmt : func->node->funcBody)
+        {
+            SemaStmt* s = this->analyzeStmt(stmt, func->scope);
+            if (s != nullptr)
+                func->body.push_back(s);
+        }
+
+        currentReturnType = savedRet;
+    }
+
+    /*
+    ============================================================================
+    ==== helpers
+    ============================================================================
+    */
+    SemaExpr* SemaAnalyzer::errorExpr()
+    {
+        auto* e = module->newExpr<SemaExprError>();
+        e->type = registry->typeError();
+        return e;
+    }
+
+    bool SemaAnalyzer::expectBool(SemaExpr* expr, const String& context)
+    {
+        if (expr == nullptr || expr->type == nullptr)
+            return false;
+        if (expr->type->isError())
+            return true;
+        if (expr->type->isBool())
+            return true;
+        module->diagnostics().error(context, "condition must be of type 'Bool', got '%s'.",
+            SemaTypeRegistry::describe(expr->type).cstr());
+        return false;
+    }
+
+    bool SemaAnalyzer::isSchemaType(SemaType* t) const
+    {
+        return t != nullptr && t->isSchema();
+    }
+
+    bool SemaAnalyzer::isIntLiteral(SemaExpr* expr)
+    {
+        return expr != nullptr && expr->kind == SemaExprKind::LITERAL_INT;
+    }
+
+    bool SemaAnalyzer::isFloatLiteral(SemaExpr* expr)
+    {
+        return expr != nullptr && expr->kind == SemaExprKind::LITERAL_FLOAT;
+    }
+
+    bool SemaAnalyzer::compatible(SemaType* to, SemaExpr* expr)
+    {
+        if (to == nullptr || expr == nullptr || expr->type == nullptr)
+            return false;
+        if (to->isError() || expr->type->isError())
+            return true;
+        if (isIntLiteral(expr) && to->isInteger())
+            return true;
+        if (isFloatLiteral(expr) && to->isFloat())
+            return true;
+        return SemaTypeRegistry::assignable(to, expr->type);
+    }
+
+    String SemaAnalyzer::mangleInstance(const String& base, const std::vector<SemaType*>& args)
+    {
+        String key = base;
+        key += "<";
+        for (size_t i = 0; i < args.size(); i++)
+        {
+            if (i > 0) key += ",";
+            key += SemaTypeRegistry::describe(args[i]);
+        }
+        key += ">";
+        return key;
+    }
+
+    void SemaAnalyzer::bindGenericParams(SemaScope* scope, const std::vector<String>& names)
+    {
+        for (auto& tp : names)
+            this->addTypeSymbol(scope, tp, module->newType<SemaTypeGenericParam>(tp), "type");
+    }
+
+    SemaTypeSymbol* SemaAnalyzer::addTypeSymbol(SemaScope* scope, const String& name, SemaType* type, const char* noun)
+    {
+        auto* sym = module->newTypeSymbol();
+        sym->name = name;
+        sym->type = type;
+        if (!scope->addType(sym))
+            module->diagnostics().error(name, "%s '%s' is already defined.", noun, name.cstr());
+        return sym;
+    }
+
+    SemaValueSymbol* SemaAnalyzer::addValueSymbol(SemaScope* scope, const String& name, bool mutability, AstNode* decl)
+    {
+        auto* sym = module->newValueSymbol();
+        sym->name = name;
+        sym->mutability = mutability;
+        sym->decl = decl;
+        sym->scope = scope;
+        if (!scope->addValue(sym))
+            module->diagnostics().error(name, "symbol '%s' is already defined.", name.cstr());
+        return sym;
+    }
+
+    SemaDecl* SemaAnalyzer::pushToplevel(SemaDeclKind kind)
+    {
+        auto* d = module->newDecl(kind);
+        module->toplevels().push_back(d);
+        return d;
+    }
+
+    SemaTypeFunc* SemaAnalyzer::makeFuncType(SemaType* ret, const std::vector<SemaType*>& params)
+    {
+        auto* ft = module->newType<SemaTypeFunc>("func");
+        ft->ret = ret != nullptr ? ret : registry->typeVoid();
+        ft->params = params;
+        return ft;
+    }
+
+    SemaType* SemaAnalyzer::builtinMemberType(SemaTypeHandle* handle, const String& key)
+    {
+        SemaType* elem = handle->element;
+        if (handle->isArray())
+        {
+            if (key == "count")
+                return this->makeFuncType(registry->typeI32(), {});
+            if (key == "push")
+                return this->makeFuncType(registry->typeVoid(), {elem});
+            if (key == "pop")
+                return this->makeFuncType(elem, {});
+            if (key == "insert")
+                return this->makeFuncType(registry->typeVoid(), {registry->typeI32(), elem});
+            if (key == "remove")
+                return this->makeFuncType(registry->typeVoid(), {registry->typeI32()});
+            if (key == "clear")
+                return this->makeFuncType(registry->typeVoid(), {});
+            return nullptr;
+        }
+        if (handle->isRef())
+        {
+            if (key == "get")
+                return this->makeFuncType(elem, {});
+            if (key == "set")
+                return this->makeFuncType(registry->typeVoid(), {elem});
+            if (key == "valid")
+                return this->makeFuncType(registry->typeBool(), {});
+            if (key == "reset")
+                return this->makeFuncType(registry->typeVoid(), {});
+            return nullptr;
+        }
+        return nullptr;
+    }
+}

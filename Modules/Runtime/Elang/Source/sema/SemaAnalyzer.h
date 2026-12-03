@@ -1,0 +1,129 @@
+#ifndef _EOKAS_SEMA_ANALYZER_H_
+#define _EOKAS_SEMA_ANALYZER_H_
+
+#include "SemaHeader.h"
+#include "SemaModule.h"
+#include "SemaBuiltins.h"
+
+namespace eokas
+{
+    /**
+     * The semantic analyzer. Works on a single module at a time: it consumes an
+     * `AstNodeModule`, resolves symbols / scopes / types, performs full type
+     * checking, inference and generic-instantiation recording, and produces a
+     * self-contained `SemaModule`. Imports are resolved against modules that
+     * were analyzed earlier and registered in the `SemaProgram`.
+     */
+    class SemaAnalyzer
+    {
+    public:
+        explicit SemaAnalyzer(SemaProgram* program);
+        ~SemaAnalyzer() = default;
+
+        // Analyzes one module (or merges a fragment into an existing module when
+        // `merge` is true). Returns the analyzed module on success, or nullptr
+        // if it contained errors (the module is still registered in the program
+        // for diagnostic aggregation).
+        SemaModule* analyze(AstNodeModule* node, bool merge = false);
+
+    private:
+        // ---- passes ----
+        void resolveImports(AstNodeModule* node);
+        void collectDecls(AstNodeModule* node);
+        void completeTypes();
+        void analyzeGlobals();
+        void analyzeFuncs();
+        void buildToplevels(AstNodeModule* node);
+        void collectExports(AstNodeModule* node);
+
+        // ---- type resolution ----
+        SemaType* resolveType(AstNodeTypeRef* node, SemaScope* scope);
+        SemaType* resolveHandleType(const String& name, SemaTypeKind kind, AstNodeTypeRef* node, SemaScope* scope);
+        SemaTypeStruct* instantiateStruct(SemaTypeStruct* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
+
+        // ---- declarations ----
+        void completeStruct(SemaTypeStruct* type);
+        void completeSchema(SemaTypeSchema* type);
+        SemaFunc* analyzeFuncSignature(AstNodeFuncDef* node, const String& name, SemaScope* scope);
+        void analyzeFuncBody(SemaFunc* func);
+        bool matchesEntrySignature(SemaFunc* func) const;
+        void applyEntryFunction(SemaFunc* func);
+
+        // ---- statements ----
+        SemaStmt* analyzeStmt(AstNodeStmt* node, SemaScope* scope);
+        SemaStmtBlock* analyzeBlock(AstNodeBlock* node, SemaScope* scope, bool ownScope);
+        SemaStmt* analyzeSymbolDef(AstNodeSymbolDef* node, SemaScope* scope);
+        SemaStmt* analyzeAssign(AstNodeAssign* node, SemaScope* scope);
+        SemaStmt* analyzeReturn(AstNodeReturn* node, SemaScope* scope);
+        SemaStmt* analyzeIf(AstNodeIf* node, SemaScope* scope);
+        SemaStmt* analyzeFor(AstNodeFor* node, SemaScope* scope);
+        SemaStmt* analyzeWhile(AstNodeWhile* node, SemaScope* scope);
+        SemaStmt* analyzeSwitch(AstNodeSwitch* node, SemaScope* scope);
+        SemaStmt* analyzeInvoke(AstNodeInvoke* node, SemaScope* scope);
+
+        // ---- expressions ----
+        SemaExpr* analyzeExpr(AstNodeExpr* node, SemaScope* scope);
+        SemaExpr* analyzeTrinary(AstNodeExprTrinary* node, SemaScope* scope);
+        SemaExpr* analyzeBinary(AstNodeExprBinary* node, SemaScope* scope);
+        SemaExpr* analyzeUnary(AstNodeExprUnary* node, SemaScope* scope);
+        SemaExpr* analyzeSymbolRef(AstNodeSymbolRef* node, SemaScope* scope);
+        SemaExpr* analyzeFuncRef(AstNodeFuncRef* node, SemaScope* scope);
+        SemaExpr* analyzeFuncDef(AstNodeFuncDef* node, SemaScope* scope);
+        SemaExpr* analyzeArrayRef(AstNodeArrayRef* node, SemaScope* scope);
+        SemaExpr* analyzeArrayValue(AstNodeArrayValue* node, SemaScope* scope);
+        SemaExpr* analyzeObjectValue(AstNodeObjectValue* node, SemaScope* scope);
+        SemaExpr* analyzeObjectRef(AstNodeObjectRef* node, SemaScope* scope);
+
+        // ---- operator typing ----
+        SemaType* checkBinaryOp(AstNodeExprBinary* ast, SemaExprBinary* out);
+        SemaType* checkUnaryOp(AstNodeExprUnary* ast, SemaExprUnary* out);
+
+        // ---- helpers ----
+        SemaExpr* errorExpr();
+        bool expectBool(SemaExpr* expr, const String& context);
+        bool isSchemaType(SemaType* t) const;
+        SemaType* substituteType(SemaType* t, const std::map<String, SemaType*>& binding);
+        // Whether `expr` may flow into a slot of type `to`, honoring numeric
+        // literal flexibility (literals adapt to any matching numeric width
+        // since the AST carries no explicit literal width).
+        bool compatible(SemaType* to, SemaExpr* expr);
+        static bool isIntLiteral(SemaExpr* expr);
+        static bool isFloatLiteral(SemaExpr* expr);
+        String mangleInstance(const String& base, const std::vector<SemaType*>& args);
+
+        void bindGenericParams(SemaScope* scope, const std::vector<String>& names);
+        SemaTypeSymbol* addTypeSymbol(SemaScope* scope, const String& name, SemaType* type, const char* noun);
+        SemaValueSymbol* addValueSymbol(SemaScope* scope, const String& name, bool mutability, AstNode* decl);
+        SemaDecl* pushToplevel(SemaDeclKind kind);
+        SemaTypeFunc* makeFuncType(SemaType* ret, const std::vector<SemaType*>& params);
+        SemaType* builtinMemberType(SemaTypeHandle* handle, const String& key);
+
+    private:
+        SemaProgram* program;
+        SemaModule* module = nullptr;
+        SemaTypeRegistry* registry = nullptr;
+        SemaBuiltins* builtins = nullptr;
+
+        // analysis context
+        SemaType* currentReturnType = nullptr;
+        int loopDepth = 0;
+        int switchDepth = 0;
+
+        // node -> result maps (used to preserve declaration order in buildToplevels)
+        std::map<AstNode*, SemaType*> typeByNode = {};
+        std::map<AstNode*, SemaFunc*> funcByNode = {};
+        std::map<AstNode*, SemaStmtSymbolDef*> globalByNode = {};
+        std::map<AstNode*, SemaMeta*> metaByNode = {};
+
+        // completion work lists
+        std::vector<SemaTypeStruct*> structsToComplete = {};
+        std::vector<SemaTypeSchema*> schemasToComplete = {};
+        std::vector<std::pair<AstNodeFuncDef*, String>> pendingFuncs = {};
+        std::vector<AstNodeSymbolDef*> pendingGlobals = {};
+        std::vector<AstNodeMetaDef*> pendingMetas = {};
+        std::vector<AstNodeProcDef*> pendingProcs = {};
+        std::vector<SemaFunc*> pendingMethods = {};
+    };
+}
+
+#endif //_EOKAS_SEMA_ANALYZER_H_

@@ -1,0 +1,104 @@
+#ifndef _EOKAS_SEMA_HEADER_H_
+#define _EOKAS_SEMA_HEADER_H_
+
+#include <Base/Main.h>
+#include <utility>
+#include "../ast/Ast.h"
+
+namespace eokas
+{
+    /*
+     * The semantic analysis layer ("sema") is a fully self-contained pipeline
+     * stage that sits between the parser and the code generators. It consumes an
+     * `AstNodeModule` and produces a typed semantic model (types, symbols,
+     * scopes, typed expressions / statements) which one or more backends can
+     * translate into target code.
+     *
+     * This layer does NOT depend on the `omis` or the legacy AST-coupled cpp
+     * coder. Its only inputs are the AST (`ast/*`) and the base library.
+     */
+
+    // ---- kinds ----
+    enum class SemaTypeKind
+    {
+        PRIMITIVE,      // I8..U64, F32, F64, Bool, void, String
+        FUNC,           // function type
+        STRUCT,         // value-type aggregate
+        ENUM,           // nominal enumeration
+        SCHEMA,         // compile-time capability constraint (NOT a value type)
+        ARRAY,          // built-in Array<T>
+        REF,            // built-in Ref<T>
+        GENERIC_PARAM,  // a type parameter (T) inside a generic definition
+        ERROR_TYPE,     // error-recovery placeholder
+    };
+
+    enum class SemaPrimitiveKind
+    {
+        PRIM_VOID, PRIM_BOOL, PRIM_STRING,
+        PRIM_I8, PRIM_I16, PRIM_I32, PRIM_I64,
+        PRIM_U8, PRIM_U16, PRIM_U32, PRIM_U64,
+        PRIM_F32, PRIM_F64,
+    };
+
+    enum class SemaExprKind
+    {
+        TRINARY, BINARY, UNARY,
+        LITERAL_INT, LITERAL_FLOAT, LITERAL_BOOL, LITERAL_STRING,
+        SYMBOL_REF, FUNC_REF, FUNC_DEF,
+        ARRAY_VALUE, ARRAY_REF, OBJECT_VALUE, OBJECT_REF,
+        ERROR_EXPR,
+    };
+
+    enum class SemaStmtKind
+    {
+        BLOCK, SYMBOL_DEF, ASSIGN, RETURN,
+        IF, FOR, WHILE, SWITCH, BREAK, CONTINUE, INVOKE,
+    };
+
+    enum class SemaDeclKind
+    {
+        STRUCT, ENUM, SCHEMA, META, FUNC, SYMBOL,
+    };
+
+    enum class SemaScopeKind
+    {
+        MODULE, FUNCTION, BLOCK, STRUCT,
+    };
+
+    enum class SemaDiagnosticLevel
+    {
+        INFO, WARNING, SEVERE,
+    };
+
+    // ---- forward declarations ----
+    struct SemaDiagnostic;
+    class SemaDiagnostics;
+
+    class SemaType;
+    class SemaTypePrimitive;
+    class SemaTypeFunc;
+    class SemaTypeStruct;
+    class SemaTypeEnum;
+    class SemaTypeSchema;
+    class SemaTypeHandle;
+    class SemaTypeGenericParam;
+
+    struct SemaValueSymbol;
+    struct SemaTypeSymbol;
+    class SemaScope;
+
+    struct SemaExpr;
+    struct SemaExprFuncRef;
+    struct SemaStmt;
+    struct SemaStmtSymbolDef;
+    struct SemaFunc;
+    struct SemaMeta;
+    struct SemaDecl;
+
+    class SemaModule;
+    class SemaProgram;
+    class SemaAnalyzer;
+    class SemaBackend;
+}
+
+#endif //_EOKAS_SEMA_HEADER_H_

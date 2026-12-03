@@ -1,0 +1,103 @@
+#ifndef _EOKAS_PARSER_H_
+#define _EOKAS_PARSER_H_
+
+#include <Base/Main.h>
+#include "Scanner.h"
+#include "../ast/Ast.h"
+
+namespace eokas
+{
+	class Parser
+	{
+	public:
+		Parser();
+		
+		~Parser();
+	
+	public:
+		AstNodeModule* parse(const char* source);
+		std::vector<AstNodeModule*> parseAll(const char* source);
+		void clear();
+		
+		AstNodeModule* parseModule();
+		AstNodeImport* parseImport(AstNode* p);
+		AstNodeExport* parseExport(AstNode* p, AstNode** outDecl);
+		
+		AstNodeTypeRef* parseType(AstNode* p);
+		AstNodeTypeRef* parseReturnType(AstNode* p);
+		bool parseGenericDefs(AstNode* p, std::vector<AstNodeGenericDef*>& out);
+		bool parseSchemaClause(AstNode* p, std::vector<AstNodeTypeRef*>& out);
+		bool parseGenericTypeArgs(AstNode* p, std::vector<AstNodeTypeRef*>& out);
+		String parseDottedPath(bool required = true);
+		
+		AstNodeExpr* parseExpr(AstNode* p);
+		AstNodeExpr* parseExprTrinary(AstNode* p);
+		AstNodeExpr* parseExprBinary(AstNode* p, int priority = 1);
+		AstNodeExpr* parseExprUnary(AstNode* p);
+		AstNodeExpr* parseExprSuffixed(AstNode* p);
+		AstNodeExpr* parseExprPrimary(AstNode* p);
+		AstNodeExpr* parseLiteralInt(AstNode* p);
+		AstNodeExpr* parseLiteralFloat(AstNode* p);
+		AstNodeExpr* parseLiteralBool(AstNode* p);
+		AstNodeExpr* parseLiteralString(AstNode* p);
+		AstNodeProcDef* parseProcDef(AstNode* p);
+		AstNodeExpr* parseFuncDef(AstNode* p, bool requireBody = true);
+		AstNodeFuncDef* parseNamedFuncDef(AstNode* p);
+		bool parseValueParams(AstNode* parent, std::vector<AstNodeSymbolDef*>& out);
+		bool parseFuncBody(AstNodeFuncDef* node);
+		AstNodeExpr* parseObjectValue(AstNode* p, AstNodeTypeRef* type);
+		AstNodeExpr* parseArrayValue(AstNode* p, AstNodeTypeRef* type);
+		AstNodeExpr* parseBraceValue(AstNode* p, AstNodeTypeRef* type);
+		AstNodeExpr* parseFuncCall(AstNode* p, AstNodeExpr* primary, const std::vector<AstNodeTypeRef*>& typeArgs);
+		AstNodeExpr* parseIndexRef(AstNode* p, AstNodeExpr* primary);
+		bool parseObjectField(AstNodeObjectValue* node);
+		AstNodeExpr* parseObjectRef(AstNode* p, AstNodeExpr* primary);
+		
+		AstNodeStmt* parseStmt(AstNode* p);
+		AstNode* parseExportableDecl(AstNode* p);
+		AstNodeStructDef* parseStmtStructDef(AstNode* p);
+		bool parseStmtStructMember(AstNodeStructDef* node);
+		AstNodeEnumDef* parseStmtEnumDef(AstNode* p);
+		AstNodeSchemaDef* parseStmtSchemaDef(AstNode* p);
+		bool parseStmtSchemaMember(AstNodeSchemaDef* node);
+		AstNodeMetaDef* parseStmtMetaDef(AstNode* p);
+		bool parseStmtMetaField(AstNodeMetaDef* node);
+		AstNodeSymbolDef* parseStmtSymbolDef(AstNode* p);
+		AstNodeContinue* parseStmtContinue(AstNode* p);
+		AstNodeBreak* parseStmtBreak(AstNode* p);
+		AstNodeReturn* parseStmtReturn(AstNode* p);
+		AstNodeIf* parseStmtIf(AstNode* p);
+		AstNodeFor* parseStmtFor(AstNode* p);
+		AstNodeWhile* parseStmtWhile(AstNode* p);
+		AstNodeSwitch* parseStmtSwitch(AstNode* p);
+		AstNodeBlock* parseStmtDo(AstNode* p);
+		AstNodeBlock* parseStmtBlock(AstNode* p, bool breakable = false);
+		AstNodeStmt* parseStmtAssignOrCall(AstNode* p);
+		
+		AstNodeAnnotation* parseAnnotation(AstNode* p);
+		bool parseAnnotations(AstNode* p, std::vector<AstNodeAnnotation*>& out);
+		void attachAnnotations(AstNode* node, const std::vector<AstNodeAnnotation*>& anns);
+		String extractExportName(AstNode* node);
+		
+		void nextToken();
+		struct Token& token();
+		struct Token& lookAheadToken();
+		bool checkToken(const Token::TokenType& tokenType, bool required = true, bool moveNext = true);
+		AstUnaryOper checkUnaryOper(bool required = true, bool moveNext = true);
+		AstBinaryOper checkBinaryOper(int priority, bool required = true, bool moveNext = true);
+		
+		void error(const char* fmt, ...);
+		void errorTokenUnexpected();
+		void errorImportExists(const String& entry);
+		void errorExportExists(const String& entry);
+		
+		const String& error() const;
+	
+	private:
+		class Scanner* scanner;
+		class AstFactory* factory;
+		String errorMsg;
+	};
+}
+
+#endif//_EOKAS_PARSER_H_

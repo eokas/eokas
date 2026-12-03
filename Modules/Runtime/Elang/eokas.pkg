@@ -1,0 +1,14 @@
+{
+  "package": {
+    "name": "Elang",
+    "version": "1.0.0",
+    "lang": "C++@17",
+    "description": "Eokas language compiler"
+  },
+  "modules": [],
+  "cModules": {},
+  "dependencies": {
+    "eokas.base": { "path": "../Base" }
+  },
+  "target": { "name": "eokas", "kind": "executable" }
+}

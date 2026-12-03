@@ -8,6 +8,7 @@ message("EOKAS_TARGET_DIR = ${EOKAS_TARGET_DIR}")
 
 set(EOKAS_HEADER_DIRS
         "${EOKAS_RUNTIME_DIR}"
+        "${EOKAS_RUNTIME_DIR}/Base/Source"
 )
 
 set(EOKAS_LIBRARY_DIRS
@@ -18,12 +19,12 @@ set(EOKAS_LIBRARY_FILES
 )
 
 file(GLOB EOKAS_SOURCE_FILES
-        "${EOKAS_TARGET_DIR}/src/app/App.cpp"
-        "${EOKAS_TARGET_DIR}/src/app/Parser.cpp"
-        "${EOKAS_TARGET_DIR}/src/app/Scanner.cpp"
-        "${EOKAS_TARGET_DIR}/src/sema/*.cpp"
-        "${EOKAS_TARGET_DIR}/src/cpp/CppBackend.cpp"
-        "${EOKAS_TARGET_DIR}/src/pkg/*.cpp"
+        "${EOKAS_TARGET_DIR}/Source/app/App.cpp"
+        "${EOKAS_TARGET_DIR}/Source/compiler/Parser.cpp"
+        "${EOKAS_TARGET_DIR}/Source/compiler/Scanner.cpp"
+        "${EOKAS_TARGET_DIR}/Source/sema/*.cpp"
+        "${EOKAS_TARGET_DIR}/Source/cpp/CppBackend.cpp"
+        "${EOKAS_TARGET_DIR}/Source/pkg/*.cpp"
 )
 
 message("EOKAS_HEADER_DIRS = ${EOKAS_HEADER_DIRS}")

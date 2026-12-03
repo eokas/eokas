@@ -1,99 +1,99 @@
 #include "Unit.h"
-#include "Elang/src/app/Parser.h"
-#include "Elang/src/app/Scanner.h"
-#include "Elang/src/cpp/CppBackend.h"
-#include "Elang/src/sema/SemaAnalyzer.h"
-#include "Elang/src/pkg/Package.h"
-#include "Elang/src/pkg/CHeaderBinder.h"
+#include "Elang/Source/compiler/Parser.h"
+#include "Elang/Source/compiler/Scanner.h"
+#include "Elang/Source/cpp/CppBackend.h"
+#include "Elang/Source/sema/SemaAnalyzer.h"
+#include "Elang/Source/pkg/Package.h"
+#include "Elang/Source/pkg/CxxMapper.h"
 
 using namespace eokas;
 
 EOKAS_TEST_CASE(elang) {
-    scanner_t scanner;
+    Scanner scanner;
     scanner.ready("module demo { }");
-    scanner.next_token();
-    EOKAS_EXPECT(scanner.token().type == token_t::MODULE);
-    scanner.next_token();
-    EOKAS_EXPECT(scanner.token().type == token_t::ID);
+    scanner.nextToken();
+    EOKAS_EXPECT(scanner.token().type == Token::MODULE);
+    scanner.nextToken();
+    EOKAS_EXPECT(scanner.token().type == Token::ID);
     EOKAS_EXPECT(scanner.token().value == "demo");
-    scanner.next_token();
-    EOKAS_EXPECT(scanner.token().type == token_t::LCB);
+    scanner.nextToken();
+    EOKAS_EXPECT(scanner.token().type == Token::LCB);
 
-    parser_t parser;
-    ast_node_module_t* ast = parser.parse("module demo { };");
+    Parser parser;
+    AstNodeModule* ast = parser.parse("module demo { };");
     EOKAS_EXPECT(ast != nullptr);
     EOKAS_EXPECT(ast->name == "demo");
     EOKAS_EXPECT(parser.error().isEmpty());
 
-    sema_program_t program;
-    sema_analyzer_t analyzer(&program);
-    sema_module_t* module = analyzer.analyze(ast);
+    SemaProgram program;
+    SemaAnalyzer analyzer(&program);
+    SemaModule* module = analyzer.analyze(ast);
     EOKAS_EXPECT(module != nullptr);
-    EOKAS_EXPECT(module->get_name() == "demo");
+    EOKAS_EXPECT(module->getName() == "demo");
 
-    cpp_backend_t backend;
+    CppBackend backend;
     String source = backend.generate(module);
     EOKAS_EXPECT(backend.error().isEmpty());
     EOKAS_EXPECT(source.contains("demo"));
     return 0;
 }
 
-EOKAS_TEST_CASE(elang_scanner_keywords) {
-    scanner_t s;
+EOKAS_TEST_CASE(elangScannerKeywords) {
+    Scanner s;
     s.ready("proc void");
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::PROC);
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::VOID);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::PROC);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::VOID);
     return 0;
 }
 
-EOKAS_TEST_CASE(elang_scanner_lex_errors) {
-    scanner_t s;
+EOKAS_TEST_CASE(elangScannerLexErrors) {
+    Scanner s;
     s.ready("# $ 'x' 0x 1d /* unclosed");
 
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::UNKNOWN);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::UNKNOWN);
     EOKAS_EXPECT(s.token().value == "#");
 
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::UNKNOWN);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::UNKNOWN);
     EOKAS_EXPECT(s.token().value == "$");
 
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::UNKNOWN);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::UNKNOWN);
     EOKAS_EXPECT(s.token().value == "'");
 
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::ID);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::ID);
     EOKAS_EXPECT(s.token().value == "x");
 
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::UNKNOWN);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::UNKNOWN);
     EOKAS_EXPECT(s.token().value == "'");
 
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::UNKNOWN);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::UNKNOWN);
     EOKAS_EXPECT(s.token().value == "0x");
 
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::INT_D);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::INT_D);
     EOKAS_EXPECT(s.token().value == "1");
 
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::ID);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::ID);
     EOKAS_EXPECT(s.token().value == "d");
 
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::UNKNOWN);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::UNKNOWN);
 
-    s.next_token();
-    EOKAS_EXPECT(s.token().type == token_t::EOS);
+    s.nextToken();
+    EOKAS_EXPECT(s.token().type == Token::EOS);
     return 0;
 }
 
-EOKAS_TEST_CASE(elang_parser_proc_array_compare) {
-    parser_t p;
+EOKAS_TEST_CASE(elangParserProcArrayCompare) {
+    Parser p;
     const char* src =
         "module demo {\n"
         "  proc Handler(val x: I32) -> void;\n"
@@ -109,12 +109,12 @@ EOKAS_TEST_CASE(elang_parser_proc_array_compare) {
     EOKAS_EXPECT(ast != nullptr);
     EOKAS_EXPECT(p.error().isEmpty());
     EOKAS_EXPECT(ast->items.size() == 3);
-    EOKAS_EXPECT(ast->items[0]->category == ast_category_t::PROC_DEF);
+    EOKAS_EXPECT(ast->items[0]->category == AstCategory::PROC_DEF);
     return 0;
 }
 
-EOKAS_TEST_CASE(elang_parser_rejects) {
-    parser_t p;
+EOKAS_TEST_CASE(elangParserRejects) {
+    Parser p;
     EOKAS_EXPECT(p.parse("module demo { func f() -> I32 { struct X { } return 0; } };") == nullptr);
     p.clear();
     EOKAS_EXPECT(p.parse("module demo { func f() -> I32 { var x: void = 0; return 0; } };") == nullptr);
@@ -125,127 +125,228 @@ EOKAS_TEST_CASE(elang_parser_rejects) {
     return 0;
 }
 
-EOKAS_TEST_CASE(elang_package_manifest) {
+EOKAS_TEST_CASE(elangPackageManifest) {
     const char* json =
         "{"
         "  \"package\": { \"name\": \"run-pkg\", \"version\": \"0.1.0\", \"lang\": \"Eokas@01\" },"
         "  \"modules\": [\"app.main\"],"
-        "  \"bins\": [{ \"name\": \"run-pkg\", \"path\": \"Source/main.eokas\", \"module\": \"app.main\" }]"
+        "  \"target\": { \"name\": \"run-pkg\", \"kind\": \"executable\" }"
         "}";
-    package_manifest_t pkg;
-    EOKAS_EXPECT(package_manifest_t::load_json(json, pkg));
+    PackageManifest pkg;
+    EOKAS_EXPECT(PackageManifest::loadJson(json, pkg));
     EOKAS_EXPECT(pkg.name == "run-pkg");
     EOKAS_EXPECT(pkg.lang == "Eokas@01");
     EOKAS_EXPECT(pkg.modules.size() == 1);
     EOKAS_EXPECT(pkg.modules[0] == "app.main");
-    EOKAS_EXPECT(pkg.bins.size() == 1);
-    EOKAS_EXPECT(pkg.bins[0].module == "app.main");
+    EOKAS_EXPECT(pkg.isExecutable());
+    EOKAS_EXPECT(pkg.artifactName() == "run-pkg");
 
-    String error;
-    const package_bin_t* bin = pkg.select_bin("", error);
-    EOKAS_EXPECT(bin != nullptr);
-    EOKAS_EXPECT(bin->name == "run-pkg");
+    PackageManifest staticLib;
+    EOKAS_EXPECT(PackageManifest::loadJson(
+        "{\"package\":{\"name\":\"math-lib\",\"version\":\"0.1.0\",\"lang\":\"Eokas@01\"},"
+        "\"modules\":[\"eokas.math\"],\"target\":{\"kind\":\"static\"}}",
+        staticLib));
+    EOKAS_EXPECT(!staticLib.isExecutable());
+    EOKAS_EXPECT(staticLib.target.kind == PackageTargetKind::Static);
+    EOKAS_EXPECT(staticLib.artifactName() == "math-lib");
 
-    package_manifest_t missingModule;
-    EOKAS_EXPECT(!package_manifest_t::load_json(
+    PackageManifest dynamicLib;
+    EOKAS_EXPECT(PackageManifest::loadJson(
         "{\"package\":{\"name\":\"x\",\"version\":\"0.1.0\",\"lang\":\"Eokas@01\"},"
-        "\"modules\":[\"app.main\"],\"bins\":[{\"name\":\"x\",\"module\":\"app.other\"}]}",
-        missingModule));
-    EOKAS_EXPECT(!missingModule.error.isEmpty());
+        "\"modules\":[\"eokas.math\"],\"target\":{\"name\":\"math\",\"kind\":\"dynamic\"}}",
+        dynamicLib));
+    EOKAS_EXPECT(dynamicLib.target.kind == PackageTargetKind::Dynamic);
+    EOKAS_EXPECT(dynamicLib.artifactName() == "math");
 
-    package_manifest_t missingBins;
-    EOKAS_EXPECT(package_manifest_t::load_json(
+    PackageManifest badKind;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{\"package\":{\"name\":\"x\",\"version\":\"0.1.0\",\"lang\":\"Eokas@01\"},"
+        "\"modules\":[\"eokas.math\"],\"target\":{\"kind\":\"dll\"}}",
+        badKind));
+    EOKAS_EXPECT(badKind.error.contains("target.kind"));
+
+    PackageManifest extraFields;
+    EOKAS_EXPECT(PackageManifest::loadJson(
+        "{\"package\":{\"name\":\"x\",\"version\":\"0.1.0\",\"lang\":\"Eokas@01\"},"
+        "\"modules\":[\"app.main\"],\"lib\":{},"
+        "\"bins\":[{\"name\":\"x\",\"module\":\"app.main\"}],"
+        "\"target\":{\"kind\":\"executable\",\"path\":\"Source/main.eokas\",\"module\":\"app.main\"}}",
+        extraFields));
+    EOKAS_EXPECT(extraFields.isExecutable());
+
+    PackageManifest missingTarget;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
         "{\"package\":{\"name\":\"x\",\"version\":\"0.1.0\",\"lang\":\"Eokas@01\"},\"modules\":[\"app.main\"]}",
-        missingBins));
-    String noBinError;
-    EOKAS_EXPECT(missingBins.select_bin("", noBinError) == nullptr);
-    EOKAS_EXPECT(noBinError.contains("no bins"));
+        missingTarget));
+    EOKAS_EXPECT(missingTarget.error.contains("target"));
 
-    package_manifest_t badLang;
-    EOKAS_EXPECT(!package_manifest_t::load_json(
+    PackageManifest missingKind;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{\"package\":{\"name\":\"x\",\"version\":\"0.1.0\",\"lang\":\"Eokas@01\"},"
+        "\"modules\":[\"app.main\"],\"target\":{\"name\":\"x\"}}",
+        missingKind));
+    EOKAS_EXPECT(missingKind.error.contains("target.kind"));
+
+    PackageManifest badLang;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
         "{\"package\":{\"name\":\"x\",\"version\":\"0.1.0\",\"lang\":\"eokas@01\"},\"modules\":[\"app.main\"]}",
         badLang));
     EOKAS_EXPECT(badLang.error.contains("Eokas@01"));
 
-    package_manifest_t cPkg;
-    EOKAS_EXPECT(package_manifest_t::load_json(
-        "{"
-        "  \"package\": { \"name\": \"c\", \"version\": \"0.1.0\", \"lang\": \"C@11\" },"
-        "  \"modules\": [\"stdio\", \"stdlib\"],"
-        "  \"cModules\": { \"stdio\": \"Source/stdio.h\", \"stdlib\": \"Source/stdlib.h\" }"
-        "}",
-        cPkg));
-    EOKAS_EXPECT(cPkg.is_c11());
-    EOKAS_EXPECT(cPkg.cModules.size() == 2);
-
-    package_manifest_t cMismatch;
-    EOKAS_EXPECT(!package_manifest_t::load_json(
-        "{"
-        "  \"package\": { \"name\": \"c\", \"version\": \"0.1.0\", \"lang\": \"C@11\" },"
-        "  \"modules\": [\"stdio\"],"
-        "  \"cModules\": { \"stdio\": \"Source/stdio.h\", \"stdlib\": \"Source/stdlib.h\" }"
-        "}",
-        cMismatch));
-
-    package_manifest_t eokasWithCModules;
-    EOKAS_EXPECT(!package_manifest_t::load_json(
+    PackageManifest eokasWithCModules;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
         "{"
         "  \"package\": { \"name\": \"x\", \"version\": \"0.1.0\", \"lang\": \"Eokas@01\" },"
         "  \"modules\": [\"app.main\"],"
         "  \"cModules\": { \"stdio\": \"Source/stdio.h\" }"
         "}",
         eokasWithCModules));
+
+    PackageManifest cxxPkg;
+    EOKAS_EXPECT(PackageManifest::loadJson(
+        "{"
+        "  \"package\": { \"name\": \"cxx.math\", \"version\": \"0.1.0\", \"lang\": \"C++@17\" },"
+        "  \"modules\": [\"cxx.math\"],"
+        "  \"cModules\": { \"cxx.math\": \"Source/math.hpp\" },"
+        "  \"target\": { \"kind\": \"static\" }"
+        "}",
+        cxxPkg));
+    EOKAS_EXPECT(cxxPkg.isCxx());
+    EOKAS_EXPECT(cxxPkg.cxxYear() == "17");
+    EOKAS_EXPECT(cxxPkg.cModules.size() == 1);
+    EOKAS_EXPECT(cxxPkg.target.kind == PackageTargetKind::Static);
+    EOKAS_EXPECT(cxxPkg.isLibrary());
+    EOKAS_EXPECT(!cxxPkg.isExecutable());
+
+    PackageManifest cxx20;
+    EOKAS_EXPECT(PackageManifest::loadJson(
+        "{"
+        "  \"package\": { \"name\": \"x\", \"version\": \"0.1.0\", \"lang\": \"C++@20\" },"
+        "  \"modules\": [\"x\"],"
+        "  \"cModules\": { \"x\": \"Source/x.hpp\" },"
+        "  \"target\": { \"kind\": \"dynamic\" }"
+        "}",
+        cxx20));
+    EOKAS_EXPECT(cxx20.lang == "C++@20");
+    EOKAS_EXPECT(cxx20.target.kind == PackageTargetKind::Dynamic);
+    EOKAS_EXPECT(cxx20.isLibrary());
+
+    PackageManifest badCxxLang;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{\"package\":{\"name\":\"x\",\"version\":\"0.1.0\",\"lang\":\"c++@17\"},"
+        "\"modules\":[\"x\"],\"cModules\":{\"x\":\"Source/x.hpp\"},\"target\":{\"kind\":\"static\"}}",
+        badCxxLang));
+    EOKAS_EXPECT(badCxxLang.error.contains("C++@"));
+
+    PackageManifest badCxxYear;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{\"package\":{\"name\":\"x\",\"version\":\"0.1.0\",\"lang\":\"C++@99\"},"
+        "\"modules\":[\"x\"],\"cModules\":{\"x\":\"Source/x.hpp\"},\"target\":{\"kind\":\"static\"}}",
+        badCxxYear));
+
+    PackageManifest cxxExecutable;
+    EOKAS_EXPECT(PackageManifest::loadJson(
+        "{"
+        "  \"package\": { \"name\": \"elang\", \"version\": \"1.0.0\", \"lang\": \"C++@17\" },"
+        "  \"modules\": [],"
+        "  \"cModules\": {},"
+        "  \"dependencies\": { \"eokas.base\": { \"path\": \"../Base\" } },"
+        "  \"target\": { \"name\": \"Elang\", \"kind\": \"executable\" }"
+        "}",
+        cxxExecutable));
+    EOKAS_EXPECT(cxxExecutable.isCxx());
+    EOKAS_EXPECT(cxxExecutable.isExecutable());
+    EOKAS_EXPECT(!cxxExecutable.isLibrary());
+    EOKAS_EXPECT(cxxExecutable.artifactName() == "Elang");
+    EOKAS_EXPECT(cxxExecutable.dependencies.size() == 1);
+    EOKAS_EXPECT(cxxExecutable.dependencies[0].name == "eokas.base");
+    EOKAS_EXPECT(cxxExecutable.dependencies[0].path == "../Base");
+
+    PackageManifest cxxMissingModules;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{"
+        "  \"package\": { \"name\": \"x\", \"version\": \"0.1.0\", \"lang\": \"C++@14\" },"
+        "  \"modules\": [\"x\"],"
+        "  \"target\": { \"kind\": \"static\" }"
+        "}",
+        cxxMissingModules));
+    EOKAS_EXPECT(cxxMissingModules.error.contains("cModules"));
     return 0;
 }
 
-EOKAS_TEST_CASE(elang_c_header_binder) {
-    sema_program_t program;
-    c_header_binder_t binder;
+EOKAS_TEST_CASE(elangCxxMapper) {
+    SemaProgram program;
+    CxxMapper mapper;
     String error;
     const char* header =
         "#pragma once\n"
         "#include <stdint.h>\n"
+        "extern \"C\" {\n"
         "int32_t printf(const char* format, ...);\n"
-        "int32_t system(const char* command);\n";
-    EOKAS_EXPECT(binder.bind_source(&program, "stdio", header, error));
+        "int32_t system(const char* command);\n"
+        "}\n";
+    EOKAS_EXPECT(mapper.bindSource(&program, "stdio", header, error));
     EOKAS_EXPECT(error.isEmpty());
 
-    sema_module_t* module = program.get_module("stdio");
+    SemaModule* module = program.getModule("stdio");
     EOKAS_EXPECT(module != nullptr);
     EOKAS_EXPECT(module->isC);
     EOKAS_EXPECT(module->exportedValues.find("printf") != module->exportedValues.end());
     EOKAS_EXPECT(module->exportedValues.find("system") != module->exportedValues.end());
 
-    sema_value_symbol_t* printfSym = module->exportedValues["printf"];
+    SemaValueSymbol* printfSym = module->exportedValues["printf"];
     EOKAS_EXPECT(printfSym != nullptr);
+    EOKAS_EXPECT(printfSym->nativeImport);
     EOKAS_EXPECT(printfSym->externC);
     EOKAS_EXPECT(printfSym->type != nullptr);
-    EOKAS_EXPECT(printfSym->type->is_func());
-    auto* ft = static_cast<sema_type_func_t*>(printfSym->type);
+    EOKAS_EXPECT(printfSym->type->isFunc());
+    auto* ft = static_cast<SemaTypeFunc*>(printfSym->type);
     EOKAS_EXPECT(ft->varg);
     EOKAS_EXPECT(ft->params.size() == 1);
-    EOKAS_EXPECT(ft->params[0] != nullptr && ft->params[0]->is_string());
-    EOKAS_EXPECT(ft->ret != nullptr && ft->ret->is_integer());
+    EOKAS_EXPECT(ft->params[0] != nullptr && ft->params[0]->isString());
+    EOKAS_EXPECT(ft->ret != nullptr && ft->ret->isInteger());
 
-    sema_program_t bad;
+    SemaProgram cxxProg;
+    const char* cxxHeader =
+        "extern \"C\" {\n"
+        "int32_t cxx_add(int32_t a, int32_t b);\n"
+        "}\n"
+        "extern \"C\" int32_t cxx_mul(int32_t a, int32_t b);\n";
+    EOKAS_EXPECT(mapper.bindSource(&cxxProg, "cxx.math", cxxHeader, error));
+    SemaModule* cxxMod = cxxProg.getModule("cxx.math");
+    EOKAS_EXPECT(cxxMod != nullptr);
+    EOKAS_EXPECT(cxxMod->exportedValues.find("cxx_add") != cxxMod->exportedValues.end());
+    EOKAS_EXPECT(cxxMod->exportedValues.find("cxx_mul") != cxxMod->exportedValues.end());
+    EOKAS_EXPECT(cxxMod->exportedValues["cxx_add"]->externC);
+    EOKAS_EXPECT(cxxMod->exportedValues["cxx_add"]->nativeImport);
+
+    SemaProgram cxxAbi;
+    const char* cxxAbiHeader = "int32_t cxx_sub(int32_t a, int32_t b);\n";
+    EOKAS_EXPECT(mapper.bindSource(&cxxAbi, "cxx.sub", cxxAbiHeader, error));
+    SemaValueSymbol* subSym = cxxAbi.getModule("cxx.sub")->exportedValues["cxx_sub"];
+    EOKAS_EXPECT(subSym != nullptr);
+    EOKAS_EXPECT(subSym->nativeImport);
+    EOKAS_EXPECT(!subSym->externC);
+
+    SemaProgram bad;
     String badError;
-    EOKAS_EXPECT(!binder.bind_source(&bad, "stdio", "int printf(const char* format);\n", badError));
+    EOKAS_EXPECT(!mapper.bindSource(&bad, "stdio", "int printf(const char* format);\n", badError));
     EOKAS_EXPECT(badError.contains("unfixed-width"));
     return 0;
 }
 
-EOKAS_TEST_CASE(elang_c_call_codegen) {
-    sema_program_t program;
-    c_header_binder_t binder;
+EOKAS_TEST_CASE(elangCCallCodegen) {
+    SemaProgram program;
+    CxxMapper mapper;
     String error;
-    EOKAS_EXPECT(binder.bind_source(
+    EOKAS_EXPECT(mapper.bindSource(
         &program,
         "stdio",
         "int32_t printf(const char* format, ...);\n",
         error));
 
-    parser_t p;
-    ast_node_module_t* ast = p.parse(
+    Parser p;
+    AstNodeModule* ast = p.parse(
         "module app.main {\n"
         "  import stdio;\n"
         "  func main(val args: Array<String>) -> I32 {\n"
@@ -256,13 +357,13 @@ EOKAS_TEST_CASE(elang_c_call_codegen) {
     EOKAS_EXPECT(ast != nullptr);
 
     program.entryModulePath = "app.main";
-    sema_analyzer_t analyzer(&program);
-    sema_module_t* module = analyzer.analyze(ast);
+    SemaAnalyzer analyzer(&program);
+    SemaModule* module = analyzer.analyze(ast);
     EOKAS_EXPECT(module != nullptr);
     EOKAS_EXPECT(module->ok());
 
-    cpp_backend_t backend;
-    String source = backend.generate_program({ program.get_module("stdio"), module });
+    CppBackend backend;
+    String source = backend.generateProgram({ program.getModule("stdio"), module });
     EOKAS_EXPECT(backend.error().isEmpty());
     EOKAS_EXPECT(source.contains("extern \"C\""));
     EOKAS_EXPECT(source.contains("printf("));
@@ -271,9 +372,9 @@ EOKAS_TEST_CASE(elang_c_call_codegen) {
     return 0;
 }
 
-EOKAS_TEST_CASE(elang_array_and_spec_types) {
-    parser_t p;
-    ast_node_module_t* ast = p.parse(
+EOKAS_TEST_CASE(elangArrayAndSpecTypes) {
+    Parser p;
+    AstNodeModule* ast = p.parse(
         "module demo {\n"
         "  func id(val xs: Array<String>) -> I32 {\n"
         "    return 0;\n"
@@ -282,20 +383,20 @@ EOKAS_TEST_CASE(elang_array_and_spec_types) {
     EOKAS_EXPECT(ast != nullptr);
     EOKAS_EXPECT(p.error().isEmpty());
 
-    sema_program_t program;
-    sema_analyzer_t analyzer(&program);
-    sema_module_t* module = analyzer.analyze(ast);
+    SemaProgram program;
+    SemaAnalyzer analyzer(&program);
+    SemaModule* module = analyzer.analyze(ast);
     EOKAS_EXPECT(module != nullptr);
     EOKAS_EXPECT(module->ok());
     return 0;
 }
 
-static bool module_has_entry(sema_module_t* module) {
+static bool moduleHasEntry(SemaModule* module) {
     if (module == nullptr)
         return false;
-    for (sema_decl_t* decl : module->toplevels()) {
+    for (SemaDecl* decl : module->toplevels()) {
         if (decl != nullptr &&
-            decl->kind == sema_decl_kind_t::FUNC &&
+            decl->kind == SemaDeclKind::FUNC &&
             decl->func != nullptr &&
             decl->func->isMain)
             return true;
@@ -303,7 +404,7 @@ static bool module_has_entry(sema_module_t* module) {
     return false;
 }
 
-EOKAS_TEST_CASE(elang_entry_function) {
+EOKAS_TEST_CASE(elangEntryFunction) {
     const char* okSrc =
         "module app.main {\n"
         "  func main(val args: Array<String>) -> I32 {\n"
@@ -311,18 +412,18 @@ EOKAS_TEST_CASE(elang_entry_function) {
         "  }\n"
         "};\n";
 
-    parser_t p;
-    ast_node_module_t* ast = p.parse(okSrc);
+    Parser p;
+    AstNodeModule* ast = p.parse(okSrc);
     EOKAS_EXPECT(ast != nullptr);
 
-    sema_program_t program;
+    SemaProgram program;
     program.entryModulePath = "app.main";
-    sema_analyzer_t analyzer(&program);
-    sema_module_t* module = analyzer.analyze(ast);
+    SemaAnalyzer analyzer(&program);
+    SemaModule* module = analyzer.analyze(ast);
     EOKAS_EXPECT(module != nullptr);
-    EOKAS_EXPECT(module_has_entry(module));
+    EOKAS_EXPECT(moduleHasEntry(module));
 
-    cpp_backend_t backend;
+    CppBackend backend;
     String source = backend.generate(module);
     EOKAS_EXPECT(backend.error().isEmpty());
     EOKAS_EXPECT(source.contains("eokas_entry"));
@@ -331,39 +432,247 @@ EOKAS_TEST_CASE(elang_entry_function) {
     return 0;
 }
 
-EOKAS_TEST_CASE(elang_entry_function_rejects) {
-    auto expect_reject = [](const char* src) -> bool {
-        parser_t p;
-        ast_node_module_t* ast = p.parse(src);
+EOKAS_TEST_CASE(elangSemaArrayRefAndRejects) {
+    auto expectSemaError = [](const char* src) -> bool {
+        Parser p;
+        AstNodeModule* ast = p.parse(src);
         if (ast == nullptr)
             return false;
-        sema_program_t program;
-        program.entryModulePath = ast->name;
-        sema_analyzer_t analyzer(&program);
-        sema_module_t* module = analyzer.analyze(ast);
-        if (module != nullptr && module_has_entry(module))
-            return false;
-        sema_module_t* stored = program.get_module(ast->name);
-        return stored != nullptr && (stored->diagnostics().has_errors() || !module_has_entry(stored));
+        SemaProgram program;
+        SemaAnalyzer analyzer(&program);
+        analyzer.analyze(ast);
+        SemaModule* stored = program.getModule(ast->name);
+        return stored != nullptr && stored->diagnostics().hasErrors();
     };
 
-    EOKAS_EXPECT(expect_reject(
+    {
+        Parser p;
+        AstNodeModule* ast = p.parse(
+            "module demo {\n"
+            "  func f() -> I32 {\n"
+            "    var xs = Array<I32>{1, 2};\n"
+            "    return 0;\n"
+            "  }\n"
+            "};\n");
+        EOKAS_EXPECT(ast != nullptr);
+        SemaProgram program;
+        SemaAnalyzer analyzer(&program);
+        SemaModule* module = analyzer.analyze(ast);
+        EOKAS_EXPECT(module != nullptr);
+        EOKAS_EXPECT(module->ok());
+
+        CppBackend backend;
+        String source = backend.generate(module);
+        EOKAS_EXPECT(backend.error().isEmpty());
+        EOKAS_EXPECT(source.contains("std::vector<std::int32_t>{"));
+        EOKAS_EXPECT(!source.contains("std::vector<std::vector<std::int32_t>"));
+    }
+
+    EOKAS_EXPECT(expectSemaError(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var xs = Array<I32>{1, \"x\"};\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n"));
+    EOKAS_EXPECT(expectSemaError(
+        "module demo {\n"
+        "  func f(val x: Heap<I32>) -> I32 { return 0; }\n"
+        "};\n"));
+    EOKAS_EXPECT(expectSemaError(
+        "module demo {\n"
+        "  func f(val x: Slot<I32>) -> I32 { return 0; }\n"
+        "};\n"));
+
+    {
+        Parser p;
+        AstNodeModule* ast = p.parse(
+            "module demo {\n"
+            "  func f(val x: Ref<I32>) -> I32 { return 0; }\n"
+            "};\n");
+        EOKAS_EXPECT(ast != nullptr);
+        SemaProgram program;
+        SemaAnalyzer analyzer(&program);
+        SemaModule* module = analyzer.analyze(ast);
+        EOKAS_EXPECT(module != nullptr);
+        EOKAS_EXPECT(module->ok());
+    }
+
+    {
+        SemaProgram program;
+        Parser pA;
+        AstNodeModule* a = pA.parse(
+            "module a {\n"
+            "  export val foo: I32 = 1;\n"
+            "};\n");
+        EOKAS_EXPECT(a != nullptr);
+        SemaAnalyzer analyzeA(&program);
+        EOKAS_EXPECT(analyzeA.analyze(a) != nullptr);
+
+        Parser pB;
+        AstNodeModule* b = pB.parse(
+            "module b {\n"
+            "  export val foo: I32 = 2;\n"
+            "};\n");
+        EOKAS_EXPECT(b != nullptr);
+        SemaAnalyzer analyzeB(&program);
+        EOKAS_EXPECT(analyzeB.analyze(b) != nullptr);
+
+        Parser pApp;
+        AstNodeModule* app = pApp.parse(
+            "module app {\n"
+            "  import a;\n"
+            "  import b;\n"
+            "};\n");
+        EOKAS_EXPECT(app != nullptr);
+        SemaAnalyzer analyzeApp(&program);
+        analyzeApp.analyze(app);
+        SemaModule* appMod = program.getModule("app");
+        EOKAS_EXPECT(appMod != nullptr);
+        EOKAS_EXPECT(appMod->diagnostics().hasErrors());
+    }
+
+    EOKAS_EXPECT(expectSemaError(
+        "module demo {\n"
+        "  export missing.mod;\n"
+        "};\n"));
+    return 0;
+}
+
+EOKAS_TEST_CASE(elangSemaControlCondMustBeBool) {
+    auto dumpSema = [](const char* src) -> String {
+        Parser p;
+        AstNodeModule* ast = p.parse(src);
+        if (ast == nullptr)
+            return "";
+        SemaProgram program;
+        SemaAnalyzer analyzer(&program);
+        analyzer.analyze(ast);
+        SemaModule* stored = program.getModule(ast->name);
+        if (stored == nullptr)
+            return "";
+        return stored->diagnostics().dump();
+    };
+
+    {
+        Parser p;
+        AstNodeModule* ast = p.parse(
+            "module demo {\n"
+            "  func f() -> I32 {\n"
+            "    var n: I32 = 0;\n"
+            "    var ok: Bool = true;\n"
+            "    if (ok) { n = 1; }\n"
+            "    if (n < 1) { n = 1; }\n"
+            "    while (n < 3) { n = n + 1; }\n"
+            "    for (var i: I32 = 0; i < 2; i = i + 1) { n = n + i; }\n"
+            "    var t: I32 = ok ? 1 : 0;\n"
+            "    return n + t;\n"
+            "  }\n"
+            "};\n");
+        EOKAS_EXPECT(ast != nullptr);
+        SemaProgram program;
+        SemaAnalyzer analyzer(&program);
+        SemaModule* module = analyzer.analyze(ast);
+        EOKAS_EXPECT(module != nullptr);
+        EOKAS_EXPECT(module->ok());
+    }
+
+    String ifInt = dumpSema(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var n: I32 = 1;\n"
+        "    if (n) { return 0; }\n"
+        "    return 1;\n"
+        "  }\n"
+        "};\n");
+    EOKAS_EXPECT(ifInt.contains("condition must be of type 'Bool'"));
+    EOKAS_EXPECT(ifInt.contains("(if)"));
+
+    String whileInt = dumpSema(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    while (1) { break; }\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n");
+    EOKAS_EXPECT(whileInt.contains("condition must be of type 'Bool'"));
+    EOKAS_EXPECT(whileInt.contains("(while)"));
+
+    String forInt = dumpSema(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    for (var i: I32 = 0; i; i = i + 1) { break; }\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n");
+    EOKAS_EXPECT(forInt.contains("condition must be of type 'Bool'"));
+    EOKAS_EXPECT(forInt.contains("(for)"));
+
+    EOKAS_EXPECT(dumpSema(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var x: F32 = 1.0f;\n"
+        "    if (x) { return 0; }\n"
+        "    return 1;\n"
+        "  }\n"
+        "};\n").contains("condition must be of type 'Bool'"));
+    EOKAS_EXPECT(dumpSema(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    if (\"x\") { return 0; }\n"
+        "    return 1;\n"
+        "  }\n"
+        "};\n").contains("condition must be of type 'Bool'"));
+    EOKAS_EXPECT(dumpSema(
+        "module demo {\n"
+        "  func f(val r: Ref<I32>) -> I32 {\n"
+        "    if (r) { return 0; }\n"
+        "    return 1;\n"
+        "  }\n"
+        "};\n").contains("condition must be of type 'Bool'"));
+    EOKAS_EXPECT(dumpSema(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var n: I32 = 1 ? 2 : 3;\n"
+        "    return n;\n"
+        "  }\n"
+        "};\n").contains("condition must be of type 'Bool'"));
+    return 0;
+}
+
+EOKAS_TEST_CASE(elangEntryFunctionRejects) {
+    auto expectReject = [](const char* src) -> bool {
+        Parser p;
+        AstNodeModule* ast = p.parse(src);
+        if (ast == nullptr)
+            return false;
+        SemaProgram program;
+        program.entryModulePath = ast->name;
+        SemaAnalyzer analyzer(&program);
+        SemaModule* module = analyzer.analyze(ast);
+        if (module != nullptr && moduleHasEntry(module))
+            return false;
+        SemaModule* stored = program.getModule(ast->name);
+        return stored != nullptr && (stored->diagnostics().hasErrors() || !moduleHasEntry(stored));
+    };
+
+    EOKAS_EXPECT(expectReject(
         "module app.main {\n"
         "  func main() -> I32 { return 0; }\n"
         "};\n"));
-    EOKAS_EXPECT(expect_reject(
+    EOKAS_EXPECT(expectReject(
         "module app.main {\n"
         "  func main(var args: Array<String>) -> I32 { return 0; }\n"
         "};\n"));
-    EOKAS_EXPECT(expect_reject(
+    EOKAS_EXPECT(expectReject(
         "module app.main {\n"
         "  func main(val xs: Array<String>) -> I32 { return 0; }\n"
         "};\n"));
-    EOKAS_EXPECT(expect_reject(
+    EOKAS_EXPECT(expectReject(
         "module app.main {\n"
         "  func main(val args: Array<String>) -> void { }\n"
         "};\n"));
-    EOKAS_EXPECT(expect_reject(
+    EOKAS_EXPECT(expectReject(
         "module app.main {\n"
         "  func other(val args: Array<String>) -> I32 { return 0; }\n"
         "};\n"));

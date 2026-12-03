@@ -1,0 +1,12 @@
+{
+  "package": {
+    "name": "demo-c",
+    "version": "0.1.0",
+    "lang": "Eokas@01"
+  },
+  "modules": ["app.main"],
+  "dependencies": {
+    "c": { "path": "../03-C" }
+  },
+  "target": { "name": "demo-c", "kind": "executable" }
+}
