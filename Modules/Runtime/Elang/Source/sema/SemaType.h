@@ -6,9 +6,9 @@
 namespace eokas
 {
     /**
-     * Base of the semantic type model. Every value position in a well-formed
-     * program resolves to a concrete `SemaType` (never a Schema, which is a
-     * compile-time constraint only).
+     * Base of the semantic type model. Value positions resolve to a `SemaType`.
+     * User `schema` (契约) is a value type whose static type is the schema and
+     * whose payload is a struct that Satisfies it (spec: 契约值类型).
      */
     class SemaType
     {
@@ -64,8 +64,10 @@ namespace eokas
 
         SemaType* ret = nullptr;
         std::vector<SemaType*> params = {};
+        std::vector<bool> paramVariable = {}; // parallel to params; true = `var`
         bool varg = false;
         std::vector<String> typeParams = {};
+        std::vector<SemaType*> typeParamConstrains = {}; // Constrains S for T: S; nullptr if none
     };
 
     class SemaTypeStruct : public SemaType
@@ -87,10 +89,9 @@ namespace eokas
         std::vector<SemaType*> typeArgs = {};     // for an instantiation
         std::vector<Field> fields = {};
         std::vector<SemaFunc*> methods = {};
-        std::vector<SemaTypeSchema*> schemas = {};
+        std::vector<SemaTypeSchema*> schemas = {}; // 契约遵循子句
 
-        // The originating AST node (used by the analyzer to lazily complete
-        // member signatures / bodies). Backends rely on the resolved data above.
+        SemaTypeStruct* origin = nullptr; // template, if this is a closed instance
         AstNodeStructDef* node = nullptr;
 
         const Field* getField(const String& name) const
@@ -102,8 +103,6 @@ namespace eokas
             }
             return nullptr;
         }
-
-        bool implements(const String& schemaName) const;
     };
 
     class SemaTypeEnum : public SemaType
@@ -132,9 +131,15 @@ namespace eokas
         struct Member
         {
             String name = "";
-            SemaType* type = nullptr; // for value-field / func-value members
-            bool isFunc = false;         // declared as `func name(...) -> T;`
+            SemaType* type = nullptr;
+            bool isFunc = false;
             bool isConst = false;
+        };
+
+        struct Method
+        {
+            String name = "";
+            SemaTypeFunc* type = nullptr;
         };
 
         SemaTypeSchema(const String& name)
@@ -142,8 +147,14 @@ namespace eokas
         {}
 
         std::vector<String> typeParams = {};
+        std::vector<SemaType*> typeArgs = {};
+        SemaTypeSchema* origin = nullptr;
         std::vector<SemaTypeSchema*> bases = {};
         std::vector<Member> members = {};
+        std::vector<Method> methods = {};
+        std::vector<Method> effective = {}; // 有效方法集
+        bool effectiveReady = false;
+        int walkState = 0; // 0 none, 1 visiting (cycle), 2 done
 
         AstNodeSchemaDef* node = nullptr;
 
@@ -217,14 +228,16 @@ namespace eokas
         SemaTypePrimitive* getPrimitive(const String& name) const;
 
         // Structural / nominal type equality (ignores generic template names).
+        // Spec: 类型相同（签名、相同整数运算等）；不是值相容。
         static bool equals(SemaType* a, SemaType* b);
 
-        // Whether a value of type `from` may be assigned to a slot of type `to`
-        // (numeric widening within I/U/F family, struct -> schema uplift; see spec).
-        static bool assignable(SemaType* to, SemaType* from);
+        // Whether a value of type `from` may flow into a slot of type `to` per spec
+        // 类型相容: equals, I/U/F narrow-to-wide widening, struct -> schema
+        // when the struct Satisfies the schema; not schema -> struct.
+        static bool couldCastTo(SemaType* from, SemaType* to);
 
-        // Symmetric compatibility for comparisons and binary numeric promotion.
-        static bool typesCompatible(SemaType* a, SemaType* b);
+        // Spec 类型相容，双向（如 == 操作数）。
+        static bool mutuallyCastable(SemaType* a, SemaType* b);
 
         // Wider of two primitive numeric types in the same I/U/F family, or nullptr.
         static SemaType* commonNumericType(SemaType* a, SemaType* b);

@@ -47,6 +47,7 @@ namespace eokas
     struct SemaStmtReturn : public SemaStmt
     {
         SemaExpr* value = nullptr;
+        SemaType* expectedType = nullptr;
         SemaStmtReturn() : SemaStmt(SemaStmtKind::RETURN) {}
     };
 

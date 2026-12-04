@@ -1,4 +1,5 @@
 #include "SemaAnalyzer.h"
+#include "SemaSatisfaction.h"
 
 namespace eokas
 {
@@ -230,6 +231,18 @@ namespace eokas
                         binding[p->getName()] = out->args[i]->type;
                 }
             }
+
+            for (size_t i = 0; i < ft->typeParams.size(); i++)
+            {
+                auto it = binding.find(ft->typeParams[i]);
+                if (it == binding.end())
+                    continue;
+                SemaType* constrain = i < ft->typeParamConstrains.size() ? ft->typeParamConstrains[i] : nullptr;
+                if (constrain == nullptr)
+                    continue;
+                SemaType* subst = this->substituteType(constrain, binding);
+                this->checkConstrain("call", ft->typeParams[i], it->second, subst);
+            }
         }
 
         if (!ft->varg && out->args.size() != ft->params.size())
@@ -239,7 +252,7 @@ namespace eokas
         for (size_t i = 0; i < ft->params.size() && i < out->args.size(); i++)
         {
             SemaType* expected = binding.empty() ? ft->params[i] : this->substituteType(ft->params[i], binding);
-            if (expected != nullptr && !expected->isGenericParam() && !this->compatible(expected, out->args[i]))
+            if (expected != nullptr && !expected->isGenericParam() && !this->couldCastTo(out->args[i], expected))
                 module->diagnostics().error("call", "argument %d has type '%s' but '%s' was expected.",
                     (int) i + 1,
                     SemaTypeRegistry::describe(out->args[i]->type).cstr(),
@@ -271,16 +284,17 @@ namespace eokas
         SemaType* objType = out->obj->type;
         if (objType->isArray())
         {
-            if (!this->compatible(registry->typeI32(), out->key))
+            if (!this->couldCastTo(out->key, registry->typeI32()))
                 module->diagnostics().error("[]", "array index must be of type 'I32', got '%s'.",
                     SemaTypeRegistry::describe(out->key->type).cstr());
             out->type = static_cast<SemaTypeHandle*>(objType)->element;
         }
         else if (objType->isStruct())
         {
-            auto* st = static_cast<SemaTypeStruct*>(objType);
-            if (!st->implements("IndexOp"))
-                module->diagnostics().error("[]", "type '%s' is not indexable.", st->getName().cstr());
+            SemaTypeSchema* indexOp = builtins->getSchema("IndexOp");
+            if (indexOp == nullptr || !SemaSatisfaction::satisfies(objType, indexOp))
+                module->diagnostics().error("[]", "type '%s' is not indexable.",
+                    SemaTypeRegistry::describe(objType).cstr());
             out->type = registry->typeError();
         }
         else if (!objType->isError())
@@ -314,7 +328,7 @@ namespace eokas
         for (auto* e : node->elements)
         {
             SemaExpr* value = this->analyzeExpr(e, scope);
-            if (elem != nullptr && !this->compatible(elem, value))
+            if (elem != nullptr && !this->couldCastTo(value, elem))
                 module->diagnostics().error("array", "array element has type '%s' but '%s' was expected.",
                     SemaTypeRegistry::describe(value->type).cstr(),
                     SemaTypeRegistry::describe(elem).cstr());
@@ -328,6 +342,15 @@ namespace eokas
         auto* out = module->newExpr<SemaExprObjectValue>();
 
         SemaType* type = node->type != nullptr ? this->resolveType(node->type, scope) : nullptr;
+        if (type != nullptr && type->isSchema())
+        {
+            module->diagnostics().error("object",
+                "cannot construct schema '%s' as a struct value; assign a satisfying struct instead.",
+                SemaTypeRegistry::describe(type).cstr());
+            out->type = type;
+            return out;
+        }
+
         if (type == nullptr || !type->isStruct())
         {
             if (type == nullptr)
@@ -348,7 +371,7 @@ namespace eokas
             if (iter == node->members.end())
                 continue;
             SemaExpr* value = this->analyzeExpr(iter->second, scope);
-            if (f.type != nullptr && !this->compatible(f.type, value))
+            if (f.type != nullptr && !this->couldCastTo(value, f.type))
                 module->diagnostics().error("object", "field '%s' expects type '%s' but got '%s'.",
                     f.name.cstr(),
                     SemaTypeRegistry::describe(f.type).cstr(),
@@ -448,7 +471,21 @@ namespace eokas
         out->obj = this->analyzeExpr(node->obj, scope);
         SemaType* objType = out->obj->type;
 
-        if (objType->isStruct())
+        if (objType->isSchema())
+        {
+            auto* sc = static_cast<SemaTypeSchema*>(objType);
+            const SemaTypeSchema::Method* method = SemaSatisfaction::findEffective(sc, node->key);
+            if (method != nullptr && method->type != nullptr)
+                out->type = method->type;
+            else
+            {
+                module->diagnostics().error(node->key,
+                    "schema '%s' has no method '%s' (fields are not visible through a schema type).",
+                    SemaTypeRegistry::describe(sc).cstr(), node->key.cstr());
+                out->type = registry->typeError();
+            }
+        }
+        else if (objType->isStruct())
         {
             auto* st = static_cast<SemaTypeStruct*>(objType);
             const auto* field = st->getField(node->key);
@@ -522,7 +559,8 @@ namespace eokas
         {
             auto* st = static_cast<SemaTypeStruct*>(l->type);
             String schema = SemaBuiltins::binaryOpSchema(op);
-            if (!schema.isEmpty() && st->implements(schema))
+            SemaTypeSchema* sc = schema.isEmpty() ? nullptr : builtins->getSchema(schema);
+            if (sc != nullptr && SemaSatisfaction::satisfies(l->type, sc))
             {
                 out->dispatch = SemaOperDispatch::SCHEMA_METHOD;
                 out->schemaMethod = SemaBuiltins::binaryOpMethod(op);
@@ -574,8 +612,7 @@ namespace eokas
             case AstBinaryOper::EQ:
             case AstBinaryOper::NE:
             {
-                bool ok = SemaTypeRegistry::typesCompatible(l->type, r->type)
-                    || this->compatible(l->type, r) || this->compatible(r->type, l);
+                bool ok = this->operandsMutuallyCastable(l, r);
                 if (!ok)
                     module->diagnostics().error("operator", "cannot compare '%s' with '%s'.",
                         SemaTypeRegistry::describe(l->type).cstr(),
@@ -588,8 +625,7 @@ namespace eokas
             case AstBinaryOper::GE:
             {
                 bool ok = (l->type->isNumeric() || l->type->isString()) &&
-                          (SemaTypeRegistry::typesCompatible(l->type, r->type)
-                           || this->compatible(l->type, r) || this->compatible(r->type, l));
+                          this->operandsMutuallyCastable(l, r);
                 if (!ok)
                     module->diagnostics().error("operator", "cannot order '%s' with '%s'.",
                         SemaTypeRegistry::describe(l->type).cstr(),
@@ -645,7 +681,8 @@ namespace eokas
         {
             auto* st = static_cast<SemaTypeStruct*>(v->type);
             String schema = SemaBuiltins::unaryOpSchema(op);
-            if (!schema.isEmpty() && st->implements(schema))
+            SemaTypeSchema* sc = schema.isEmpty() ? nullptr : builtins->getSchema(schema);
+            if (sc != nullptr && SemaSatisfaction::satisfies(v->type, sc))
             {
                 out->dispatch = SemaOperDispatch::SCHEMA_METHOD;
                 out->schemaMethod = SemaBuiltins::unaryOpMethod(op);

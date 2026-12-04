@@ -21,6 +21,7 @@ namespace eokas
         exportedValues.clear();
         exportedTypes.clear();
         instances.clear();
+        schemaInstances.clear();
 
         _DeleteList(stmts);
         _DeleteList(exprs);

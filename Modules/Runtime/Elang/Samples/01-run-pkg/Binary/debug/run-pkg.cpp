@@ -4,6 +4,7 @@
 #include <vector>
 #include <functional>
 #include <utility>
+#include <memory>
 #include <iostream>
 
 namespace eokas_rt {

@@ -1,4 +1,6 @@
 #include "SemaAnalyzer.h"
+#include "SemaSatisfaction.h"
+#include <map>
 
 namespace eokas
 {
@@ -195,6 +197,10 @@ namespace eokas
     {
         for (auto* s : schemasToComplete)
             this->completeSchema(s);
+        for (auto* s : schemasToComplete)
+            this->completeSchemaBases(s);
+        for (auto* s : schemasToComplete)
+            this->finalizeSchema(s);
         for (auto* s : structsToComplete)
             this->completeStruct(s);
 
@@ -235,8 +241,22 @@ namespace eokas
                 continue;
             SemaScope* scope = module->newScope(SemaScopeKind::FUNCTION, module->getRoot());
             this->bindGenericParams(scope, ft->typeParams);
+            for (auto* gd : pd->genericDefs)
+            {
+                if (gd == nullptr)
+                    continue;
+                SemaType* c = nullptr;
+                if (!gd->constrains.empty())
+                    c = this->resolveType(gd->constrains[0], scope);
+                ft->typeParamConstrains.push_back(c);
+            }
             for (auto* arg : pd->params)
+            {
+                if (arg == nullptr)
+                    continue;
                 ft->params.push_back(this->resolveType(arg->type, scope));
+                ft->paramVariable.push_back(arg->variable);
+            }
             ft->ret = pd->ret != nullptr ? this->resolveType(pd->ret, scope) : registry->typeVoid();
         }
     }
@@ -250,24 +270,124 @@ namespace eokas
         SemaScope* scope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
         this->bindGenericParams(scope, type->typeParams);
 
+        for (auto* method : node->methods)
+        {
+            if (method == nullptr)
+                continue;
+            SemaFunc* func = this->analyzeFuncSignature(method, method->name, scope);
+            SemaTypeSchema::Member sm;
+            sm.name = method->name;
+            sm.type = func->type;
+            sm.isFunc = true;
+            type->members.push_back(sm);
+
+            for (const auto& prev : type->methods)
+            {
+                if (prev.name == method->name)
+                {
+                    module->diagnostics().error(method->name,
+                        "schema '%s' already declares method '%s'.",
+                        type->getName().cstr(), method->name.cstr());
+                    break;
+                }
+            }
+
+            SemaTypeSchema::Method mm;
+            mm.name = method->name;
+            mm.type = func->type;
+            type->methods.push_back(mm);
+        }
+    }
+
+    void SemaAnalyzer::completeSchemaBases(SemaTypeSchema* type)
+    {
+        AstNodeSchemaDef* node = type != nullptr ? type->node : nullptr;
+        if (node == nullptr)
+            return;
+
+        SemaScope* scope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
+        this->bindGenericParams(scope, type->typeParams);
+
         for (auto* baseType : node->bases)
         {
             SemaType* b = this->resolveType(baseType, scope);
             if (b != nullptr && b->isSchema())
                 type->bases.push_back(static_cast<SemaTypeSchema*>(b));
             else if (b != nullptr && !b->isError())
-                module->diagnostics().error(type->getName(), "schema base must be a schema.");
+                module->diagnostics().error(type->getName(),
+                    "'%s' in 契约遵循子句 is not a schema.", SemaTypeRegistry::describe(b).cstr());
+        }
+    }
+
+    void SemaAnalyzer::finalizeSchema(SemaTypeSchema* type)
+    {
+        if (type == nullptr)
+            return;
+        this->computeSchemaEffective(type);
+    }
+
+    void SemaAnalyzer::computeSchemaEffective(SemaTypeSchema* type)
+    {
+        if (type == nullptr || type->effectiveReady)
+            return;
+        if (type->walkState == 1)
+        {
+            module->diagnostics().error(type->getName(),
+                "schema '%s' has a cyclic 契约遵循子句.", type->getName().cstr());
+            type->effectiveReady = true;
+            return;
         }
 
-        for (auto* method : node->methods)
+        type->walkState = 1;
+
+        std::map<String, SemaTypeFunc*> merged;
+        for (auto* base : type->bases)
         {
-            if (method == nullptr)
+            if (base == nullptr)
                 continue;
-            SemaTypeSchema::Member sm;
-            sm.name = method->name;
-            sm.type = this->analyzeFuncSignature(method, method->name, scope)->type;
-            sm.isFunc = true;
-            type->members.push_back(sm);
+            this->computeSchemaEffective(base);
+            for (const auto& bm : base->effective)
+            {
+                auto iter = merged.find(bm.name);
+                if (iter == merged.end())
+                    merged[bm.name] = bm.type;
+                else if (!SemaTypeRegistry::equals(iter->second, bm.type))
+                    module->diagnostics().error(type->getName(),
+                        "schema '%s' has a diamond conflict on method '%s'.",
+                        type->getName().cstr(), bm.name.cstr());
+            }
+        }
+
+        for (const auto& own : type->methods)
+        {
+            if (merged.find(own.name) != merged.end())
+                module->diagnostics().error(type->getName(),
+                    "schema '%s' must not redeclare base method '%s' (refinement is forbidden).",
+                    type->getName().cstr(), own.name.cstr());
+        }
+
+        for (const auto& pair : merged)
+        {
+            SemaTypeSchema::Method m;
+            m.name = pair.first;
+            m.type = pair.second;
+            type->effective.push_back(m);
+        }
+        for (const auto& own : type->methods)
+            type->effective.push_back(own);
+
+        type->effectiveReady = true;
+        type->walkState = 2;
+
+        for (auto* base : type->bases)
+        {
+            if (base == nullptr)
+                continue;
+            if (!SemaSatisfaction::satisfies(type, base))
+                module->diagnostics().error(type->getName(),
+                    "schema '%s' does not satisfy base schema '%s'.",
+                    SemaTypeRegistry::describe(type).cstr(),
+                    SemaTypeRegistry::describe(base).cstr());
         }
     }
 
@@ -280,7 +400,7 @@ namespace eokas
         SemaScope* scope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
         this->bindGenericParams(scope, type->typeParams);
 
-        // implemented schemas
+        // 契约遵循子句
         for (auto* schemaType : node->schemas)
         {
             SemaType* s = this->resolveType(schemaType, scope);
@@ -288,10 +408,10 @@ namespace eokas
                 type->schemas.push_back(static_cast<SemaTypeSchema*>(s));
             else if (s != nullptr && !s->isError())
                 module->diagnostics().error(type->getName(),
-                    "'%s' in implements-clause is not a schema.", SemaTypeRegistry::describe(s).cstr());
+                    "'%s' in 契约遵循子句 is not a schema.", SemaTypeRegistry::describe(s).cstr());
         }
 
-        // fields
+        // fields (schema is a legal value type)
         for (auto& m : node->members)
         {
             SemaTypeStruct::Field field;
@@ -299,11 +419,6 @@ namespace eokas
             field.type = this->resolveType(m.type, scope);
             field.isConst = m.isConst;
             field.value = m.value != nullptr ? this->analyzeExpr(m.value, scope) : nullptr;
-
-            if (this->isSchemaType(field.type))
-                module->diagnostics().error(type->getName(),
-                    "field '%s' may not have a schema type.", m.name.cstr());
-
             type->fields.push_back(field);
         }
 
@@ -319,6 +434,26 @@ namespace eokas
             thisSym->type = type;
             type->methods.push_back(func);
             pendingMethods.push_back(func);
+        }
+
+        this->checkStructSatisfies(type);
+    }
+
+    void SemaAnalyzer::checkStructSatisfies(SemaTypeStruct* type)
+    {
+        if (type == nullptr)
+            return;
+        for (auto* schema : type->schemas)
+        {
+            if (schema == nullptr)
+                continue;
+            if (!SemaSatisfaction::satisfies(type, schema))
+            {
+                module->diagnostics().error(type->getName(),
+                    "struct '%s' does not satisfy schema '%s' (missing method or signature is not identical; refinement is forbidden).",
+                    SemaTypeRegistry::describe(type).cstr(),
+                    SemaTypeRegistry::describe(schema).cstr());
+            }
         }
     }
 

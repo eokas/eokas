@@ -47,7 +47,9 @@ namespace eokas
         // ---- types ----
         String genType(SemaType* type);
         String genCType(SemaType* type);
-        String genFuncSignature(const String& name, SemaFunc* func, bool isMethod = false);
+        String genSchemaIfaceName(SemaTypeSchema* type);
+        String coerceExpr(SemaExpr* expr, SemaType* dest);
+        String genFuncSignature(const String& name, SemaFunc* func, bool isMethod = false, bool isOverride = false);
         static bool isExternCCallee(SemaExpr* callee);
         bool genFuncBody(SemaFunc* func);
 

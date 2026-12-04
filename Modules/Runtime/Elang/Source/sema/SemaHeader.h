@@ -25,7 +25,7 @@ namespace eokas
         FUNC,           // function type
         STRUCT,         // value-type aggregate
         ENUM,           // nominal enumeration
-        SCHEMA,         // compile-time capability constraint (NOT a value type)
+        SCHEMA,         // 契约: value type whose payload Satisfies the schema
         ARRAY,          // built-in Array<T>
         REF,            // built-in Ref<T>
         GENERIC_PARAM,  // a type parameter (T) inside a generic definition

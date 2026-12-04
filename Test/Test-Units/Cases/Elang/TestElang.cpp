@@ -3,6 +3,7 @@
 #include "Elang/Source/compiler/Scanner.h"
 #include "Elang/Source/cpp/CppBackend.h"
 #include "Elang/Source/sema/SemaAnalyzer.h"
+#include "Elang/Source/sema/SemaSatisfaction.h"
 #include "Elang/Source/pkg/Package.h"
 #include "Elang/Source/pkg/CxxMapper.h"
 
@@ -676,5 +677,228 @@ EOKAS_TEST_CASE(elangEntryFunctionRejects) {
         "module app.main {\n"
         "  func other(val args: Array<String>) -> I32 { return 0; }\n"
         "};\n"));
+    return 0;
+}
+
+EOKAS_TEST_CASE(elangSemaSchemaSatisfies) {
+    struct Run
+    {
+        Parser parser;
+        SemaProgram program;
+        SemaModule* stored = nullptr;
+
+        bool load(const char* src)
+        {
+            parser.clear();
+            AstNodeModule* ast = parser.parse(src);
+            if (ast == nullptr)
+            {
+                printf("parse failed: %s\n", parser.error().cstr());
+                stored = nullptr;
+                return false;
+            }
+            SemaAnalyzer analyzer(&program);
+            analyzer.analyze(ast);
+            stored = program.getModule(ast->name);
+            return stored != nullptr;
+        }
+
+        bool couldCast(const char* fromName, const char* toName) const
+        {
+            if (stored == nullptr || stored->getRoot() == nullptr)
+                return false;
+            SemaTypeSymbol* fromSym = stored->getRoot()->getType(fromName);
+            SemaTypeSymbol* toSym = stored->getRoot()->getType(toName);
+            if (fromSym == nullptr || toSym == nullptr)
+                return false;
+            return SemaTypeRegistry::couldCastTo(fromSym->type, toSym->type);
+        }
+
+        SemaType* typeOf(const char* name) const
+        {
+            if (stored == nullptr || stored->getRoot() == nullptr)
+                return nullptr;
+            SemaTypeSymbol* sym = stored->getRoot()->getType(name);
+            return sym != nullptr ? sym->type : nullptr;
+        }
+
+        bool satisfies(const char* typeName, const char* schemaName) const
+        {
+            SemaType* t = typeOf(typeName);
+            SemaType* s = typeOf(schemaName);
+            if (t == nullptr || s == nullptr || !s->isSchema())
+                return false;
+            return SemaSatisfaction::satisfies(t, static_cast<SemaTypeSchema*>(s));
+        }
+    };
+
+    const char* colonOk =
+        "module demo {\n"
+        "  schema S {\n"
+        "    func ping() -> I32;\n"
+        "  }\n"
+        "  struct A : S {\n"
+        "    func ping() -> I32 { return 0; }\n"
+        "  }\n"
+        "  func f() -> I32 {\n"
+        "    var x: S = A { };\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n";
+
+    {
+        Run run;
+        EOKAS_EXPECT(run.load(colonOk));
+        EOKAS_EXPECT(run.stored->ok());
+        EOKAS_EXPECT(run.couldCast("A", "S"));
+        EOKAS_EXPECT(!run.couldCast("S", "A"));
+        EOKAS_EXPECT(run.satisfies("A", "S"));
+        EOKAS_EXPECT(!run.satisfies("S", "A"));
+    }
+
+    const char* duckOk =
+        "module demo {\n"
+        "  schema S {\n"
+        "    func ping() -> I32;\n"
+        "  }\n"
+        "  struct A {\n"
+        "    func ping() -> I32 { return 0; }\n"
+        "  }\n"
+        "  func f() -> I32 {\n"
+        "    var x: S = A { };\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n";
+
+    {
+        Run run;
+        EOKAS_EXPECT(run.load(duckOk));
+        EOKAS_EXPECT(run.stored->ok());
+        EOKAS_EXPECT(run.couldCast("A", "S"));
+        EOKAS_EXPECT(run.satisfies("A", "S"));
+    }
+
+    const char* transitiveOk =
+        "module demo {\n"
+        "  schema Parent {\n"
+        "    func ping() -> I32;\n"
+        "  }\n"
+        "  schema Child : Parent {\n"
+        "    func extra() -> I32;\n"
+        "  }\n"
+        "  struct A : Child {\n"
+        "    func ping() -> I32 { return 0; }\n"
+        "    func extra() -> I32 { return 1; }\n"
+        "  }\n"
+        "  func f() -> I32 {\n"
+        "    var p: Parent = A { };\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n";
+
+    {
+        Run run;
+        EOKAS_EXPECT(run.load(transitiveOk));
+        EOKAS_EXPECT(run.stored->ok());
+        EOKAS_EXPECT(run.couldCast("A", "Parent"));
+        EOKAS_EXPECT(run.couldCast("A", "Child"));
+        EOKAS_EXPECT(run.satisfies("A", "Parent"));
+        EOKAS_EXPECT(run.satisfies("A", "Child"));
+        EOKAS_EXPECT(run.satisfies("Child", "Parent"));
+        EOKAS_EXPECT(!run.satisfies("Parent", "Child"));
+    }
+
+    const char* missingMethod =
+        "module demo {\n"
+        "  schema S {\n"
+        "    func ping() -> I32;\n"
+        "  }\n"
+        "  struct A : S {\n"
+        "  }\n"
+        "  func f() -> I32 {\n"
+        "    var x: S = A { };\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n";
+
+    {
+        Run run;
+        EOKAS_EXPECT(run.load(missingMethod));
+        EOKAS_EXPECT(!run.stored->ok());
+        EOKAS_EXPECT(run.stored->diagnostics().dump().contains("does not satisfy schema"));
+        EOKAS_EXPECT(!run.couldCast("A", "S"));
+        EOKAS_EXPECT(!run.satisfies("A", "S"));
+    }
+
+    const char* refined =
+        "module demo {\n"
+        "  schema S {\n"
+        "    func add(val rhs: S) -> S;\n"
+        "  }\n"
+        "  struct A : S {\n"
+        "    func add(val rhs: A) -> A { return A { }; }\n"
+        "  }\n"
+        "};\n";
+
+    {
+        Run run;
+        EOKAS_EXPECT(run.load(refined));
+        EOKAS_EXPECT(!run.stored->ok());
+        String dump = run.stored->diagnostics().dump();
+        EOKAS_EXPECT(dump.contains("does not satisfy schema"));
+        EOKAS_EXPECT(dump.contains("refinement is forbidden") || dump.contains("signature is not identical"));
+        EOKAS_EXPECT(!run.couldCast("A", "S"));
+        EOKAS_EXPECT(!run.satisfies("A", "S"));
+    }
+
+    const char* schemaToStruct =
+        "module demo {\n"
+        "  schema S {\n"
+        "    func ping() -> I32;\n"
+        "  }\n"
+        "  struct A : S {\n"
+        "    func ping() -> I32 { return 0; }\n"
+        "  }\n"
+        "  func f() -> I32 {\n"
+        "    var s: S = A { };\n"
+        "    var a: A = s;\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n";
+
+    {
+        Run run;
+        EOKAS_EXPECT(run.load(schemaToStruct));
+        EOKAS_EXPECT(!run.stored->ok());
+        EOKAS_EXPECT(run.stored->diagnostics().dump().contains("cannot initialize"));
+        EOKAS_EXPECT(!run.couldCast("S", "A"));
+        EOKAS_EXPECT(run.couldCast("A", "S"));
+    }
+
+    {
+        Run run;
+        EOKAS_EXPECT(run.load(
+            "module demo {\n"
+            "  schema S {\n"
+            "    func ping() -> I32;\n"
+            "  }\n"
+            "  func f() -> I32 { return 0; }\n"
+            "};\n"));
+        EOKAS_EXPECT(run.stored->ok());
+        EOKAS_EXPECT(run.satisfies("I32", "Add"));
+        EOKAS_EXPECT(run.satisfies("I32", "Equals"));
+        EOKAS_EXPECT(!run.couldCast("I32", "Add"));
+        EOKAS_EXPECT(run.satisfies("Bool", "Predicate"));
+        EOKAS_EXPECT(!run.satisfies("Bool", "Add"));
+        EOKAS_EXPECT(run.satisfies("String", "Compare"));
+        EOKAS_EXPECT(!run.satisfies("I32", "S"));
+
+        SemaTypeHandle arrayI32(SemaTypeKind::ARRAY, "Array", run.program.registry().typeI32());
+        auto* indexOp = static_cast<SemaTypeSchema*>(run.typeOf("IndexOp"));
+        EOKAS_EXPECT(indexOp != nullptr);
+        EOKAS_EXPECT(SemaSatisfaction::satisfies(&arrayI32, indexOp));
+        EOKAS_EXPECT(!SemaTypeRegistry::couldCastTo(&arrayI32, indexOp));
+    }
+
     return 0;
 }

@@ -1,4 +1,5 @@
 #include "./CppBackend.h"
+#include "../sema/SemaSatisfaction.h"
 
 namespace eokas
 {
@@ -40,6 +41,7 @@ namespace eokas
         this->line("#include <vector>");
         this->line("#include <functional>");
         this->line("#include <utility>");
+        this->line("#include <memory>");
         this->line("#include <iostream>");
         this->line("");
     }
@@ -250,7 +252,7 @@ namespace eokas
             {
                 if (i > 0) head += ", ";
                 head += "public ";
-                head += type->schemas[i]->getName();
+                head += this->genSchemaIfaceName(type->schemas[i]);
             }
         }
         head += " {";
@@ -268,17 +270,50 @@ namespace eokas
             if (f.value != nullptr)
             {
                 decl += " = ";
-                decl += this->genExpr(f.value);
+                decl += this->coerceExpr(f.value, f.type);
             }
             decl += ";";
             this->line(decl);
+        }
+
+        this->line(String::format("%s() = default;", type->getName().cstr()));
+        if (!type->fields.empty())
+        {
+            String ctorParams;
+            String ctorInits;
+            for (size_t i = 0; i < type->fields.size(); i++)
+            {
+                if (i > 0)
+                {
+                    ctorParams += ", ";
+                    ctorInits += ", ";
+                }
+                ctorParams += this->genType(type->fields[i].type);
+                ctorParams += " ";
+                ctorParams += type->fields[i].name;
+                ctorParams += "_";
+                ctorInits += type->fields[i].name;
+                ctorInits += "(";
+                ctorInits += type->fields[i].name;
+                ctorInits += "_)";
+            }
+            this->line(String::format("%s(%s) : %s {}", type->getName().cstr(), ctorParams.cstr(), ctorInits.cstr()));
         }
 
         for (auto* method : type->methods)
         {
             if (method == nullptr)
                 continue;
-            this->line(this->genFuncSignature(method->name, method, true));
+            bool isOverride = false;
+            for (auto* sc : type->schemas)
+            {
+                if (SemaSatisfaction::findEffective(sc, method->name) != nullptr)
+                {
+                    isOverride = true;
+                    break;
+                }
+            }
+            this->line(this->genFuncSignature(method->name, method, true, isOverride));
             this->genFuncBody(method);
         }
 
@@ -310,18 +345,65 @@ namespace eokas
         if (type == nullptr)
             return false;
 
-        String tparam = type->typeParams.empty() ? String("T") : type->typeParams[0];
+        this->line(String::format("// schema %s (契约); value type is std::shared_ptr<%s>",
+            type->getName().cstr(), type->getName().cstr()));
 
-        this->line(String::format("// schema %s -> C++20 concept (best-effort)", type->getName().cstr()));
-        this->line(String::format("template<typename %s>", tparam.cstr()));
-        this->line(String::format("concept %s = requires(%s self) {", type->getName().cstr(), tparam.cstr()));
-        mIndent++;
-        for (auto& m : type->members)
+        if (!type->typeParams.empty())
         {
-            if (!m.isFunc)
-                continue;
-            this->line(String::format("{ self.%s };", m.name.cstr()));
+            String tps;
+            for (size_t i = 0; i < type->typeParams.size(); i++)
+            {
+                if (i > 0) tps += ", ";
+                tps += "typename ";
+                tps += type->typeParams[i];
+            }
+            this->line(String::format("template<%s>", tps.cstr()));
         }
+
+        String head = String::format("struct %s", type->getName().cstr());
+        if (!type->bases.empty())
+        {
+            head += " : ";
+            for (size_t i = 0; i < type->bases.size(); i++)
+            {
+                if (i > 0) head += ", ";
+                head += "public ";
+                head += this->genSchemaIfaceName(type->bases[i]);
+            }
+        }
+        head += " {";
+        this->line(head);
+        mIndent++;
+        this->line(String::format("virtual ~%s() = default;", type->getName().cstr()));
+
+        const auto& methods = !type->effective.empty() ? type->effective : type->methods;
+        for (const auto& m : methods)
+        {
+            if (m.type == nullptr)
+                continue;
+            bool fromBase = false;
+            for (auto* b : type->bases)
+            {
+                if (SemaSatisfaction::findEffective(b, m.name) != nullptr)
+                {
+                    fromBase = true;
+                    break;
+                }
+            }
+            if (fromBase)
+                continue;
+
+            String ret = this->genType(m.type->ret);
+            String params;
+            for (size_t i = 0; i < m.type->params.size(); i++)
+            {
+                if (i > 0) params += ", ";
+                params += this->genType(m.type->params[i]);
+                params += String::format(" a%d", (int) i);
+            }
+            this->line(String::format("virtual %s %s(%s) = 0;", ret.cstr(), m.name.cstr(), params.cstr()));
+        }
+
         mIndent--;
         this->line("};");
         this->line("");
@@ -366,11 +448,11 @@ namespace eokas
         decl += this->genType(sym->type);
         decl += " ";
         decl += sym->name;
-        if (sym->value != nullptr)
-        {
-            decl += " = ";
-            decl += this->genExpr(sym->value);
-        }
+            if (sym->value != nullptr)
+            {
+                decl += " = ";
+                decl += this->coerceExpr(sym->value, sym->type);
+            }
         decl += ";";
         this->line(decl);
         this->line("");
@@ -488,9 +570,10 @@ namespace eokas
                 r += ">";
                 return r;
             }
+            case SemaTypeKind::SCHEMA:
+                return String::format("std::shared_ptr<%s>", this->genSchemaIfaceName(static_cast<SemaTypeSchema*>(type)).cstr());
             case SemaTypeKind::ENUM:
             case SemaTypeKind::GENERIC_PARAM:
-            case SemaTypeKind::SCHEMA:
                 return type->getName();
             case SemaTypeKind::ERROR_TYPE:
                 return "/*error*/ void";
@@ -516,7 +599,40 @@ namespace eokas
         return ref->symbol != nullptr && (ref->symbol->nativeImport || ref->symbol->externC);
     }
 
-    String CppBackend::genFuncSignature(const String& name, SemaFunc* func, bool isMethod)
+    String CppBackend::genSchemaIfaceName(SemaTypeSchema* type)
+    {
+        if (type == nullptr)
+            return "void";
+        if (type->typeArgs.empty())
+            return type->getName();
+        String r = type->getName();
+        r += "<";
+        for (size_t i = 0; i < type->typeArgs.size(); i++)
+        {
+            if (i > 0) r += ", ";
+            r += this->genType(type->typeArgs[i]);
+        }
+        r += ">";
+        return r;
+    }
+
+    String CppBackend::coerceExpr(SemaExpr* expr, SemaType* dest)
+    {
+        String e = this->genExpr(expr);
+        if (expr == nullptr || dest == nullptr || expr->type == nullptr)
+            return e;
+        if (dest->isSchema() && expr->type->isStruct())
+        {
+            auto* sc = static_cast<SemaTypeSchema*>(dest);
+            String iface = this->genSchemaIfaceName(sc);
+            String concrete = this->genType(expr->type);
+            return String::format("std::static_pointer_cast<%s>(std::make_shared<%s>(%s))",
+                iface.cstr(), concrete.cstr(), e.cstr());
+        }
+        return e;
+    }
+
+    String CppBackend::genFuncSignature(const String& name, SemaFunc* func, bool isMethod, bool isOverride)
     {
         String ret = this->genType(func->ret);
         String params;
@@ -527,8 +643,10 @@ namespace eokas
             params += " ";
             params += func->params[i].name;
         }
+        if (isMethod && isOverride)
+            return String::format("%s %s(%s) override {", ret.cstr(), name.cstr(), params.cstr());
         if (isMethod)
-            return String::format("%s %s(%s) const {", ret.cstr(), name.cstr(), params.cstr());
+            return String::format("%s %s(%s) {", ret.cstr(), name.cstr(), params.cstr());
         return String::format("%s %s(%s) {", ret.cstr(), name.cstr(), params.cstr());
     }
 
@@ -601,7 +719,7 @@ namespace eokas
     bool CppBackend::genReturn(SemaStmtReturn* stmt)
     {
         if (stmt->value != nullptr)
-            this->line(String::format("return %s;", this->genExpr(stmt->value).cstr()));
+            this->line(String::format("return %s;", this->coerceExpr(stmt->value, stmt->expectedType).cstr()));
         else
             this->line("return;");
         return true;
@@ -731,14 +849,15 @@ namespace eokas
                 if (s->value != nullptr)
                 {
                     decl += " = ";
-                    decl += this->genExpr(s->value);
+                    decl += this->coerceExpr(s->value, s->type);
                 }
                 return decl;
             }
             case SemaStmtKind::ASSIGN:
             {
                 auto* s = static_cast<SemaStmtAssign*>(stmt);
-                return String::format("%s = %s", this->genExpr(s->left).cstr(), this->genExpr(s->right).cstr());
+                SemaType* dest = s->left != nullptr ? s->left->type : nullptr;
+                return String::format("%s = %s", this->genExpr(s->left).cstr(), this->coerceExpr(s->right, dest).cstr());
             }
             case SemaStmtKind::INVOKE:
             {
@@ -848,6 +967,8 @@ namespace eokas
                 // enum member access -> EnumName::VARIANT
                 if (n->obj != nullptr && n->obj->type != nullptr && n->obj->type->isEnum())
                     return String::format("%s::%s", n->obj->type->getName().cstr(), n->key.cstr());
+                if (n->obj != nullptr && n->obj->type != nullptr && n->obj->type->isSchema())
+                    return String::format("(%s)->%s", this->genExpr(n->obj).cstr(), n->key.cstr());
                 return String::format("%s.%s", this->genExpr(n->obj).cstr(), n->key.cstr());
             }
             default:
@@ -908,11 +1029,16 @@ namespace eokas
         }
 
         bool externC = isExternCCallee(expr->callee);
+        SemaTypeFunc* ft = nullptr;
+        if (expr->callee != nullptr && expr->callee->type != nullptr && expr->callee->type->isFunc())
+            ft = static_cast<SemaTypeFunc*>(expr->callee->type);
+
         String args;
         for (size_t i = 0; i < expr->args.size(); i++)
         {
             if (i > 0) args += ", ";
-            String a = this->genExpr(expr->args[i]);
+            SemaType* expected = (ft != nullptr && i < ft->params.size()) ? ft->params[i] : nullptr;
+            String a = this->coerceExpr(expr->args[i], expected);
             if (externC && expr->args[i] != nullptr && expr->args[i]->type != nullptr && expr->args[i]->type->isString())
                 a += ".c_str()";
             args += a;
@@ -926,16 +1052,32 @@ namespace eokas
         if (expr == nullptr)
             return "";
 
-        String type = this->genType(expr->type);
+        String typeName = this->genType(expr->type);
+        if (expr->type == nullptr || !expr->type->isStruct())
+            return String::format("%s{}", typeName.cstr());
 
-        String fields;
-        for (size_t i = 0; i < expr->members.size(); i++)
+        auto* st = static_cast<SemaTypeStruct*>(expr->type);
+        String args;
+        for (size_t i = 0; i < st->fields.size(); i++)
         {
-            if (i > 0) fields += ", ";
-            fields += String::format(".%s = %s", expr->members[i].first.cstr(), this->genExpr(expr->members[i].second).cstr());
+            if (i > 0) args += ", ";
+            SemaExpr* provided = nullptr;
+            for (auto& m : expr->members)
+            {
+                if (m.first == st->fields[i].name)
+                {
+                    provided = m.second;
+                    break;
+                }
+            }
+            if (provided != nullptr)
+                args += this->coerceExpr(provided, st->fields[i].type);
+            else if (st->fields[i].value != nullptr)
+                args += this->coerceExpr(st->fields[i].value, st->fields[i].type);
+            else
+                args += "{}";
         }
-
-        return String::format("%s{%s}", type.cstr(), fields.cstr());
+        return String::format("%s(%s)", typeName.cstr(), args.cstr());
     }
 
     String CppBackend::genLiteralString(const String& raw)

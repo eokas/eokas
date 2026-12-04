@@ -132,10 +132,10 @@ namespace eokas {
 			this->nextToken();
 
 			if(this->checkToken(Token::COLON, false)) {
-				auto* constraint = this->parseType(p);
-				if(constraint == nullptr)
+				auto* constrain = this->parseType(p);
+				if(constrain == nullptr)
 					return false;
-				gd->constraints.push_back(constraint);
+				gd->constrains.push_back(constrain);
 			}
 
 			out.push_back(gd);

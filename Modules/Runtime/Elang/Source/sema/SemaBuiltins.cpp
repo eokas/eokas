@@ -7,8 +7,8 @@ namespace eokas
         : registry(registry)
     {
         // Operator capability schemas (eokas.kernel). Generic over <T> (or
-        // <Index, Item> / <T, C>); members are not needed for code generation,
-        // only the schema identity is used for operator dispatch & constraints.
+        // <Index, Item> / <T, C>); members are not needed for code generation.
+        // Builtin Satisfies is the 契约遵循子句 name listing (spec unspecified).
         declareSchema("Add", {"T"});
         declareSchema("Sub", {"T"});
         declareSchema("Mul", {"T"});

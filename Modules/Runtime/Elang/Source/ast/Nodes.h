@@ -61,7 +61,7 @@ namespace eokas
 	struct AstNodeGenericDef : public AstNode
 	{
 		String name = "";
-		std::vector<AstNodeTypeRef*> constraints = {};
+		std::vector<AstNodeTypeRef*> constrains = {};
 		
 		explicit AstNodeGenericDef(AstNode* parent)
 			: AstNode(AstCategory::GENERIC_DEF, parent)

@@ -86,7 +86,12 @@ namespace eokas
         if (declared != nullptr)
         {
             type = declared;
-            if (value != nullptr && !this->compatible(declared, value))
+            if (value == nullptr && this->isSchemaType(declared))
+                module->diagnostics().error(node->name,
+                    "schema-typed '%s' requires an initializer that satisfies '%s'.",
+                    node->name.cstr(),
+                    SemaTypeRegistry::describe(declared).cstr());
+            else if (value != nullptr && !this->couldCastTo(value, declared))
                 module->diagnostics().error(node->name,
                     "cannot initialize '%s' of type '%s' with a value of type '%s'.",
                     node->name.cstr(),
@@ -150,7 +155,7 @@ namespace eokas
                 module->diagnostics().error(ref->name, "cannot assign to immutable 'val' symbol '%s'.", ref->name.cstr());
         }
 
-        if (out->left->type != nullptr && !this->compatible(out->left->type, out->right))
+        if (out->left->type != nullptr && !this->couldCastTo(out->right, out->left->type))
             module->diagnostics().error("assign",
                 "cannot assign a value of type '%s' to a target of type '%s'.",
                 SemaTypeRegistry::describe(out->right->type).cstr(),
@@ -165,6 +170,7 @@ namespace eokas
         out->value = node->value != nullptr ? this->analyzeExpr(node->value, scope) : nullptr;
 
         SemaType* ret = currentReturnType != nullptr ? currentReturnType : registry->typeVoid();
+        out->expectedType = ret;
         if (ret->isVoid())
         {
             if (out->value != nullptr && !out->value->type->isVoid())
@@ -175,7 +181,7 @@ namespace eokas
             if (out->value == nullptr)
                 module->diagnostics().error("return", "a non-void function must return a value of type '%s'.",
                     SemaTypeRegistry::describe(ret).cstr());
-            else if (!this->compatible(ret, out->value))
+            else if (!this->couldCastTo(out->value, ret))
                 module->diagnostics().error("return",
                     "returned value of type '%s' is incompatible with the declared return type '%s'.",
                     SemaTypeRegistry::describe(out->value->type).cstr(),
@@ -236,8 +242,8 @@ namespace eokas
             SemaStmtSwitch::Case sc;
             sc.value = this->analyzeExpr(c.value, scope);
             if (sc.value->type != nullptr && out->expr->type != nullptr &&
-                !SemaTypeRegistry::equals(out->expr->type, sc.value->type) &&
-                !isIntLiteral(sc.value) && !out->expr->type->isError())
+                !this->couldCastTo(sc.value, out->expr->type) &&
+                !out->expr->type->isError())
             {
                 module->diagnostics().error("switch", "case value type '%s' does not match switch expression type '%s'.",
                     SemaTypeRegistry::describe(sc.value->type).cstr(),

@@ -1,4 +1,5 @@
 #include "SemaType.h"
+#include "SemaSatisfaction.h"
 
 namespace eokas
 {
@@ -112,24 +113,6 @@ namespace eokas
         return this->isInteger() || this->isFloat();
     }
 
-    bool SemaTypeStruct::implements(const String& schemaName) const
-    {
-        for (auto* s : schemas)
-        {
-            if (s == nullptr)
-                continue;
-            if (s->getName() == schemaName)
-                return true;
-            // schema inheritance: implementing a derived schema implies bases.
-            for (auto* base : s->bases)
-            {
-                if (base != nullptr && base->getName() == schemaName)
-                    return true;
-            }
-        }
-        return false;
-    }
-
     /*
     ============================================================================
     ==== registry
@@ -212,10 +195,27 @@ namespace eokas
                     return false;
                 if (fa->varg != fb->varg)
                     return false;
+                if (fa->typeParams.size() != fb->typeParams.size())
+                    return false;
+                for (size_t i = 0; i < fa->typeParams.size(); i++)
+                {
+                    if (fa->typeParams[i] != fb->typeParams[i])
+                        return false;
+                }
                 for (size_t i = 0; i < fa->params.size(); i++)
                 {
                     if (!equals(fa->params[i], fb->params[i]))
                         return false;
+                }
+                if (!fa->paramVariable.empty() && !fb->paramVariable.empty())
+                {
+                    if (fa->paramVariable.size() != fb->paramVariable.size())
+                        return false;
+                    for (size_t i = 0; i < fa->paramVariable.size(); i++)
+                    {
+                        if (fa->paramVariable[i] != fb->paramVariable[i])
+                            return false;
+                    }
                 }
                 return true;
             }
@@ -241,8 +241,22 @@ namespace eokas
                 }
                 return true;
             }
-            case SemaTypeKind::ENUM:
             case SemaTypeKind::SCHEMA:
+            {
+                auto sa = static_cast<SemaTypeSchema*>(a);
+                auto sb = static_cast<SemaTypeSchema*>(b);
+                if (sa->getName() != sb->getName())
+                    return false;
+                if (sa->typeArgs.size() != sb->typeArgs.size())
+                    return false;
+                for (size_t i = 0; i < sa->typeArgs.size(); i++)
+                {
+                    if (!equals(sa->typeArgs[i], sb->typeArgs[i]))
+                        return false;
+                }
+                return true;
+            }
+            case SemaTypeKind::ENUM:
             case SemaTypeKind::GENERIC_PARAM:
                 return a->getName() == b->getName();
             default:
@@ -250,7 +264,7 @@ namespace eokas
         }
     }
 
-    bool SemaTypeRegistry::assignable(SemaType* to, SemaType* from)
+    bool SemaTypeRegistry::couldCastTo(SemaType* from, SemaType* to)
     {
         if (to == nullptr || from == nullptr)
             return false;
@@ -262,15 +276,15 @@ namespace eokas
             return true;
         if (to->isSchema() && from->isStruct())
         {
-            auto* st = static_cast<SemaTypeStruct*>(from);
-            return st->implements(to->getName());
+            auto* sc = static_cast<SemaTypeSchema*>(to);
+            return SemaSatisfaction::satisfies(from, sc);
         }
         return false;
     }
 
-    bool SemaTypeRegistry::typesCompatible(SemaType* a, SemaType* b)
+    bool SemaTypeRegistry::mutuallyCastable(SemaType* a, SemaType* b)
     {
-        return assignable(a, b) || assignable(b, a);
+        return couldCastTo(a, b) || couldCastTo(b, a);
     }
 
     SemaType* SemaTypeRegistry::commonNumericType(SemaType* a, SemaType* b)
@@ -311,6 +325,21 @@ namespace eokas
             case SemaTypeKind::STRUCT:
             {
                 auto s = static_cast<SemaTypeStruct*>(t);
+                if (s->typeArgs.empty())
+                    return s->getName();
+                String r = s->getName();
+                r += "<";
+                for (size_t i = 0; i < s->typeArgs.size(); i++)
+                {
+                    if (i > 0) r += ", ";
+                    r += describe(s->typeArgs[i]);
+                }
+                r += ">";
+                return r;
+            }
+            case SemaTypeKind::SCHEMA:
+            {
+                auto s = static_cast<SemaTypeSchema*>(t);
                 if (s->typeArgs.empty())
                     return s->getName();
                 String r = s->getName();

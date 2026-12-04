@@ -1,0 +1,38 @@
+module app.main {
+    // Satisfies / Constrains: struct T : S, schema C : B, T: S, schema value types.
+    // Refinement is forbidden: add(rhs: Vec2) -> Vec2 would not satisfy Number.
+    schema Number {
+        func add(val rhs: Number) -> Number;
+    }
+
+    schema Countable : Number {
+        func count() -> I32;
+    }
+
+    struct Vec2 : Number {
+        var x: F32 = 0.0f;
+        var y: F32 = 0.0f;
+        func add(val rhs: Number) -> Number {
+            return Vec2 { x = this.x, y = this.y };
+        }
+    }
+
+    struct Holder<T: Number> {
+        var inner: T;
+        var tagged: Number;
+    }
+
+    func main(val args: Array<String>) -> I32 {
+        var n: Number = Vec2 { x = 1.0f, y = 2.0f };
+        n = Vec2 { x = 0.0f, y = 0.0f };
+        var other: Number = Vec2 { x = 3.0f, y = 4.0f };
+        n = n.add(other);
+        var h: Holder<Vec2> = Holder<Vec2> {
+            inner = Vec2 { x = 1.0f, y = 2.0f },
+            tagged = Vec2 { x = 3.0f, y = 4.0f }
+        };
+        n = h.inner;
+        n = h.tagged;
+        return 0;
+    }
+};

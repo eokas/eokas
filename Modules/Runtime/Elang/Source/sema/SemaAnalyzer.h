@@ -40,10 +40,19 @@ namespace eokas
         SemaType* resolveType(AstNodeTypeRef* node, SemaScope* scope);
         SemaType* resolveHandleType(const String& name, SemaTypeKind kind, AstNodeTypeRef* node, SemaScope* scope);
         SemaTypeStruct* instantiateStruct(SemaTypeStruct* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
+        SemaTypeSchema* instantiateSchema(SemaTypeSchema* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
+        SemaTypeFunc* instantiateFuncType(SemaTypeFunc* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
 
         // ---- declarations ----
         void completeStruct(SemaTypeStruct* type);
         void completeSchema(SemaTypeSchema* type);
+        void completeSchemaBases(SemaTypeSchema* type);
+        void finalizeSchema(SemaTypeSchema* type);
+        void computeSchemaEffective(SemaTypeSchema* type);
+        void checkStructSatisfies(SemaTypeStruct* type);
+        void checkTypeArgConstrains(const String& context, const std::vector<AstNodeGenericDef*>& defs,
+            const std::vector<SemaType*>& args, SemaScope* scope);
+        void checkConstrain(const String& context, const String& paramName, SemaType* arg, SemaType* schema);
         SemaFunc* analyzeFuncSignature(AstNodeFuncDef* node, const String& name, SemaScope* scope);
         void analyzeFuncBody(SemaFunc* func);
         bool matchesEntrySignature(SemaFunc* func) const;
@@ -83,12 +92,14 @@ namespace eokas
         bool expectBool(SemaExpr* expr, const String& context);
         bool isSchemaType(SemaType* t) const;
         SemaType* substituteType(SemaType* t, const std::map<String, SemaType*>& binding);
-        // Whether `expr` may flow into a slot of type `to`, honoring numeric
-        // literal flexibility (literals adapt to any matching numeric width
-        // since the AST carries no explicit literal width).
-        bool compatible(SemaType* to, SemaExpr* expr);
+        // Whether `from` may flow into type `to`, including numeric literal width
+        // flexibility (AST literals carry no explicit I/U/F width).
+        bool couldCastTo(SemaExpr* from, SemaType* to);
         static bool isIntLiteral(SemaExpr* expr);
         static bool isFloatLiteral(SemaExpr* expr);
+
+        // == / ordering: mutuallyCastable on static types, or literal adapt to peer.
+        bool operandsMutuallyCastable(SemaExpr* left, SemaExpr* right);
         String mangleInstance(const String& base, const std::vector<SemaType*>& args);
 
         void bindGenericParams(SemaScope* scope, const std::vector<String>& names);

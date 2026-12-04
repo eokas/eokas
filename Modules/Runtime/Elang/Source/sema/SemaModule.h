@@ -146,6 +146,17 @@ namespace eokas
             instances.insert(std::make_pair(key, inst));
         }
 
+        SemaTypeSchema* findSchemaInstance(const String& key) const
+        {
+            auto iter = schemaInstances.find(key);
+            return iter != schemaInstances.end() ? iter->second : nullptr;
+        }
+
+        void cacheSchemaInstance(const String& key, SemaTypeSchema* inst)
+        {
+            schemaInstances.insert(std::make_pair(key, inst));
+        }
+
         // module exports (value + type names visible to importers)
         std::map<String, SemaValueSymbol*> exportedValues = {};
         std::map<String, SemaTypeSymbol*> exportedTypes = {};
@@ -177,6 +188,7 @@ namespace eokas
         std::vector<SemaStmt*> stmts = {};
 
         std::map<String, SemaTypeStruct*> instances = {};
+        std::map<String, SemaTypeSchema*> schemaInstances = {};
     };
 
     /**
