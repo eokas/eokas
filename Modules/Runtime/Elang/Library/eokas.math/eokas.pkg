@@ -1,0 +1,22 @@
+{
+  "name": "eokas.math",
+  "version": "1.0.0",
+  "description": "Vectors, matrices, quaternions and geometry",
+  "eokas": {
+    "engine": "eokas@01",
+    "modules": [
+      "eokas.math",
+      "eokas.math.vector",
+      "eokas.math.matrix",
+      "eokas.math.quat",
+      "eokas.math.geometry"
+    ]
+  },
+  "native": {
+    "engine": "cxx@17",
+    "modules": {
+      "eokas.math.native": "eokas.math.native.hpp"
+    }
+  },
+  "target": { "kind": "static" }
+}

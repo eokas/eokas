@@ -1,0 +1,58 @@
+module eokas.io.process {
+    import eokas.io.files;
+    import eokas.io.native;
+
+    export func processOpen(val command: String, val mode: String) -> FileStream {
+        val h = ioProcessPopen(command, mode);
+        return fileStreamFromHandle(h, mode, true);
+    }
+
+    export func processGetPID() -> U32 {
+        return ioProcessGetPID();
+    }
+
+    export func processExecutingPath() -> String {
+        return ioProcessExecutingPath();
+    }
+
+    export func processWorkingPath() -> String {
+        return ioProcessWorkingPath();
+    }
+
+    export func processRun(val command: String) -> I32 {
+        if (command.count() == 0) {
+            return 0 - 1;
+        }
+        return ioProcessRunCommand(command);
+    }
+
+    func processQuote(val value: String) -> String {
+        var escaped = "\"";
+        var i: I32 = 0;
+        val n = value.count();
+        while (i < n) {
+            val c = value.at(i);
+            if (c == 34) {
+                escaped = escaped.concat("\\\"");
+            } else {
+                escaped = escaped.concat(c.toChar());
+            }
+            i = i + 1;
+        }
+        return escaped.concat("\"");
+    }
+
+    export func processRunFile(val file: String, val args: Array<String>) -> I32 {
+        if (file.count() == 0) {
+            return 0 - 1;
+        }
+        var cmd = processQuote(file);
+        var i: I32 = 0;
+        val n = args.count();
+        while (i < n) {
+            cmd = cmd.concat(" ").concat(processQuote(args[i]));
+            i = i + 1;
+        }
+        return ioProcessRunFile(file, cmd);
+    }
+};

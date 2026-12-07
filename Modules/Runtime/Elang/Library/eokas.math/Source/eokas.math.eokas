@@ -1,0 +1,93 @@
+module eokas.math {
+    import eokas.math.native;
+
+    export val EPSILON_4: F32 = 0.0001f;
+    export val EPSILON_5: F32 = 0.00001f;
+    export val EPSILON_6: F32 = 0.000001f;
+    export val PI: F32 = 3.1415926535897932f;
+    export val PI_MUL_2: F32 = 6.2831853071795865f;
+    export val PI_DIV_2: F32 = 1.5707963267948966f;
+    export val INV_PI: F32 = 0.3183098861837907f;
+    export val SQRT_2: F32 = 1.4142135623730951f;
+    export val SQRT_3: F32 = 1.7320508075688772f;
+    export val DEGREES_PER_RADIAN: F32 = 57.29577951308232f;
+    export val RADIANS_PER_DEGREE: F32 = 0.017453292519943295f;
+
+    export func abs(val x: F32) -> F32 {
+        return x < 0.0f ? (0.0f - x) : x;
+    }
+
+    export func min(val a: F32, val b: F32) -> F32 {
+        return a < b ? a : b;
+    }
+
+    export func max(val a: F32, val b: F32) -> F32 {
+        return a > b ? a : b;
+    }
+
+    export func clamp(val x: F32, val a: F32, val b: F32) -> F32 {
+        val lo = a < b ? a : b;
+        val hi = a > b ? a : b;
+        var r = x < lo ? lo : x;
+        r = r > hi ? hi : r;
+        return r;
+    }
+
+    export func lerp(val a: F32, val b: F32, val t: F32) -> F32 {
+        return a + (b - a) * t;
+    }
+
+    export func between(val x: F32, val a: F32, val b: F32) -> Bool {
+        return (x >= a && x <= b) || (x >= b && x <= a);
+    }
+
+    export func radianToAngle(val radian: F32) -> F32 {
+        return radian * DEGREES_PER_RADIAN;
+    }
+
+    export func angleToRadian(val degree: F32) -> F32 {
+        return degree * RADIANS_PER_DEGREE;
+    }
+
+    export func sin(val x: F32) -> F32 {
+        return mathSin(x);
+    }
+
+    export func cos(val x: F32) -> F32 {
+        return mathCos(x);
+    }
+
+    export func tan(val x: F32) -> F32 {
+        return mathTan(x);
+    }
+
+    export func acos(val x: F32) -> F32 {
+        return mathAcos(x);
+    }
+
+    export func asin(val x: F32) -> F32 {
+        return mathAsin(x);
+    }
+
+    export func atan2(val y: F32, val x: F32) -> F32 {
+        return mathAtan2(y, x);
+    }
+
+    export func sqrt(val x: F32) -> F32 {
+        return mathSqrt(x);
+    }
+
+    export func random() -> F32 {
+        return mathRandom();
+    }
+
+    export func sampleSinCurve(val a: F32, val w: F32, val q: F32, val k: F32, val minX: F32, val maxX: F32, val t: F32) -> F32 {
+        val x = lerp(minX, maxX, t);
+        return a * sin(w * x + q) + k;
+    }
+
+    export func sampleCosCurve(val a: F32, val w: F32, val q: F32, val k: F32, val minX: F32, val maxX: F32, val t: F32) -> F32 {
+        val x = lerp(minX, maxX, t);
+        return a * cos(w * x + q) + k;
+    }
+};

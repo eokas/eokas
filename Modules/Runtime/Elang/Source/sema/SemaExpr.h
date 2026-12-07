@@ -148,17 +148,20 @@ namespace eokas
             String name = "";
             SemaType* type = nullptr;
             bool variable = false;
+            SemaCxxOrigin cxxOrigin = SemaCxxOrigin::NONE;
         };
 
         String name = "";
         SemaTypeFunc* type = nullptr;  // resolved function type
         SemaType* ret = nullptr;
+        SemaCxxOrigin retCxxOrigin = SemaCxxOrigin::NONE;
         std::vector<Param> params = {};
         std::vector<String> typeParams = {};
         std::vector<SemaStmt*> body = {};
         SemaScope* scope = nullptr;
         bool isMain = false;
         bool externC = false;
+        bool isIntrinsic = false; // eokas.kernel make / drop; body provided by backend
         AstNodeFuncDef* node = nullptr;
     };
 }

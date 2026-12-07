@@ -1,0 +1,16 @@
+{
+  "name": "eokas.io",
+  "version": "1.0.0",
+  "description": "Streams, files and process",
+  "eokas": {
+    "engine": "eokas@01",
+    "modules": ["eokas.io.streams", "eokas.io.files", "eokas.io.process"]
+  },
+  "native": {
+    "engine": "cxx@17",
+    "modules": {
+      "eokas.io.native": "eokas.io.native.hpp"
+    }
+  },
+  "target": { "kind": "static" }
+}

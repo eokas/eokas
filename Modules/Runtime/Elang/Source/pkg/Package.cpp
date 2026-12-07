@@ -13,6 +13,12 @@ namespace eokas
             return false;
         }
 
+        bool failLock(PackageLock& out, const String& message)
+        {
+            out.error = message;
+            return false;
+        }
+
         bool readNonemptyString(const HomNode& node, String& dest)
         {
             if (!node.isString() || node.asString().isEmpty())
@@ -36,15 +42,6 @@ namespace eokas
                     return true;
             }
             return false;
-        }
-
-        bool requireArray(const HomNode& node, PackageManifest& out, const char* missing, const char* notArray)
-        {
-            if (node.isNull())
-                return fail(out, missing);
-            if (!node.isArray())
-                return fail(out, notArray);
-            return true;
         }
 
         bool optionalObject(const HomNode& node, PackageManifest& out, const char* notObject, bool& present)
@@ -88,62 +85,156 @@ namespace eokas
             return path.replace("\\", "/");
         }
 
-        bool isSourceRelative(const String& path)
+        bool isAllowedEokasEngine(const String& engine)
         {
-            return normalizeSlashes(path).startsWith("Source/");
+            return engine == "eokas@01" || engine == "eokas@02" || engine == "eokas@03";
         }
 
-        bool parseModules(const HomNode& node, PackageManifest& out)
+        bool isImplementedEokasEngine(const String& engine)
         {
-            if (!requireArray(
-                    node,
-                    out,
-                    "eokas.pkg is missing required field 'modules'.",
-                    "eokas.pkg field 'modules' must be an array of strings."))
+            return engine == "eokas@01";
+        }
+
+        bool isAllowedCxxEngine(const String& engine)
+        {
+            return engine == "cxx@11" || engine == "cxx@14" || engine == "cxx@17" ||
+                engine == "cxx@20" || engine == "cxx@23";
+        }
+
+        bool isValidPackageName(const String& name)
+        {
+            const char* p = name.cstr();
+            if (p == nullptr || p[0] < 'a' || p[0] > 'z')
                 return false;
+            for (size_t i = 1; p[i] != '\0'; i++)
+            {
+                char c = p[i];
+                bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                    c == '.' || c == '_' || c == '-';
+                if (!ok)
+                    return false;
+            }
+            return true;
+        }
+
+        bool isNativeHeaderRelative(const String& path)
+        {
+            String n = normalizeSlashes(path);
+            if (n.isEmpty())
+                return false;
+            if (n.startsWith("/") || n.startsWith("\\"))
+                return false;
+            if (n.contains(".."))
+                return false;
+            if (n.startsWith("Source/") || n.startsWith("Native/"))
+                return false;
+            if (n.length() >= 2 && n.at(1) == ':')
+                return false;
+            return true;
+        }
+
+        bool parseEokasModules(const HomNode& node, PackageManifest& out)
+        {
+            if (node.isNull())
+                return fail(out, "eokas.pkg field 'eokas.modules' is required.");
+            if (!node.isArray())
+                return fail(out, "eokas.pkg field 'eokas.modules' must be an array of strings.");
 
             return eachItem(node, [&](const HomNode& item) {
                 if (!item.isString())
-                    return fail(out, "eokas.pkg field 'modules' must be an array of strings.");
+                    return fail(out, "eokas.pkg field 'eokas.modules' must be an array of strings.");
                 String path = item.asString();
                 if (path.isEmpty())
-                    return fail(out, "eokas.pkg field 'modules' must not contain empty paths.");
-                if (contains(out.modules, path))
-                    return fail(out, String::format("eokas.pkg registers module '%s' more than once.", path.cstr()));
-                out.modules.push_back(path);
+                    return fail(out, "eokas.pkg field 'eokas.modules' must not contain empty paths.");
+                if (contains(out.eokas.modules, path))
+                {
+                    return fail(out, String::format(
+                        "eokas.pkg registers eokas module '%s' more than once.",
+                        path.cstr()));
+                }
+                out.eokas.modules.push_back(path);
                 return true;
             });
         }
 
-        bool parseCModules(const HomNode& node, PackageManifest& out)
+        bool parseEokasSection(const HomNode& node, PackageManifest& out)
         {
             bool present = false;
-            if (!optionalObject(node, out, "eokas.pkg field 'cModules' must be an object.", present))
+            if (!optionalObject(node, out, "eokas.pkg field 'eokas' must be an object.", present))
                 return false;
             if (!present)
                 return true;
 
+            out.eokas.present = true;
+            HomNode obj = node;
+            if (!readNonemptyString(obj.get("engine"), out.eokas.engine))
+                return fail(out, "eokas.pkg field 'eokas.engine' must be a non-empty string.");
+            if (!isAllowedEokasEngine(out.eokas.engine))
+            {
+                return fail(out,
+                    "eokas.pkg field 'eokas.engine' must be 'eokas@01', 'eokas@02', or 'eokas@03'.");
+            }
+            if (!isImplementedEokasEngine(out.eokas.engine))
+            {
+                return fail(out, String::format(
+                    "this toolchain does not support Eokas engine '%s'.",
+                    out.eokas.engine.cstr()));
+            }
+            return parseEokasModules(obj.get("modules"), out);
+        }
+
+        bool parseNativeModules(const HomNode& node, PackageManifest& out)
+        {
+            if (node.isNull())
+                return fail(out, "eokas.pkg field 'native.modules' is required.");
+            if (!node.isObject())
+                return fail(out, "eokas.pkg field 'native.modules' must be an object.");
+
             return eachKv(node, [&](const String& key, const HomNode& val) {
                 if (key.isEmpty())
-                    return fail(out, "eokas.pkg field 'cModules' must not contain empty module paths.");
+                    return fail(out, "eokas.pkg field 'native.modules' must not contain empty module paths.");
                 String header;
                 if (!readNonemptyString(val, header))
                 {
                     return fail(out, String::format(
-                        "eokas.pkg cModules['%s'] must be a non-empty header path.",
+                        "eokas.pkg native.modules['%s'] must be a non-empty header path.",
                         key.cstr()));
                 }
-                if (!isSourceRelative(header))
+                if (!isNativeHeaderRelative(header))
                 {
                     return fail(out, String::format(
-                        "eokas.pkg cModules['%s'] must be a path under Source/.",
+                        "eokas.pkg native.modules['%s'] must be a path relative to Native/.",
                         key.cstr()));
                 }
-                if (out.cModules.find(key) != out.cModules.end())
-                    return fail(out, String::format("eokas.pkg registers cModules['%s'] more than once.", key.cstr()));
-                out.cModules[key] = header;
+                if (out.native.modules.find(key) != out.native.modules.end())
+                {
+                    return fail(out, String::format(
+                        "eokas.pkg registers native module '%s' more than once.",
+                        key.cstr()));
+                }
+                out.native.modules[key] = normalizeSlashes(header);
                 return true;
             });
+        }
+
+        bool parseNativeSection(const HomNode& node, PackageManifest& out)
+        {
+            bool present = false;
+            if (!optionalObject(node, out, "eokas.pkg field 'native' must be an object.", present))
+                return false;
+            if (!present)
+                return true;
+
+            out.native.present = true;
+            HomNode obj = node;
+            if (!readNonemptyString(obj.get("engine"), out.native.engine))
+                return fail(out, "eokas.pkg field 'native.engine' must be a non-empty string.");
+            if (!isAllowedCxxEngine(out.native.engine))
+            {
+                return fail(out,
+                    "eokas.pkg field 'native.engine' must be 'cxx@11', 'cxx@14', 'cxx@17', 'cxx@20', or 'cxx@23'.");
+            }
+            return parseNativeModules(obj.get("modules"), out);
         }
 
         bool parseDependencies(const HomNode& node, PackageManifest& out)
@@ -208,70 +299,36 @@ namespace eokas
             return true;
         }
 
-        bool isAllowedCxxLang(const String& lang)
+        String readFileText(const String& path, String& error)
         {
-            return lang == "C++@11" || lang == "C++@14" || lang == "C++@17" ||
-                lang == "C++@20" || lang == "C++@23";
-        }
-
-        bool validateLang(PackageManifest& out, bool cModulesPresent)
-        {
-            if (out.lang.isEmpty())
-                return fail(out, "eokas.pkg is missing required field 'package.lang'.");
-            if (out.lang != "Eokas@01" && !isAllowedCxxLang(out.lang))
+            FileStream in(path, "rb");
+            if (!in.open())
             {
-                return fail(out,
-                    "eokas.pkg field 'package.lang' must be 'Eokas@01' or 'C++@11'/'C++@14'/'C++@17'/'C++@20'/'C++@23'.");
+                error = String::format("failed to read '%s'.", path.cstr());
+                return "";
             }
-
-            if (out.isEokas())
-            {
-                if (cModulesPresent)
-                    return fail(out, "Eokas@01 packages must not contain 'cModules'.");
-                return true;
-            }
-
-            if (!cModulesPresent)
-            {
-                return fail(out, String::format(
-                    "%s packages must contain 'cModules'.",
-                    out.lang.cstr()));
-            }
-            if (out.cModules.size() != out.modules.size())
-            {
-                return fail(out, String::format(
-                    "%s package 'modules' and 'cModules' keys must be the same set.",
-                    out.lang.cstr()));
-            }
-            for (const String& path : out.modules)
-            {
-                if (out.cModules.find(path) == out.cModules.end())
-                {
-                    return fail(out, String::format(
-                        "%s package module '%s' is missing from 'cModules'.",
-                        out.lang.cstr(),
-                        path.cstr()));
-                }
-            }
-            return true;
+            size_t size = in.size();
+            if (size == 0)
+                return "";
+            MemoryBuffer buffer(size);
+            in.read(buffer.data(), buffer.size());
+            in.close();
+            String text((const char*)buffer.data(), buffer.size());
+            if (text.startsWith("\xEF\xBB\xBF"))
+                text = text.substr(3);
+            return text;
         }
     }
 
     bool PackageManifest::loadFile(const String& path, PackageManifest& out)
     {
         out = PackageManifest();
-        FileStream in(path, "rb");
-        if (!in.open())
-            return fail(out, String::format("failed to read '%s'.", path.cstr()));
-        size_t size = in.size();
-        if (size == 0)
+        String error;
+        String text = readFileText(path, error);
+        if (!error.isEmpty())
+            return fail(out, error);
+        if (text.isEmpty())
             return fail(out, String::format("'%s' is empty.", path.cstr()));
-        MemoryBuffer buffer(size);
-        in.read(buffer.data(), buffer.size());
-        in.close();
-        String text((const char*)buffer.data(), buffer.size());
-        if (text.startsWith("\xEF\xBB\xBF"))
-            text = text.substr(3);
         return loadJson(text, out);
     }
 
@@ -282,47 +339,233 @@ namespace eokas
         if (!root.isObject())
             return fail(out, "eokas.pkg is not valid JSON.");
 
-        HomNode packageNode = root.get("package");
-        if (packageNode.isObject())
-        {
-            readStringField(packageNode, "name", out.name);
-            readStringField(packageNode, "version", out.version);
-            readStringField(packageNode, "lang", out.lang);
-        }
+        if (!readNonemptyString(root.get("name"), out.name))
+            return fail(out, "eokas.pkg is missing required field 'name'.");
+        if (!isValidPackageName(out.name))
+            return fail(out, "eokas.pkg field 'name' must match '^[a-z][a-z0-9._-]*$'.");
+        if (!readNonemptyString(root.get("version"), out.version))
+            return fail(out, "eokas.pkg is missing required field 'version'.");
+        readStringField(root, "description", out.description);
 
-        if (!parseModules(root.get("modules"), out))
+        if (!parseEokasSection(root.get("eokas"), out))
             return false;
-
-        HomNode cModulesNode = root.get("cModules");
-        bool cModulesPresent = !cModulesNode.isNull();
-        if (!parseCModules(cModulesNode, out))
+        if (!parseNativeSection(root.get("native"), out))
             return false;
-        if (!validateLang(out, cModulesPresent))
-            return false;
+        if (!out.hasEokas() && !out.hasNative())
+            return fail(out, "eokas.pkg must contain 'eokas' and/or 'native'.");
 
         if (!parseDependencies(root.get("dependencies"), out))
             return false;
         return parseTarget(root.get("target"), out);
     }
 
-    bool PackageManifest::isCxx() const
-    {
-        return lang == "C++@11" || lang == "C++@14" || lang == "C++@17" ||
-            lang == "C++@20" || lang == "C++@23";
-    }
-
     String PackageManifest::cxxYear() const
     {
-        return isCxx() ? lang.substr(4) : "";
+        if (!native.present || !native.engine.startsWith("cxx@"))
+            return "";
+        return native.engine.substr(4);
     }
 
     bool PackageManifest::hasModule(const String& modulePath) const
     {
-        return contains(modules, modulePath);
+        if (contains(eokas.modules, modulePath))
+            return true;
+        return native.modules.find(modulePath) != native.modules.end();
     }
 
     String PackageManifest::artifactName() const
     {
         return target.name.isEmpty() ? name : target.name;
+    }
+
+    String PackageManifest::nativeHeaderPath(const String& pkgRoot, const String& header) const
+    {
+        return File::combinePath(File::combinePath(pkgRoot, "Native"), header);
+    }
+
+    bool PackageLock::loadFile(const String& path, PackageLock& out)
+    {
+        out = PackageLock();
+        String error;
+        String text = readFileText(path, error);
+        if (!error.isEmpty())
+            return failLock(out, error);
+        if (text.isEmpty())
+            return failLock(out, String::format("'%s' is empty.", path.cstr()));
+        return loadJson(text, out);
+    }
+
+    bool PackageLock::loadJson(const String& source, PackageLock& out)
+    {
+        out = PackageLock();
+        HomNode root = JSON::parse(source);
+        if (!root.isObject())
+            return failLock(out, "eokas.lock is not valid JSON.");
+
+        HomNode versionNode = root.get("lockVersion");
+        if (!versionNode.isNumber())
+            return failLock(out, "eokas.lock is missing required field 'lockVersion'.");
+        out.lockVersion = (int)versionNode.asNumber();
+        if (out.lockVersion != 1)
+        {
+            return failLock(out, String::format(
+                "unsupported eokas.lock lockVersion %d.",
+                out.lockVersion));
+        }
+
+        HomNode packagesNode = root.get("packages");
+        if (packagesNode.isNull())
+            return failLock(out, "eokas.lock is missing required field 'packages'.");
+        if (!packagesNode.isArray())
+            return failLock(out, "eokas.lock field 'packages' must be an array.");
+
+        bool ok = true;
+        packagesNode.foreach([&](const HomNode& item) {
+            if (!ok)
+                return;
+            if (!item.isObject())
+            {
+                ok = failLock(out, "eokas.lock field 'packages' must contain objects.");
+                return;
+            }
+            PackageLockEntry entry;
+            HomNode obj = item;
+            if (!readNonemptyString(obj.get("name"), entry.name))
+            {
+                ok = failLock(out, "eokas.lock package entry is missing required field 'name'.");
+                return;
+            }
+            if (!readNonemptyString(obj.get("version"), entry.version))
+            {
+                ok = failLock(out, String::format(
+                    "eokas.lock package '%s' is missing required field 'version'.",
+                    entry.name.cstr()));
+                return;
+            }
+            HomNode sourceNode = obj.get("source");
+            if (!sourceNode.isObject())
+            {
+                ok = failLock(out, String::format(
+                    "eokas.lock package '%s' is missing required field 'source'.",
+                    entry.name.cstr()));
+                return;
+            }
+            if (!readNonemptyString(sourceNode.get("path"), entry.path))
+            {
+                ok = failLock(out, String::format(
+                    "eokas.lock package '%s' source.path must be a non-empty string.",
+                    entry.name.cstr()));
+                return;
+            }
+            out.packages.push_back(entry);
+        });
+        return ok;
+    }
+
+    String jsonEscape(const String& value)
+    {
+        String out;
+        const char* p = value.cstr();
+        for (size_t i = 0; p != nullptr && p[i] != '\0'; i++)
+        {
+            char c = p[i];
+            if (c == '\\' || c == '"')
+            {
+                out += '\\';
+                out += String::format("%c", c);
+            }
+            else
+                out += String::format("%c", c);
+        }
+        return out;
+    }
+
+    bool PackageLock::saveFile(const String& path, const PackageLock& lock, String& error)
+    {
+        String text = String::format("{\n  \"lockVersion\": %d,\n  \"packages\": [", lock.lockVersion);
+        for (size_t i = 0; i < lock.packages.size(); i++)
+        {
+            if (i > 0)
+                text += ",";
+            const PackageLockEntry& entry = lock.packages[i];
+            text += String::format(
+                "\n    {\n      \"name\": \"%s\",\n      \"version\": \"%s\",\n      \"source\": { \"path\": \"%s\" }\n    }",
+                jsonEscape(entry.name).cstr(),
+                jsonEscape(entry.version).cstr(),
+                jsonEscape(entry.path).cstr());
+        }
+        text += "\n  ]\n}\n";
+        if (!File::writeText(path, text))
+        {
+            error = String::format("failed to write '%s'.", path.cstr());
+            return false;
+        }
+        return true;
+    }
+
+    PackageLock PackageLock::fromDeps(const PackageManifest& pkg, const String& pkgRoot, String& error)
+    {
+        PackageLock lock;
+        lock.lockVersion = 1;
+        for (const PackageDep& dep : pkg.dependencies)
+        {
+            String depRoot = File::absolutePath(File::combinePath(pkgRoot, dep.path));
+            PackageManifest depPkg;
+            if (!PackageManifest::loadFile(File::combinePath(depRoot, "eokas.pkg"), depPkg))
+            {
+                error = String::format("dependency '%s': %s", dep.name.cstr(), depPkg.error.cstr());
+                lock.error = error;
+                return lock;
+            }
+            PackageLockEntry entry;
+            entry.name = dep.name;
+            entry.version = depPkg.version;
+            entry.path = dep.path;
+            lock.packages.push_back(entry);
+        }
+        return lock;
+    }
+
+    bool PackageLock::matches(const PackageManifest& pkg, const String& pkgRoot, String& error) const
+    {
+        PackageLock expected = fromDeps(pkg, pkgRoot, error);
+        if (!error.isEmpty())
+            return false;
+        if (lockVersion != expected.lockVersion)
+        {
+            error = String::format(
+                "eokas.lock lockVersion %d does not match expected %d.",
+                lockVersion, expected.lockVersion);
+            return false;
+        }
+        if (packages.size() != expected.packages.size())
+        {
+            error = "eokas.lock does not match path dependencies in eokas.pkg.";
+            return false;
+        }
+        for (const PackageLockEntry& want : expected.packages)
+        {
+            bool found = false;
+            for (const PackageLockEntry& have : packages)
+            {
+                if (have.name != want.name)
+                    continue;
+                found = true;
+                if (have.version != want.version || have.path != want.path)
+                {
+                    error = String::format(
+                        "eokas.lock entry '%s' does not match eokas.pkg (expected version '%s' path '%s').",
+                        want.name.cstr(), want.version.cstr(), want.path.cstr());
+                    return false;
+                }
+                break;
+            }
+            if (!found)
+            {
+                error = String::format("eokas.lock is missing dependency '%s'.", want.name.cstr());
+                return false;
+            }
+        }
+        return true;
     }
 }

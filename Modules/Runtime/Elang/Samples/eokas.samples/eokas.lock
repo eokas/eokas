@@ -1,0 +1,15 @@
+{
+  "lockVersion": 1,
+  "packages": [
+    {
+      "name": "eokas.math",
+      "version": "1.0.0",
+      "source": { "path": "../../Library/eokas.math" }
+    },
+    {
+      "name": "eokas.time",
+      "version": "1.0.0",
+      "source": { "path": "../../Library/eokas.time" }
+    }
+  ]
+}

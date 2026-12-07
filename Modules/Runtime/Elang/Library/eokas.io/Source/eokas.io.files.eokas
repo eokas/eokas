@@ -1,0 +1,417 @@
+module eokas.io.files {
+    import eokas.io.streams;
+    import eokas.io.native;
+
+    export struct FileStream : Stream {
+        var handle: I64 = 0;
+        var path: String = "";
+        var mode: String = "";
+        var popened: Bool = false;
+
+        func open() -> Bool {
+            if (this.handle != 0) {
+                return this.seek(0, SeekOrigin.Beg);
+            }
+            this.handle = ioFileOpen(this.path, this.mode);
+            return this.handle != 0;
+        }
+        func close() -> void {
+            if (this.handle == 0) {
+                return;
+            }
+            if (this.popened) {
+                ioProcessPclose(this.handle);
+            } else {
+                ioFileClose(this.handle);
+            }
+            this.handle = 0;
+        }
+        func isOpen() -> Bool {
+            return this.handle != 0;
+        }
+        func readable() -> Bool {
+            return this.mode.startsWith("r");
+        }
+        func writable() -> Bool {
+            if (this.mode.startsWith("w")) {
+                return true;
+            }
+            return this.mode.startsWith("a");
+        }
+        func eos() -> Bool {
+            return ioFileEos(this.handle) != 0;
+        }
+        func pos() -> I64 {
+            return ioFilePos(this.handle);
+        }
+        func size() -> I64 {
+            return ioFileSize(this.handle);
+        }
+        func read(val size: I32) -> Array<U8> {
+            var out: Array<U8> = Array<U8>{ };
+            val n = ioFileReadToBuf(this.handle, size);
+            var i: I32 = 0;
+            while (i < n) {
+                out.push(ioFileBufAt(i));
+                i = i + 1;
+            }
+            return out;
+        }
+        func write(val data: Array<U8>) -> I32 {
+            val n = data.count();
+            var i: I32 = 0;
+            while (i < n) {
+                ioFileBufSet(i, data[i]);
+                i = i + 1;
+            }
+            return ioFileWriteBuf(this.handle, n);
+        }
+        func seek(val offset: I32, val origin: SeekOrigin) -> Bool {
+            var code: I32 = 1;
+            switch (origin) {
+                case SeekOrigin.Beg:
+                    code = 0;
+                    break;
+                case SeekOrigin.Cur:
+                    code = 1;
+                    break;
+                case SeekOrigin.End:
+                    code = 2;
+                    break;
+            }
+            return ioFileSeek(this.handle, offset, code) != 0;
+        }
+        func flush() -> void {
+            ioFileFlush(this.handle);
+        }
+        func nativeHandle() -> I64 {
+            return this.handle;
+        }
+    }
+
+    export func fileStreamOf(val path: String, val mode: String) -> FileStream {
+        return FileStream { handle = 0, path = path, mode = mode, popened = false };
+    }
+
+    export func fileStreamFromHandle(val handle: I64, val mode: String, val popened: Bool) -> FileStream {
+        return FileStream { handle = handle, path = "", mode = mode, popened = popened };
+    }
+
+    export func fileOpen(val path: String, val mode: String) -> FileStream {
+        val h = ioFileOpen(path, mode);
+        return FileStream { handle = h, path = path, mode = mode, popened = false };
+    }
+
+    func bytesToString(val bytes: Array<U8>) -> String {
+        var s = "";
+        var i: I32 = 0;
+        val n = bytes.count();
+        while (i < n) {
+            s = s.concat(bytes[i].toChar());
+            i = i + 1;
+        }
+        return s;
+    }
+
+    func stringToBytes(val s: String) -> Array<U8> {
+        var bytes: Array<U8> = Array<U8>{ };
+        var i: I32 = 0;
+        val n = s.count();
+        while (i < n) {
+            bytes.push(s.at(i));
+            i = i + 1;
+        }
+        return bytes;
+    }
+
+    export func fileReadText(val path: String, var content: String) -> Bool {
+        var stream = FileStream { path = path, mode = "r" };
+        if (!stream.open()) {
+            return false;
+        }
+        val bytes = stream.read(stream.size().toI32());
+        stream.close();
+        content = bytesToString(bytes);
+        return true;
+    }
+
+    export func fileReadData(val path: String, var data: Array<U8>, val size: I32) -> Bool {
+        var stream = FileStream { path = path, mode = "rb" };
+        if (!stream.open()) {
+            return false;
+        }
+        var n = size;
+        val sz = stream.size().toI32();
+        if (n > sz) {
+            n = sz;
+        }
+        data = stream.read(n);
+        stream.close();
+        return true;
+    }
+
+    export func fileWriteText(val path: String, var content: String) -> Bool {
+        var stream = FileStream { path = path, mode = "w" };
+        if (!stream.open()) {
+            return false;
+        }
+        stream.write(stringToBytes(content));
+        stream.close();
+        return true;
+    }
+
+    export func fileWriteData(val path: String, var data: Array<U8>, val size: I32) -> Bool {
+        var stream = FileStream { path = path, mode = "wb" };
+        if (!stream.open()) {
+            return false;
+        }
+        var n = size;
+        val have = data.count();
+        if (n > have) {
+            n = have;
+        }
+        var slice: Array<U8> = Array<U8>{ };
+        var i: I32 = 0;
+        while (i < n) {
+            slice.push(data[i]);
+            i = i + 1;
+        }
+        stream.write(slice);
+        stream.close();
+        return true;
+    }
+
+    export func fileExists(val path: String) -> Bool {
+        return ioFileExists(path) != 0;
+    }
+    export func fileIsFile(val path: String) -> Bool {
+        return ioFileIsFile(path) != 0;
+    }
+    export func fileIsFolder(val path: String) -> Bool {
+        return ioFileIsFolder(path) != 0;
+    }
+
+    export struct FileInfo {
+        var name: String = "";
+        var size: U64 = 0;
+        var isFile: Bool = false;
+        var isHidden: Bool = false;
+        var atime: I64 = 0;
+        var mtime: I64 = 0;
+        var ctime: I64 = 0;
+    }
+
+    export proc FileInfoPredicate(val info: FileInfo) -> Bool;
+    export proc FileNamePredicate(val name: String) -> Bool;
+
+    export func fileListFileInfosWhere(val path: String, val pred: FileInfoPredicate) -> Array<FileInfo> {
+        var out: Array<FileInfo> = Array<FileInfo>{ };
+        val list = ioInfoListOpen(path);
+        val n = ioInfoListCount(list);
+        var i: I32 = 0;
+        while (i < n) {
+            var info = FileInfo {
+                name = ioInfoListName(list, i),
+                size = ioInfoListSize(list, i),
+                isFile = ioInfoListIsFile(list, i) != 0,
+                isHidden = ioInfoListIsHidden(list, i) != 0,
+                atime = ioInfoListAtime(list, i),
+                mtime = ioInfoListMtime(list, i),
+                ctime = ioInfoListCtime(list, i)
+            };
+            if (pred(info)) {
+                out.push(info);
+            }
+            i = i + 1;
+        }
+        ioInfoListClose(list);
+        return out;
+    }
+
+    export func fileListFileInfos(val path: String) -> Array<FileInfo> {
+        return fileListFileInfosWhere(path, func(val info: FileInfo) -> Bool { return true; });
+    }
+
+    func collectNames(val list: I64, val pred: FileNamePredicate) -> Array<String> {
+        var out: Array<String> = Array<String>{ };
+        val n = ioNameListCount(list);
+        var i: I32 = 0;
+        while (i < n) {
+            val name = ioNameListAt(list, i);
+            if (pred(name)) {
+                out.push(name);
+            }
+            i = i + 1;
+        }
+        ioNameListClose(list);
+        return out;
+    }
+
+    export func fileListFileNamesWhere(val path: String, val pred: FileNamePredicate) -> Array<String> {
+        return collectNames(ioNameListOpen(path), pred);
+    }
+    export func fileListFileNames(val path: String) -> Array<String> {
+        return fileListFileNamesWhere(path, func(val name: String) -> Bool { return true; });
+    }
+    export func fileListFolderNamesWhere(val path: String, val pred: FileNamePredicate) -> Array<String> {
+        return collectNames(ioFolderListOpen(path), pred);
+    }
+    export func fileListFolderNames(val path: String) -> Array<String> {
+        return fileListFolderNamesWhere(path, func(val name: String) -> Bool { return true; });
+    }
+
+    func asciiLower(val c: U8) -> U8 {
+        if (c >= 65 && c <= 90) {
+            return c + 32;
+        }
+        return c;
+    }
+
+    func globMatchAt(val name: String, val ni: I32, val pat: String, val pi: I32) -> Bool {
+        val nn = name.count();
+        val pn = pat.count();
+        if (pi >= pn) {
+            return ni >= nn;
+        }
+        val pc = pat.at(pi);
+        if (pc == 42) {
+            var k = ni;
+            while (k <= nn) {
+                if (globMatchAt(name, k, pat, pi + 1)) {
+                    return true;
+                }
+                k = k + 1;
+            }
+            return false;
+        }
+        if (ni >= nn) {
+            return false;
+        }
+        val nc = name.at(ni);
+        if (pc == 63) {
+            return globMatchAt(name, ni + 1, pat, pi + 1);
+        }
+        if (asciiLower(pc) == asciiLower(nc)) {
+            return globMatchAt(name, ni + 1, pat, pi + 1);
+        }
+        return false;
+    }
+
+    export func fileGlob(val path: String, val pattern: String) -> Array<FileInfo> {
+        var out: Array<FileInfo> = Array<FileInfo>{ };
+        val list = ioInfoListOpen(path);
+        val n = ioInfoListCount(list);
+        var i: I32 = 0;
+        while (i < n) {
+            var info = FileInfo {
+                name = ioInfoListName(list, i),
+                size = ioInfoListSize(list, i),
+                isFile = ioInfoListIsFile(list, i) != 0,
+                isHidden = ioInfoListIsHidden(list, i) != 0,
+                atime = ioInfoListAtime(list, i),
+                mtime = ioInfoListMtime(list, i),
+                ctime = ioInfoListCtime(list, i)
+            };
+            if (globMatchAt(info.name, 0, pattern, 0)) {
+                out.push(info);
+            }
+            i = i + 1;
+        }
+        ioInfoListClose(list);
+        return out;
+    }
+
+    func lastPathSeparator(val path: String) -> I32 {
+        var last: I32 = 0 - 1;
+        var i: I32 = 0;
+        val n = path.count();
+        while (i < n) {
+            val c = path.at(i);
+            if (c == 47 || c == 92) {
+                last = i;
+            }
+            i = i + 1;
+        }
+        return last;
+    }
+
+    export func fileAbsolutePath(val path: String) -> String {
+        return ioFileAbsolutePath(path);
+    }
+
+    export func fileBasePath(val path: String) -> String {
+        val index = lastPathSeparator(path);
+        if (index < 0) {
+            return "./";
+        }
+        return path.slice(0, index);
+    }
+
+    export func fileNameOf(val path: String) -> String {
+        val index = lastPathSeparator(path);
+        if (index < 0) {
+            return path;
+        }
+        return path.slice(index + 1, path.count() - (index + 1));
+    }
+
+    export func fileNameWithoutExtension(val path: String) -> String {
+        val name = fileNameOf(path);
+        var dot: I32 = 0 - 1;
+        var i: I32 = 0;
+        val n = name.count();
+        while (i < n) {
+            if (name.at(i) == 46) {
+                dot = i;
+            }
+            i = i + 1;
+        }
+        if (dot < 0) {
+            return name;
+        }
+        return name.slice(0, dot);
+    }
+
+    export func fileExtension(val path: String) -> String {
+        val name = fileNameOf(path);
+        var dot: I32 = 0 - 1;
+        var i: I32 = 0;
+        val n = name.count();
+        while (i < n) {
+            if (name.at(i) == 46) {
+                dot = i;
+            }
+            i = i + 1;
+        }
+        if (dot < 0) {
+            return "";
+        }
+        return name.slice(dot, n - dot);
+    }
+
+    export func fileCombinePath(val path1: String, val path2: String) -> String {
+        if (path1.count() == 0) { return path2; }
+        if (path2.count() == 0) { return path1; }
+        val end = path1.at(path1.count() - 1);
+        if (end == 47 || end == 92) {
+            return path1.concat(path2);
+        }
+        return path1.concat("/").concat(path2);
+    }
+
+    export func fileEnsureDir(val path: String) -> Bool {
+        if (path.count() == 0) {
+            return false;
+        }
+        if (fileIsFolder(path)) {
+            return true;
+        }
+        val parent = fileBasePath(path);
+        if (parent.count() != 0 && parent != path) {
+            if (!fileIsFolder(parent) && !fileEnsureDir(parent)) {
+                return false;
+            }
+        }
+        return ioFileMkdir(path) != 0;
+    }
+};

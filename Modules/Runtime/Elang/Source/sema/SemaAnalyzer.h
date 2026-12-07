@@ -4,6 +4,7 @@
 #include "SemaHeader.h"
 #include "SemaModule.h"
 #include "SemaBuiltins.h"
+#include <map>
 
 namespace eokas
 {
@@ -92,6 +93,10 @@ namespace eokas
         bool expectBool(SemaExpr* expr, const String& context);
         bool isSchemaType(SemaType* t) const;
         SemaType* substituteType(SemaType* t, const std::map<String, SemaType*>& binding);
+        // Match paramType (may contain T) against argType; write T -> concrete into binding.
+        bool inferGenericBinding(SemaType* paramType, SemaType* argType, std::map<String, SemaType*>& binding);
+        bool hasDefaultValue(SemaType* t);
+        void markKernelIntrinsic(SemaFunc* func);
         // Whether `from` may flow into type `to`, including numeric literal width
         // flexibility (AST literals carry no explicit I/U/F width).
         bool couldCastTo(SemaExpr* from, SemaType* to);
@@ -108,6 +113,8 @@ namespace eokas
         SemaDecl* pushToplevel(SemaDeclKind kind);
         SemaTypeFunc* makeFuncType(SemaType* ret, const std::vector<SemaType*>& params);
         SemaType* builtinMemberType(SemaTypeHandle* handle, const String& key);
+        SemaType* stringMemberType(const String& key);
+        SemaType* primitiveMemberType(SemaType* type, const String& key);
 
     private:
         SemaProgram* program;

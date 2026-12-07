@@ -1,0 +1,38 @@
+module eokas.samples.satisfies {
+    // Satisfies / Constrains: struct T : S, schema C : B, T: S, schema value types.
+    // Refinement is forbidden: add(rhs: Vec2) -> Vec2 would not satisfy Number.
+    schema Number {
+        func add(val rhs: Number) -> Number;
+    }
+
+    schema Countable : Number {
+        func count() -> I32;
+    }
+
+    struct SatVec2 : Number {
+        var x: F32 = 0.0f;
+        var y: F32 = 0.0f;
+        func add(val rhs: Number) -> Number {
+            return SatVec2 { x = this.x, y = this.y };
+        }
+    }
+
+    struct Holder<T: Number> {
+        var inner: T;
+        var tagged: Number;
+    }
+
+    export func runSchema() -> I32 {
+        var n: Number = SatVec2 { x = 1.0f, y = 2.0f };
+        n = SatVec2 { x = 0.0f, y = 0.0f };
+        var other: Number = SatVec2 { x = 3.0f, y = 4.0f };
+        n = n.add(other);
+        var h: Holder<SatVec2> = Holder<SatVec2> {
+            inner = SatVec2 { x = 1.0f, y = 2.0f },
+            tagged = SatVec2 { x = 3.0f, y = 4.0f }
+        };
+        n = h.inner;
+        n = h.tagged;
+        return 0;
+    }
+};

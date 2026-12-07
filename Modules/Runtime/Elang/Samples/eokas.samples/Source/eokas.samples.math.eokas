@@ -1,0 +1,302 @@
+module eokas.samples.math {
+    import eokas.math;
+    import eokas.math.vector;
+    import eokas.math.matrix;
+    import eokas.math.quat;
+    import eokas.math.geometry;
+
+    func almostEq(val a: F32, val b: F32) -> Bool {
+        val d = a - b;
+        return abs(d) <= 0.001f;
+    }
+
+    func testScalar() -> I32 {
+        if (!almostEq(min(3.0f, 7.0f), 3.0f)) {
+            return 101;
+        }
+        if (!almostEq(max(3.0f, 7.0f), 7.0f)) {
+            return 102;
+        }
+        if (!almostEq(clamp(5.0f, 0.0f, 3.0f), 3.0f)) {
+            return 103;
+        }
+        if (!almostEq(clamp(-1.0f, 0.0f, 3.0f), 0.0f)) {
+            return 104;
+        }
+        if (!almostEq(lerp(0.0f, 10.0f, 0.25f), 2.5f)) {
+            return 105;
+        }
+        if (!almostEq(sqrt(25.0f), 5.0f)) {
+            return 106;
+        }
+        if (!almostEq(sin(0.0f), 0.0f)) {
+            return 107;
+        }
+        if (!almostEq(cos(0.0f), 1.0f)) {
+            return 108;
+        }
+        if (!almostEq(cos(PI), -1.0f)) {
+            return 109;
+        }
+        if (!almostEq(radianToAngle(PI), 180.0f)) {
+            return 110;
+        }
+        if (!almostEq(angleToRadian(180.0f), PI)) {
+            return 111;
+        }
+        if (!almostEq(abs(-4.0f), 4.0f)) {
+            return 112;
+        }
+        if (!almostEq(tan(0.0f), 0.0f)) {
+            return 113;
+        }
+        if (!almostEq(sin(PI), 0.0f)) {
+            return 114;
+        }
+        if (!almostEq(sin(PI_DIV_2), 1.0f)) {
+            return 115;
+        }
+        return 0;
+    }
+
+    func testVec2() -> I32 {
+        var a = Vector2 { x = 3.0f, y = 4.0f };
+        if (!almostEq(a.sqrmagnitude(), 25.0f)) {
+            return 201;
+        }
+        if (!almostEq(a.magnitude(), 5.0f)) {
+            return 202;
+        }
+        var s = Vector2 { x = 1.0f, y = 2.0f }.add(Vector2 { x = 3.0f, y = 4.0f });
+        if (!s.equals(Vector2 { x = 4.0f, y = 6.0f })) {
+            return 203;
+        }
+        var d = Vector2 { x = 4.0f, y = 6.0f }.sub(Vector2 { x = 1.0f, y = 2.0f });
+        if (!d.equals(Vector2 { x = 3.0f, y = 4.0f })) {
+            return 204;
+        }
+        var p = Vector2 { x = 2.0f, y = 3.0f }.mul(Vector2 { x = 4.0f, y = 5.0f });
+        if (!p.equals(Vector2 { x = 8.0f, y = 15.0f })) {
+            return 205;
+        }
+        if (!almostEq(vector2Dot(VECTOR2_RIGHT, VECTOR2_UP), 0.0f)) {
+            return 206;
+        }
+        if (!Vector2 { x = 1.0f, y = -2.0f }.neg().equals(Vector2 { x = -1.0f, y = 2.0f })) {
+            return 207;
+        }
+        if (!Vector2 { x = 1.0f, y = 2.0f }.scale(3.0f).equals(Vector2 { x = 3.0f, y = 6.0f })) {
+            return 208;
+        }
+        var n = a.normalized();
+        if (!almostEq(n.magnitude(), 1.0f)) {
+            return 209;
+        }
+        if (!Vector2 { }.equals(VECTOR2_ZERO)) {
+            return 210;
+        }
+        if (!Vector2 { x = 1.0f, y = 1.0f }.equals(VECTOR2_ONE)) {
+            return 211;
+        }
+        return 0;
+    }
+
+    func testVec3() -> I32 {
+        var crossed = vector3Cross(VECTOR3_RIGHT, VECTOR3_UP);
+        if (!crossed.equals(VECTOR3_FORWARD)) {
+            return 301;
+        }
+        var s = Vector3 { x = 1.0f, y = 2.0f, z = 3.0f }.add(Vector3 { x = 4.0f, y = 5.0f, z = 6.0f });
+        if (!s.equals(Vector3 { x = 5.0f, y = 7.0f, z = 9.0f })) {
+            return 302;
+        }
+        var v = Vector3 { x = 0.0f, y = 3.0f, z = 4.0f };
+        if (!almostEq(v.magnitude(), 5.0f)) {
+            return 303;
+        }
+        if (!almostEq(vector3Dot(VECTOR3_RIGHT, VECTOR3_UP), 0.0f)) {
+            return 304;
+        }
+        var n = v.normalized();
+        if (!almostEq(n.magnitude(), 1.0f)) {
+            return 305;
+        }
+        if (!Vector3 { x = 1.0f, y = 1.0f, z = 1.0f }.equals(VECTOR3_ONE)) {
+            return 306;
+        }
+        return 0;
+    }
+
+    func testVec4() -> I32 {
+        var s = Vector4 { x = 1.0f, y = 2.0f, z = 3.0f, w = 4.0f }.add(Vector4 { x = 4.0f, y = 3.0f, z = 2.0f, w = 1.0f });
+        if (!s.equals(Vector4 { x = 5.0f, y = 5.0f, z = 5.0f, w = 5.0f })) {
+            return 401;
+        }
+        if (!almostEq(vector4Dot(Vector4 { x = 1.0f, y = 0.0f, z = 0.0f, w = 0.0f }, Vector4 { x = 0.0f, y = 1.0f, z = 0.0f, w = 0.0f }), 0.0f)) {
+            return 402;
+        }
+        var v = Vector4 { x = 0.0f, y = 0.0f, z = 3.0f, w = 4.0f };
+        if (!almostEq(v.magnitude(), 5.0f)) {
+            return 403;
+        }
+        if (!Vector4 { x = 1.0f, y = 1.0f, z = 1.0f, w = 1.0f }.equals(VECTOR4_ONE)) {
+            return 404;
+        }
+        return 0;
+    }
+
+    func testMatrix() -> I32 {
+        var a2 = Matrix2 { m00 = 1.0f, m01 = 2.0f, m10 = 3.0f, m11 = 4.0f };
+        var b2 = Matrix2 { m00 = 5.0f, m01 = 6.0f, m10 = 7.0f, m11 = 8.0f };
+        if (!a2.mul(b2).equals(Matrix2 { m00 = 19.0f, m01 = 22.0f, m10 = 43.0f, m11 = 50.0f })) {
+            return 501;
+        }
+        var t2 = a2.transposed();
+        if (!t2.equals(Matrix2 { m00 = 1.0f, m01 = 3.0f, m10 = 2.0f, m11 = 4.0f })) {
+            return 502;
+        }
+        var d = Matrix2 { m00 = 4.0f, m01 = 0.0f, m10 = 0.0f, m11 = 2.0f };
+        if (!almostEq(d.determinant(), 8.0f)) {
+            return 503;
+        }
+        var inv2 = d.inverse();
+        if (!inv2.equals(Matrix2 { m00 = 0.25f, m01 = 0.0f, m10 = 0.0f, m11 = 0.5f })) {
+            return 504;
+        }
+        if (!d.mul(inv2).equals(MATRIX2_IDENTITY)) {
+            return 505;
+        }
+
+        var a3 = Matrix3 {
+            m00 = 1.0f, m01 = 2.0f, m02 = 0.0f,
+            m10 = 0.0f, m11 = 1.0f, m12 = 0.0f,
+            m20 = 0.0f, m21 = 0.0f, m22 = 1.0f
+        };
+        var ones3 = Matrix3 {
+            m00 = 1.0f, m01 = 1.0f, m02 = 1.0f,
+            m10 = 1.0f, m11 = 1.0f, m12 = 1.0f,
+            m20 = 1.0f, m21 = 1.0f, m22 = 1.0f
+        };
+        if (!a3.mul(ones3).equals(a3)) {
+            return 506;
+        }
+        var t3 = a3.transposed();
+        if (!almostEq(t3.m01, 0.0f) || !almostEq(t3.m10, 2.0f)) {
+            return 507;
+        }
+        var inv3 = a3.inverse();
+        if (!matrix3Transform(a3, inv3).equals(MATRIX3_IDENTITY)) {
+            return 508;
+        }
+
+        var p = Vector4 { x = 1.0f, y = 2.0f, z = 3.0f, w = 1.0f };
+        var idp = matrix4TransformVec(p, MATRIX4_IDENTITY);
+        if (!idp.equals(p)) {
+            return 509;
+        }
+        var tr = matrix4Translate(Vector3 { x = 10.0f, y = 20.0f, z = 30.0f });
+        var tp = matrix4TransformVec(p, tr);
+        if (!almostEq(tp.x, 11.0f) || !almostEq(tp.y, 22.0f) || !almostEq(tp.z, 33.0f) || !almostEq(tp.w, 1.0f)) {
+            return 510;
+        }
+        var sc = matrix4Scale(Vector3 { x = 2.0f, y = 3.0f, z = 4.0f });
+        var sp = matrix4TransformVec(Vector4 { x = 1.0f, y = 1.0f, z = 1.0f, w = 1.0f }, sc);
+        if (!almostEq(sp.x, 2.0f) || !almostEq(sp.y, 3.0f) || !almostEq(sp.z, 4.0f)) {
+            return 511;
+        }
+        return 0;
+    }
+
+    func testQuat() -> I32 {
+        if (!almostEq(QUATERNION_IDENTITY.x, 0.0f) || !almostEq(QUATERNION_IDENTITY.y, 0.0f) || !almostEq(QUATERNION_IDENTITY.z, 0.0f) || !almostEq(QUATERNION_IDENTITY.w, 1.0f)) {
+            return 601;
+        }
+        var ident = QUATERNION_IDENTITY;
+        var c = ident.conjugate();
+        if (!c.equals(QUATERNION_IDENTITY)) {
+            return 602;
+        }
+        var q = quaternionRotateAxisAngle(VECTOR3_FORWARD, 90.0f);
+        if (!almostEq(q.z, sin(angleToRadian(45.0f))) || !almostEq(q.w, cos(angleToRadian(45.0f)))) {
+            return 603;
+        }
+        var qid = q.mul(ident);
+        if (!qid.equals(q)) {
+            return 604;
+        }
+        val mag = q.magnitude();
+        if (!almostEq(mag, 1.0f)) {
+            return 605;
+        }
+        var ex = quaternionRotateEulerAngles(90.0f, 0.0f, 0.0f);
+        var ax = quaternionRotateAxisAngle(VECTOR3_RIGHT, 90.0f);
+        if (!ex.equals(ax)) {
+            return 606;
+        }
+        var between = quaternionRotateBetweenVec(VECTOR3_RIGHT, VECTOR3_UP);
+        if (!between.equals(q)) {
+            return 607;
+        }
+        var rel = quaternionRotateBetweenQuat(ident, q);
+        if (!rel.equals(q)) {
+            return 608;
+        }
+        var same = quaternionRotateBetweenQuat(q, q);
+        if (!same.equals(ident)) {
+            return 609;
+        }
+        return 0;
+    }
+
+    func testGeometry() -> I32 {
+        var r = Rect { origin = Vector2 { }, size = Vector2 { x = 10.0f, y = 10.0f } };
+        if (!r.contains(Vector2 { x = 5.0f, y = 5.0f })) {
+            return 701;
+        }
+        if (r.contains(Vector2 { x = 11.0f, y = 5.0f })) {
+            return 702;
+        }
+        var sph = Sphere { origin = Vector3 { }, radius = 2.0f };
+        if (!sph.include(Vector3 { x = 1.0f, y = 0.0f, z = 0.0f })) {
+            return 703;
+        }
+        var ray = Ray { origin = Vector3 { z = -5.0f }, direction = VECTOR3_FORWARD };
+        var plane = Plane { normal = VECTOR3_FORWARD, distance = 0.0f };
+        if (!intersectsRayPlane(ray, plane)) {
+            return 704;
+        }
+        return 0;
+    }
+
+    export func runMath() -> I32 {
+        val s = testScalar();
+        if (s != 0) {
+            return s;
+        }
+        val v2 = testVec2();
+        if (v2 != 0) {
+            return v2;
+        }
+        val v3 = testVec3();
+        if (v3 != 0) {
+            return v3;
+        }
+        val v4 = testVec4();
+        if (v4 != 0) {
+            return v4;
+        }
+        val m = testMatrix();
+        if (m != 0) {
+            return m;
+        }
+        val q = testQuat();
+        if (q != 0) {
+            return q;
+        }
+        val g = testGeometry();
+        if (g != 0) {
+            return g;
+        }
+        return 0;
+    }
+};

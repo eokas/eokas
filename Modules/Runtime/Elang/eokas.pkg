@@ -1,12 +1,11 @@
 {
-  "package": {
-    "name": "Elang",
-    "version": "1.0.0",
-    "lang": "C++@17",
-    "description": "Eokas language compiler"
+  "name": "elang",
+  "version": "1.0.0",
+  "description": "Eokas language compiler",
+  "native": {
+    "engine": "cxx@17",
+    "modules": {}
   },
-  "modules": [],
-  "cModules": {},
   "dependencies": {
     "eokas.base": { "path": "../Base" }
   },

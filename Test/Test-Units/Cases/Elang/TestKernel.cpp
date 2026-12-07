@@ -1,0 +1,56 @@
+#include "ElangTestUtil.h"
+
+using namespace eokas;
+using namespace eokas::elang_test;
+
+// Spec: 标准库模块 eokas.kernel — make/drop 须显式 import；类型实参与默认初值。
+EOKAS_TEST_CASE(specKernelMakeDrop) {
+    const char* demo =
+        "module demo {\n"
+        "  import eokas.kernel;\n"
+        "  func f() -> I32 {\n"
+        "    val h = make<I64>(3);\n"
+        "    val rb: Ref<I64> = h.at(1);\n"
+        "    h.insert(0, 9);\n"
+        "    h.remove(3);\n"
+        "    h.remove(2);\n"
+        "    drop(h);\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n";
+    WithKernel run;
+    EOKAS_EXPECT(run.compileDemo(demo));
+    String source = run.codegen();
+    EOKAS_EXPECT(source.contains("eokas_heap<"));
+    EOKAS_EXPECT(source.contains("eokas_ref<"));
+    EOKAS_EXPECT(source.contains("eokas_heap_make<"));
+    EOKAS_EXPECT(source.contains("eokas_heap_at("));
+    EOKAS_EXPECT(source.contains("eokas_heap_insert("));
+    EOKAS_EXPECT(source.contains("eokas_heap_remove("));
+    EOKAS_EXPECT(source.contains("eokas_heap_drop("));
+    EOKAS_EXPECT(source.contains("!heap->alive"));
+    EOKAS_EXPECT(!source.contains("&h.ctrl->slots"));
+    return 0;
+}
+
+EOKAS_TEST_CASE(specKernelMakeRequiresTypeArg) {
+    EOKAS_EXPECT(WithKernel().demoHasError(
+        "module demo {\n"
+        "  import eokas.kernel;\n"
+        "  func f() -> I32 { val h = make(3); drop(h); return 0; }\n"
+        "};\n"));
+    EOKAS_EXPECT(WithKernel().demoHasError(
+        "module demo {\n"
+        "  import eokas.kernel;\n"
+        "  func f() -> I32 { val h = make<Heap<I32>>(1); drop(h); return 0; }\n"
+        "};\n"));
+    return 0;
+}
+
+EOKAS_TEST_CASE(specKernelNotImplicit) {
+    EOKAS_EXPECT(semaFail(
+        "module demo {\n"
+        "  func f() -> I32 { return make<I64>(1).count(); }\n"
+        "};\n"));
+    return 0;
+}

@@ -27,6 +27,7 @@ namespace eokas
         ENUM,           // nominal enumeration
         SCHEMA,         // 契约: value type whose payload Satisfies the schema
         ARRAY,          // built-in Array<T>
+        HEAP,           // built-in Heap<T>
         REF,            // built-in Ref<T>
         GENERIC_PARAM,  // a type parameter (T) inside a generic definition
         ERROR_TYPE,     // error-recovery placeholder
@@ -63,6 +64,20 @@ namespace eokas
     enum class SemaScopeKind
     {
         MODULE, FUNCTION, BLOCK, STRUCT,
+    };
+
+    // C / C++ header origin of a native String parameter or return.
+    // Eokas type is always String; lowering follows this origin.
+    enum class SemaCxxOrigin
+    {
+        NONE,
+        CONST_CHAR_PTR,
+        STD_STRING,
+        CONST_STD_STRING,
+        CONST_STD_STRING_REF,
+        C_PTR,          // T* mapped to Ref<T>
+        C_CONST_PTR,    // const T* mapped to Ref<T>
+        VOID_PTR,       // void* mapped to Ref<U8>
     };
 
     enum class SemaDiagnosticLevel

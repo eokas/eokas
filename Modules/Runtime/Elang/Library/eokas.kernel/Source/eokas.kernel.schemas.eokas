@@ -1,0 +1,60 @@
+module eokas.kernel {
+    export schema Add<T> {
+        func add(val rhs: T) -> T;
+    }
+
+    export schema Sub<T> {
+        func sub(val rhs: T) -> T;
+    }
+
+    export schema Mul<T> {
+        func mul(val rhs: T) -> T;
+    }
+
+    export schema Div<T> {
+        func div(val rhs: T) -> T;
+    }
+
+    export schema Mod<T> {
+        func mod(val rhs: T) -> T;
+    }
+
+    export schema Neg<T> {
+        func neg() -> T;
+    }
+
+    export schema Equals<T> {
+        func equals(val rhs: T) -> Bool;
+    }
+
+    export schema Compare<T> {
+        func compare(val rhs: T) -> I32;
+    }
+
+    export schema Assign<T> {
+        func assign(val rhs: T) -> void;
+    }
+
+    export schema Predicate<T> {
+        func and(val rhs: T) -> T;
+        func or(val rhs: T) -> T;
+        func not() -> T;
+    }
+
+    export schema BitOp<T> {
+        func bitAnd(val rhs: T) -> T;
+        func bitOr(val rhs: T) -> T;
+        func bitXor(val rhs: T) -> T;
+        func bitShl(val rhs: T) -> T;
+        func bitShr(val rhs: T) -> T;
+        func bitFlip() -> T;
+    }
+
+    export schema IndexOp<Index, Item> {
+        func index(val i: Index) -> Item;
+    }
+
+    export schema Enumerable<T, C> {
+        func count() -> I32;
+    }
+};

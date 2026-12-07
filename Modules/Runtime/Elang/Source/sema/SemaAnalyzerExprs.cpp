@@ -226,9 +226,37 @@ namespace eokas
             {
                 for (size_t i = 0; i < ft->params.size() && i < out->args.size(); i++)
                 {
-                    SemaType* p = ft->params[i];
-                    if (p != nullptr && p->isGenericParam() && binding.find(p->getName()) == binding.end())
-                        binding[p->getName()] = out->args[i]->type;
+                    if (out->args[i] != nullptr)
+                        this->inferGenericBinding(ft->params[i], out->args[i]->type, binding);
+                }
+            }
+
+            for (const auto& tp : ft->typeParams)
+            {
+                if (binding.find(tp) == binding.end())
+                {
+                    module->diagnostics().error("call",
+                        "cannot infer type argument for '%s'.", tp.cstr());
+                    out->type = registry->typeError();
+                    return out;
+                }
+            }
+
+            if (out->callee->kind == SemaExprKind::SYMBOL_REF)
+            {
+                auto* sr = static_cast<SemaExprSymbolRef*>(out->callee);
+                if (sr->symbol != nullptr && sr->symbol->func != nullptr
+                    && sr->symbol->func->isIntrinsic && sr->name == "make")
+                {
+                    auto it = binding.find("T");
+                    if (it != binding.end() && !this->hasDefaultValue(it->second))
+                    {
+                        module->diagnostics().error("call",
+                            "make<%s> requires a type with a default value.",
+                            SemaTypeRegistry::describe(it->second).cstr());
+                        out->type = registry->typeError();
+                        return out;
+                    }
                 }
             }
 
@@ -514,7 +542,7 @@ namespace eokas
                 }
             }
         }
-        else if (objType->isArray() || objType->isRef())
+        else if (objType->isArray() || objType->isHeap() || objType->isRef())
         {
             auto* handle = static_cast<SemaTypeHandle*>(objType);
             SemaType* api = this->builtinMemberType(handle, node->key);
@@ -524,6 +552,30 @@ namespace eokas
             {
                 module->diagnostics().error(node->key, "%s has no member '%s'.",
                     handle->getName().cstr(), node->key.cstr());
+                out->type = registry->typeError();
+            }
+        }
+        else if (objType->isString())
+        {
+            SemaType* api = this->stringMemberType(node->key);
+            if (api != nullptr)
+                out->type = api;
+            else
+            {
+                module->diagnostics().error(node->key, "type 'String' has no member '%s'.",
+                    node->key.cstr());
+                out->type = registry->typeError();
+            }
+        }
+        else if (objType->isInteger() || objType->isFloat())
+        {
+            SemaType* api = this->primitiveMemberType(objType, node->key);
+            if (api != nullptr)
+                out->type = api;
+            else
+            {
+                module->diagnostics().error(node->key, "type '%s' has no member '%s'.",
+                    SemaTypeRegistry::describe(objType).cstr(), node->key.cstr());
                 out->type = registry->typeError();
             }
         }

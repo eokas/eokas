@@ -1,0 +1,319 @@
+module eokas.math.vector {
+    import eokas.math;
+
+    export struct Vector2 : Add<Vector2>, Sub<Vector2>, Mul<Vector2>, Neg<Vector2>, Equals<Vector2> {
+        var x: F32 = 0.0f;
+        var y: F32 = 0.0f;
+
+        func neg() -> Vector2 {
+            return Vector2 { x = 0.0f - this.x, y = 0.0f - this.y };
+        }
+
+        func add(val rhs: Vector2) -> Vector2 {
+            return Vector2 { x = this.x + rhs.x, y = this.y + rhs.y };
+        }
+
+        func sub(val rhs: Vector2) -> Vector2 {
+            return Vector2 { x = this.x - rhs.x, y = this.y - rhs.y };
+        }
+
+        func mul(val rhs: Vector2) -> Vector2 {
+            return Vector2 { x = this.x * rhs.x, y = this.y * rhs.y };
+        }
+
+        func scale(val t: F32) -> Vector2 {
+            return Vector2 { x = this.x * t, y = this.y * t };
+        }
+
+        func equals(val rhs: Vector2) -> Bool {
+            return abs(this.x - rhs.x) <= EPSILON_6 && abs(this.y - rhs.y) <= EPSILON_6;
+        }
+
+        func sqrmagnitude() -> F32 {
+            return this.x * this.x + this.y * this.y;
+        }
+
+        func magnitude() -> F32 {
+            return sqrt(this.x * this.x + this.y * this.y);
+        }
+
+        func normalized() -> Vector2 {
+            var len = sqrt(this.x * this.x + this.y * this.y);
+            if (abs(len) <= EPSILON_6) {
+                len = EPSILON_4;
+            }
+            return Vector2 { x = this.x / len, y = this.y / len };
+        }
+
+        func normalize() -> Vector2 {
+            var len = sqrt(this.x * this.x + this.y * this.y);
+            if (abs(len) <= EPSILON_6) {
+                len = EPSILON_4;
+            }
+            this.x = this.x / len;
+            this.y = this.y / len;
+            return this;
+        }
+    }
+
+    export struct Vector3 : Add<Vector3>, Sub<Vector3>, Mul<Vector3>, Neg<Vector3>, Equals<Vector3> {
+        var x: F32 = 0.0f;
+        var y: F32 = 0.0f;
+        var z: F32 = 0.0f;
+
+        func neg() -> Vector3 {
+            return Vector3 { x = 0.0f - this.x, y = 0.0f - this.y, z = 0.0f - this.z };
+        }
+
+        func add(val rhs: Vector3) -> Vector3 {
+            return Vector3 { x = this.x + rhs.x, y = this.y + rhs.y, z = this.z + rhs.z };
+        }
+
+        func sub(val rhs: Vector3) -> Vector3 {
+            return Vector3 { x = this.x - rhs.x, y = this.y - rhs.y, z = this.z - rhs.z };
+        }
+
+        func mul(val rhs: Vector3) -> Vector3 {
+            return Vector3 { x = this.x * rhs.x, y = this.y * rhs.y, z = this.z * rhs.z };
+        }
+
+        func scale(val t: F32) -> Vector3 {
+            return Vector3 { x = this.x * t, y = this.y * t, z = this.z * t };
+        }
+
+        func equals(val rhs: Vector3) -> Bool {
+            return abs(this.x - rhs.x) <= EPSILON_6 && abs(this.y - rhs.y) <= EPSILON_6 && abs(this.z - rhs.z) <= EPSILON_6;
+        }
+
+        func sqrmagnitude() -> F32 {
+            return this.x * this.x + this.y * this.y + this.z * this.z;
+        }
+
+        func magnitude() -> F32 {
+            return sqrt(this.x * this.x + this.y * this.y + this.z * this.z);
+        }
+
+        func normalized() -> Vector3 {
+            var len = sqrt(this.x * this.x + this.y * this.y + this.z * this.z);
+            if (abs(len) <= EPSILON_6) {
+                len = EPSILON_4;
+            }
+            return Vector3 { x = this.x / len, y = this.y / len, z = this.z / len };
+        }
+
+        func normalize() -> Vector3 {
+            var len = sqrt(this.x * this.x + this.y * this.y + this.z * this.z);
+            if (abs(len) <= EPSILON_6) {
+                len = EPSILON_4;
+            }
+            this.x = this.x / len;
+            this.y = this.y / len;
+            this.z = this.z / len;
+            return this;
+        }
+    }
+
+    export struct Vector4 : Add<Vector4>, Sub<Vector4>, Mul<Vector4>, Neg<Vector4>, Equals<Vector4> {
+        var x: F32 = 0.0f;
+        var y: F32 = 0.0f;
+        var z: F32 = 0.0f;
+        var w: F32 = 0.0f;
+
+        func neg() -> Vector4 {
+            return Vector4 { x = 0.0f - this.x, y = 0.0f - this.y, z = 0.0f - this.z, w = 0.0f - this.w };
+        }
+
+        func add(val rhs: Vector4) -> Vector4 {
+            return Vector4 { x = this.x + rhs.x, y = this.y + rhs.y, z = this.z + rhs.z, w = this.w + rhs.w };
+        }
+
+        func sub(val rhs: Vector4) -> Vector4 {
+            return Vector4 { x = this.x - rhs.x, y = this.y - rhs.y, z = this.z - rhs.z, w = this.w - rhs.w };
+        }
+
+        func mul(val rhs: Vector4) -> Vector4 {
+            return Vector4 { x = this.x * rhs.x, y = this.y * rhs.y, z = this.z * rhs.z, w = this.w * rhs.w };
+        }
+
+        func scale(val t: F32) -> Vector4 {
+            return Vector4 { x = this.x * t, y = this.y * t, z = this.z * t, w = this.w * t };
+        }
+
+        func equals(val rhs: Vector4) -> Bool {
+            return abs(this.x - rhs.x) <= EPSILON_6 && abs(this.y - rhs.y) <= EPSILON_6 && abs(this.z - rhs.z) <= EPSILON_6 && abs(this.w - rhs.w) <= EPSILON_6;
+        }
+
+        func sqrmagnitude() -> F32 {
+            return this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w;
+        }
+
+        func magnitude() -> F32 {
+            return sqrt(this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w);
+        }
+
+        func normalized() -> Vector4 {
+            var len = sqrt(this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w);
+            if (abs(len) <= EPSILON_6) {
+                len = EPSILON_4;
+            }
+            return Vector4 { x = this.x / len, y = this.y / len, z = this.z / len, w = this.w / len };
+        }
+
+        func normalize() -> Vector4 {
+            var len = sqrt(this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w);
+            if (abs(len) <= EPSILON_6) {
+                len = EPSILON_4;
+            }
+            this.x = this.x / len;
+            this.y = this.y / len;
+            this.z = this.z / len;
+            this.w = this.w / len;
+            return this;
+        }
+    }
+
+    export val VECTOR2_ZERO: Vector2 = Vector2 { };
+    export val VECTOR2_ONE: Vector2 = Vector2 { x = 1.0f, y = 1.0f };
+    export val VECTOR2_UP: Vector2 = Vector2 { x = 0.0f, y = 1.0f };
+    export val VECTOR2_DOWN: Vector2 = Vector2 { x = 0.0f, y = -1.0f };
+    export val VECTOR2_RIGHT: Vector2 = Vector2 { x = 1.0f, y = 0.0f };
+    export val VECTOR2_LEFT: Vector2 = Vector2 { x = -1.0f, y = 0.0f };
+
+    export val VECTOR3_ZERO: Vector3 = Vector3 { };
+    export val VECTOR3_ONE: Vector3 = Vector3 { x = 1.0f, y = 1.0f, z = 1.0f };
+    export val VECTOR3_UP: Vector3 = Vector3 { x = 0.0f, y = 1.0f, z = 0.0f };
+    export val VECTOR3_DOWN: Vector3 = Vector3 { x = 0.0f, y = -1.0f, z = 0.0f };
+    export val VECTOR3_RIGHT: Vector3 = Vector3 { x = 1.0f, y = 0.0f, z = 0.0f };
+    export val VECTOR3_LEFT: Vector3 = Vector3 { x = -1.0f, y = 0.0f, z = 0.0f };
+    export val VECTOR3_FORWARD: Vector3 = Vector3 { x = 0.0f, y = 0.0f, z = 1.0f };
+    export val VECTOR3_BACK: Vector3 = Vector3 { x = 0.0f, y = 0.0f, z = -1.0f };
+
+    export val VECTOR4_ZERO: Vector4 = Vector4 { };
+    export val VECTOR4_ONE: Vector4 = Vector4 { x = 1.0f, y = 1.0f, z = 1.0f, w = 1.0f };
+
+    export func vector2Random(val scale: F32) -> Vector2 {
+        val angle = random() * PI_MUL_2;
+        return Vector2 { x = cos(angle) * scale, y = sin(angle) * scale };
+    }
+
+    export func vector2Dot(val v1: Vector2, val v2: Vector2) -> F32 {
+        return v1.x * v2.x + v1.y * v2.y;
+    }
+
+    export func vector2CosA(val v1: Vector2, val v2: Vector2) -> F32 {
+        return vector2Dot(v1, v2) / (v1.magnitude() * v2.magnitude());
+    }
+
+    export func vector2Radians(val v1: Vector2, val v2: Vector2) -> F32 {
+        return acos(vector2CosA(v1, v2));
+    }
+
+    export func vector2Angles(val v1: Vector2, val v2: Vector2) -> F32 {
+        return radianToAngle(vector2Radians(v1, v2));
+    }
+
+    export func vector3FromVector2(val v: Vector2) -> Vector3 {
+        return Vector3 { x = v.x, y = v.y, z = 1.0f };
+    }
+
+    export func vector3Random(val scale: F32) -> Vector3 {
+        val angle = random() * PI_MUL_2;
+        val z = -1.0f + random() * 2.0f;
+        val xyScale = sqrt(1.0f - z * z) * scale;
+        return Vector3 { x = cos(angle) * xyScale, y = sin(angle) * xyScale, z = z * scale };
+    }
+
+    export func vector3Cross(val v1: Vector3, val v2: Vector3) -> Vector3 {
+        return Vector3 {
+            x = v1.y * v2.z - v1.z * v2.y,
+            y = v1.z * v2.x - v1.x * v2.z,
+            z = v1.x * v2.y - v1.y * v2.x
+        };
+    }
+
+    export func vector3Dot(val v1: Vector3, val v2: Vector3) -> F32 {
+        return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
+    }
+
+    export func vector3CosA(val v1: Vector3, val v2: Vector3) -> F32 {
+        return vector3Dot(v1, v2) / (v1.magnitude() * v2.magnitude());
+    }
+
+    export func vector3Radians(val v1: Vector3, val v2: Vector3) -> F32 {
+        return acos(vector3CosA(v1, v2));
+    }
+
+    export func vector3Angles(val v1: Vector3, val v2: Vector3) -> F32 {
+        return radianToAngle(vector3Radians(v1, v2));
+    }
+
+    export func vector4FromVector3(val v: Vector3) -> Vector4 {
+        return Vector4 { x = v.x, y = v.y, z = v.z, w = 1.0f };
+    }
+
+    export func vector4Dot(val v1: Vector4, val v2: Vector4) -> F32 {
+        return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z + v1.w * v2.w;
+    }
+
+    export func betweenVector2(val x: Vector2, val a: Vector2, val b: Vector2) -> Bool {
+        return between(x.x, a.x, b.x) && between(x.y, a.y, b.y);
+    }
+
+    export func betweenVector3(val x: Vector3, val a: Vector3, val b: Vector3) -> Bool {
+        return between(x.x, a.x, b.x) && between(x.y, a.y, b.y) && between(x.z, a.z, b.z);
+    }
+
+    export func clampVector2(val x: Vector2, val a: Vector2, val b: Vector2) -> Vector2 {
+        return Vector2 { x = clamp(x.x, a.x, b.x), y = clamp(x.y, a.y, b.y) };
+    }
+
+    export func clampVector3(val x: Vector3, val a: Vector3, val b: Vector3) -> Vector3 {
+        return Vector3 { x = clamp(x.x, a.x, b.x), y = clamp(x.y, a.y, b.y), z = clamp(x.z, a.z, b.z) };
+    }
+
+    export func lerpVector2(val a: Vector2, val b: Vector2, val t: F32) -> Vector2 {
+        return Vector2 { x = lerp(a.x, b.x, t), y = lerp(a.y, b.y, t) };
+    }
+
+    export func lerpVector3(val a: Vector3, val b: Vector3, val t: F32) -> Vector3 {
+        return Vector3 { x = lerp(a.x, b.x, t), y = lerp(a.y, b.y, t), z = lerp(a.z, b.z, t) };
+    }
+
+    export func lerpVector2Comp(val a: Vector2, val b: Vector2, val t: Vector2) -> Vector2 {
+        return Vector2 { x = lerp(a.x, b.x, t.x), y = lerp(a.y, b.y, t.y) };
+    }
+
+    export func lerpVector3Comp(val a: Vector3, val b: Vector3, val t: Vector3) -> Vector3 {
+        return Vector3 { x = lerp(a.x, b.x, t.x), y = lerp(a.y, b.y, t.y), z = lerp(a.z, b.z, t.z) };
+    }
+
+    export func slerpVector3(val a: Vector3, val b: Vector3, val t: F32) -> Vector3 {
+        val ma = a.magnitude();
+        val mb = b.magnitude();
+        if (ma <= 0.0f || mb <= 0.0f) {
+            return lerpVector3(a, b, t);
+        }
+        var na = a.scale(1.0f / ma);
+        var nb = b.scale(1.0f / mb);
+        val d = clamp(vector3Dot(na, nb), -1.0f, 1.0f);
+        var relRaw = nb.sub(na.scale(d));
+        val relMag = relRaw.magnitude();
+        if (relMag <= 0.0f) {
+            return lerpVector3(a, b, t);
+        }
+        var rel = relRaw.scale(1.0f / relMag);
+        val theta = acos(d) * t;
+        val length = lerp(ma, mb, t);
+        return na.scale(cos(theta)).add(rel.scale(sin(theta))).scale(length);
+    }
+
+    export func sampleBezierCurve(val p0: Vector3, val p1: Vector3, val p2: Vector3, val t: F32) -> Vector3 {
+        val s = 1.0f - t;
+        return p0.scale(s * s).add(p1.scale(2.0f * t * s)).add(p2.scale(t * t));
+    }
+
+    export func sampleBezierCurveCubic(val p0: Vector3, val p1: Vector3, val p2: Vector3, val p3: Vector3, val t: F32) -> Vector3 {
+        val s = 1.0f - t;
+        return p0.scale(s * s * s).add(p1.scale(3.0f * t * s * s)).add(p2.scale(3.0f * t * t * s)).add(p3.scale(t * t * t));
+    }
+};

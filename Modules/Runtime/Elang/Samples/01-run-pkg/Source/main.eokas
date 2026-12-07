@@ -1,5 +1,0 @@
-module app.main {
-    func main(val args: Array<String>) -> I32 {
-        return 0;
-    }
-};

@@ -29,6 +29,7 @@ namespace eokas
     private:
         void emitPreamble();
         void emitRuntimeBegin();
+        void emitRuntimeHelpers();
         void emitRuntimeEnd();
         void emitHostMain();
         bool emitCPrototypes(const std::vector<SemaModule*>& modules);
@@ -46,11 +47,14 @@ namespace eokas
 
         // ---- types ----
         String genType(SemaType* type);
-        String genCType(SemaType* type);
+        String genCType(SemaType* type, SemaCxxOrigin origin = SemaCxxOrigin::NONE);
         String genSchemaIfaceName(SemaTypeSchema* type);
         String coerceExpr(SemaExpr* expr, SemaType* dest);
         String genFuncSignature(const String& name, SemaFunc* func, bool isMethod = false, bool isOverride = false);
-        static bool isExternCCallee(SemaExpr* callee);
+        static SemaFunc* nativeFuncOf(SemaExpr* callee);
+        String marshalNativeCall(SemaFunc* native, const String& call);
+        String marshalNativeArg(SemaExpr* arg, SemaType* expected, SemaCxxOrigin origin);
+        static SemaFunc* funcOf(SemaExpr* callee);
         bool genFuncBody(SemaFunc* func);
 
         // ---- statements ----
@@ -70,12 +74,15 @@ namespace eokas
         String genExpr(SemaExpr* expr);
         String genFuncLambda(SemaFunc* func);
         String genFuncRef(SemaExprFuncRef* expr);
+        String genPrimitiveMemberCall(SemaExprObjectRef* callee, SemaExprFuncRef* expr);
+        String genHandleMemberCall(SemaExprObjectRef* callee, SemaExprFuncRef* expr);
         String genObjectValue(SemaExprObjectValue* expr);
         String genLiteralString(const String& raw);
 
         // ---- operators ----
         static String mapBinary(AstBinaryOper op);
         static String mapUnary(AstUnaryOper op);
+        static String cppIdent(const String& name);
 
         // ---- output ----
         void line(const String& s);

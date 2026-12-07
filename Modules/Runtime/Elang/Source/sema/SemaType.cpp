@@ -152,7 +152,7 @@ namespace eokas
     {
         if (name == "void") return primVoid;
         if (name == "bool" || name == "Bool") return primBool;
-        if (name == "String" || name == "string") return primString;
+        if (name == "String") return primString;
         if (name == "i8" || name == "I8") return primI8;
         if (name == "i16" || name == "I16") return primI16;
         if (name == "i32" || name == "I32") return primI32;
@@ -220,6 +220,7 @@ namespace eokas
                 return true;
             }
             case SemaTypeKind::ARRAY:
+            case SemaTypeKind::HEAP:
             case SemaTypeKind::REF:
             {
                 auto ha = static_cast<SemaTypeHandle*>(a);
@@ -316,6 +317,11 @@ namespace eokas
             {
                 auto h = static_cast<SemaTypeHandle*>(t);
                 return String::format("Array<%s>", describe(h->element).cstr());
+            }
+            case SemaTypeKind::HEAP:
+            {
+                auto h = static_cast<SemaTypeHandle*>(t);
+                return String::format("Heap<%s>", describe(h->element).cstr());
             }
             case SemaTypeKind::REF:
             {

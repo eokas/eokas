@@ -1,0 +1,411 @@
+module eokas.math.geometry {
+    import eokas.math;
+    import eokas.math.vector;
+
+    val FLOAT32_MAX: F32 = 3.40282347e+38f;
+
+    export struct Spherical {
+        var radius: F32 = 0.0f;
+        var phi: F32 = 0.0f;
+        var theta: F32 = 0.0f;
+    }
+
+    export func sphericalFromVector3(val point: Vector3) -> Spherical {
+        val radius = point.magnitude();
+        if (radius > 0.0f) {
+            return Spherical {
+                radius = radius,
+                phi = acos(clamp(point.y / radius, -1.0f, 1.0f)),
+                theta = atan2(point.x, point.z)
+            };
+        }
+        return Spherical { radius = radius, phi = 0.0f, theta = 0.0f };
+    }
+
+    export func sphericalToVector3(val s: Spherical) -> Vector3 {
+        val sinPhi = sin(s.phi);
+        return Vector3 {
+            x = s.radius * sinPhi * sin(s.theta),
+            y = s.radius * cos(s.phi),
+            z = s.radius * sinPhi * cos(s.theta)
+        };
+    }
+
+    export struct Ray {
+        var origin: Vector3 = Vector3 { };
+        var direction: Vector3 = Vector3 { x = 0.0f, y = 1.0f, z = 0.0f };
+
+        func point(val t: F32) -> Vector3 {
+            return this.origin.add(this.direction.normalized().scale(t));
+        }
+    }
+
+    export struct Plane {
+        var normal: Vector3 = Vector3 { x = 0.0f, y = 1.0f, z = 0.0f };
+        var distance: F32 = 0.0f;
+
+        func side(val p: Vector3) -> F32 {
+            var n = this.normal.normalized();
+            var o = n.scale(this.distance);
+            var m = p.sub(o);
+            return vector3CosA(n, m);
+        }
+    }
+
+    export func planeFromNormalPosition(val normal: Vector3, val position: Vector3) -> Plane {
+        var n = normal.normalized();
+        return Plane { normal = normal, distance = vector3Dot(n, position) };
+    }
+
+    export func planeFromPoints(val p1: Vector3, val p2: Vector3, val p3: Vector3) -> Plane {
+        var a = p2.sub(p1);
+        var b = p3.sub(p1);
+        var n = vector3Cross(a, b);
+        n.normalize();
+        return Plane { normal = n, distance = vector3Dot(n, p1) };
+    }
+
+    export struct Sphere {
+        var origin: Vector3 = Vector3 { };
+        var radius: F32 = 1.0f;
+
+        func side(val p: Vector3) -> F32 {
+            return p.sub(this.origin).magnitude() - this.radius;
+        }
+
+        func include(val p: Vector3) -> Bool {
+            return this.side(p) <= 0.0f;
+        }
+
+        func expand(val p: Vector3) -> Sphere {
+            var dir = this.origin.sub(p);
+            val dis = dir.magnitude();
+            if (dis <= this.radius) {
+                return this;
+            }
+            val radius = (dis + this.radius) * 0.5f;
+            dir.normalize();
+            this.origin = p.add(dir.scale(radius));
+            this.radius = radius;
+            return this;
+        }
+    }
+
+    export struct Rect {
+        var origin: Vector2 = Vector2 { };
+        var size: Vector2 = Vector2 { };
+
+        func contains(val point: Vector2) -> Bool {
+            var end = this.origin.add(this.size);
+            return point.x >= this.origin.x && point.x <= end.x && point.y >= this.origin.y && point.y <= end.y;
+        }
+    }
+
+    export struct Bounds2 {
+        var min: Vector2 = Vector2 { };
+        var max: Vector2 = Vector2 { };
+
+        func width() -> F32 {
+            return this.max.x - this.min.x;
+        }
+
+        func setWidth(val value: F32) -> void {
+            val c = (this.min.x + this.max.x) * 0.5f;
+            this.min.x = c - value * 0.5f;
+            this.max.x = c + value * 0.5f;
+        }
+
+        func height() -> F32 {
+            return this.max.y - this.min.y;
+        }
+
+        func setHeight(val value: F32) -> void {
+            val c = (this.min.y + this.max.y) * 0.5f;
+            this.min.y = c - value * 0.5f;
+            this.max.y = c + value * 0.5f;
+        }
+
+        func size() -> Vector2 {
+            return this.max.sub(this.min);
+        }
+
+        func setSize(val value: Vector2) -> void {
+            var c = this.center();
+            this.min = c.sub(value.scale(0.5f));
+            this.max = c.add(value.scale(0.5f));
+        }
+
+        func center() -> Vector2 {
+            return this.min.add(this.max).scale(0.5f);
+        }
+
+        func setCenter(val value: Vector2) -> void {
+            var d = value.sub(this.center());
+            this.min = this.min.add(d);
+            this.max = this.max.add(d);
+        }
+
+        func extent() -> Vector2 {
+            return this.max.sub(this.min).scale(0.5f);
+        }
+
+        func setExtent(val value: Vector2) -> void {
+            var c = this.center();
+            this.min = c.sub(value);
+            this.max = c.add(value);
+        }
+
+        func contains(val p: Vector2) -> Bool {
+            return betweenVector2(p, this.min, this.max);
+        }
+
+        func expand(val p: Vector2) -> Bounds2 {
+            if (this.min.x > p.x) {
+                this.min.x = p.x;
+            }
+            if (this.min.y > p.y) {
+                this.min.y = p.y;
+            }
+            if (this.max.x < p.x) {
+                this.max.x = p.x;
+            }
+            if (this.max.y < p.y) {
+                this.max.y = p.y;
+            }
+            return this;
+        }
+
+        func expandBounds(val b: Bounds2) -> Bounds2 {
+            this.expand(b.min);
+            this.expand(b.max);
+            return this;
+        }
+    }
+
+    export struct Bounds3 {
+        var min: Vector3 = Vector3 { };
+        var max: Vector3 = Vector3 { };
+
+        func width() -> F32 {
+            return this.max.x - this.min.x;
+        }
+
+        func setWidth(val value: F32) -> void {
+            val c = (this.min.x + this.max.x) * 0.5f;
+            this.min.x = c - value * 0.5f;
+            this.max.x = c + value * 0.5f;
+        }
+
+        func height() -> F32 {
+            return this.max.y - this.min.y;
+        }
+
+        func setHeight(val value: F32) -> void {
+            val c = (this.min.y + this.max.y) * 0.5f;
+            this.min.y = c - value * 0.5f;
+            this.max.y = c + value * 0.5f;
+        }
+
+        func depth() -> F32 {
+            return this.max.z - this.min.z;
+        }
+
+        func setDepth(val value: F32) -> void {
+            val c = (this.min.z + this.max.z) * 0.5f;
+            this.min.z = c - value * 0.5f;
+            this.max.z = c + value * 0.5f;
+        }
+
+        func size() -> Vector3 {
+            return this.max.sub(this.min);
+        }
+
+        func center() -> Vector3 {
+            return this.min.add(this.max).scale(0.5f);
+        }
+
+        func setCenter(val value: Vector3) -> void {
+            var d = value.sub(this.center());
+            this.min = this.min.add(d);
+            this.max = this.max.add(d);
+        }
+
+        func extent() -> Vector3 {
+            return this.max.sub(this.min).scale(0.5f);
+        }
+
+        func setExtent(val value: Vector3) -> void {
+            var c = this.center();
+            this.min = c.sub(value);
+            this.max = c.add(value);
+        }
+
+        func contains(val p: Vector3) -> Bool {
+            return betweenVector3(p, this.min, this.max);
+        }
+
+        func expand(val p: Vector3) -> Bounds3 {
+            if (this.min.x > p.x) {
+                this.min.x = p.x;
+            }
+            if (this.min.y > p.y) {
+                this.min.y = p.y;
+            }
+            if (this.min.z > p.z) {
+                this.min.z = p.z;
+            }
+            if (this.max.x < p.x) {
+                this.max.x = p.x;
+            }
+            if (this.max.y < p.y) {
+                this.max.y = p.y;
+            }
+            if (this.max.z < p.z) {
+                this.max.z = p.z;
+            }
+            return this;
+        }
+
+        func expandBounds(val b: Bounds3) -> Bounds3 {
+            this.expand(b.min);
+            this.expand(b.max);
+            return this;
+        }
+    }
+
+    export func intersectsRayPlaneHit(var t: F32, val ray: Ray, val plane: Plane) -> Bool {
+        val a = vector3Dot(plane.normal, ray.direction);
+        if (abs(a) <= EPSILON_6) {
+            return false;
+        }
+        val b = vector3Dot(plane.normal, plane.normal.scale(plane.distance));
+        val c = vector3Dot(plane.normal, ray.origin);
+        t = (b - c) / a;
+        return t >= 0.0f;
+    }
+
+    export func intersectsRaySphereHit(var t: F32, val ray: Ray, val sphere: Sphere) -> Bool {
+        var d = sphere.origin.sub(ray.origin);
+        if (d.sqrmagnitude() < sphere.radius * sphere.radius) {
+            return false;
+        }
+        var ao = sphere.origin.sub(ray.origin);
+        val hv = vector3Dot(ao, ray.direction);
+        var ap = ray.direction.scale(hv);
+        val el = (sphere.radius * sphere.radius) - ao.sub(ap).sqrmagnitude();
+        if (el < 0.0f) {
+            return false;
+        }
+        t = hv - el;
+        return t >= 0.0f;
+    }
+
+    export func intersectsRayBounds3Hit(var t: F32, val ray: Ray, val bounds: Bounds3) -> Bool {
+        val bmin = bounds.min;
+        val bmax = bounds.max;
+        if ((ray.origin.x > bmin.x || ray.origin.y > bmin.y || ray.origin.z > bmin.z) && (ray.origin.x < bmax.x || ray.origin.y < bmax.y || ray.origin.z < bmax.z)) {
+            return false;
+        }
+        if (ray.origin.x <= bmin.x && ray.direction.x <= 0.0f) {
+            return false;
+        }
+        if (ray.origin.x >= bmax.x && ray.direction.x >= 0.0f) {
+            return false;
+        }
+        if (ray.origin.y <= bmin.y && ray.direction.y <= 0.0f) {
+            return false;
+        }
+        if (ray.origin.y >= bmax.y && ray.direction.y >= 0.0f) {
+            return false;
+        }
+        if (ray.origin.z <= bmin.z && ray.direction.z <= 0.0f) {
+            return false;
+        }
+        if (ray.origin.z >= bmax.z && ray.direction.z >= 0.0f) {
+            return false;
+        }
+        var ext = bounds.extent();
+        val p0 = Plane { normal = Vector3 { x = -1.0f, y = 0.0f, z = 0.0f }, distance = ext.x };
+        val p1 = Plane { normal = Vector3 { x = 1.0f, y = 0.0f, z = 0.0f }, distance = ext.x };
+        val p2 = Plane { normal = Vector3 { x = 0.0f, y = -1.0f, z = 0.0f }, distance = ext.y };
+        val p3 = Plane { normal = Vector3 { x = 0.0f, y = 1.0f, z = 0.0f }, distance = ext.y };
+        val p4 = Plane { normal = Vector3 { x = 0.0f, y = 0.0f, z = -1.0f }, distance = ext.z };
+        val p5 = Plane { normal = Vector3 { x = 0.0f, y = 0.0f, z = 1.0f }, distance = ext.z };
+        var t0: F32 = FLOAT32_MAX;
+        var t1: F32 = 0.0f;
+        var t2: F32 = 0.0f;
+        var t3: F32 = 0.0f;
+        var t4: F32 = 0.0f;
+        var t5: F32 = 0.0f;
+        intersectsRayPlaneHit(t0, ray, p0);
+        intersectsRayPlaneHit(t1, ray, p1);
+        intersectsRayPlaneHit(t2, ray, p2);
+        intersectsRayPlaneHit(t3, ray, p3);
+        intersectsRayPlaneHit(t4, ray, p4);
+        intersectsRayPlaneHit(t5, ray, p5);
+        var minT = t0;
+        if (t1 < minT) {
+            minT = t1;
+        }
+        if (t2 < minT) {
+            minT = t2;
+        }
+        if (t3 < minT) {
+            minT = t3;
+        }
+        if (t4 < minT) {
+            minT = t4;
+        }
+        if (t5 < minT) {
+            minT = t5;
+        }
+        t = minT;
+        return t >= 0.0f;
+    }
+
+    export func intersectsRayTriangle(var t: F32, val ray: Ray, val v0: Vector3, val v1: Vector3, val v2: Vector3) -> Bool {
+        t = 0.0f;
+        var e1 = v1.sub(v0);
+        var e2 = v2.sub(v0);
+        val p = vector3Cross(ray.direction, e2);
+        var det = vector3Dot(e1, p);
+        var Tvec = Vector3 { };
+        if (det > 0.0f) {
+            Tvec = ray.origin.sub(v0);
+        } else {
+            Tvec = v0.sub(ray.origin);
+            det = 0.0f - det;
+        }
+        if (det < EPSILON_4) {
+            return false;
+        }
+        val Q = vector3Cross(Tvec, e1);
+        val u = vector3Dot(Tvec, p);
+        if (u < 0.0f || u > det) {
+            return false;
+        }
+        val v = vector3Dot(ray.direction, Q);
+        if (v < 0.0f || u + v > det) {
+            return false;
+        }
+        t = vector3Dot(e2, Q);
+        val invdet = 1.0f / det;
+        t = t * invdet;
+        return true;
+    }
+
+    export func intersectsRayPlane(val ray: Ray, val plane: Plane) -> Bool {
+        var t: F32 = FLOAT32_MAX;
+        return intersectsRayPlaneHit(t, ray, plane);
+    }
+
+    export func intersectsRaySphere(val ray: Ray, val sphere: Sphere) -> Bool {
+        var t: F32 = FLOAT32_MAX;
+        return intersectsRaySphereHit(t, ray, sphere);
+    }
+
+    export func intersectsRayBounds3(val ray: Ray, val bounds: Bounds3) -> Bool {
+        var t: F32 = FLOAT32_MAX;
+        return intersectsRayBounds3Hit(t, ray, bounds);
+    }
+};

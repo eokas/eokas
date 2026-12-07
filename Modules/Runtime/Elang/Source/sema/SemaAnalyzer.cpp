@@ -91,12 +91,30 @@ namespace eokas
 
             for (auto& v : dep->exportedValues)
             {
+                SemaValueSymbol* existing = module->getRoot()->getValue(v.first, false);
+                if (existing != nullptr)
+                {
+                    if (existing == v.second || existing->isBuiltin)
+                        continue;
+                    module->diagnostics().error(v.first,
+                        "imported symbol '%s' conflicts with an existing symbol.", v.first.cstr());
+                    continue;
+                }
                 if (!module->getRoot()->addValue(v.second))
                     module->diagnostics().error(v.first,
                         "imported symbol '%s' conflicts with an existing symbol.", v.first.cstr());
             }
             for (auto& t : dep->exportedTypes)
             {
+                SemaTypeSymbol* existing = module->getRoot()->getType(t.first, false);
+                if (existing != nullptr)
+                {
+                    if (existing == t.second || existing->isBuiltin)
+                        continue;
+                    module->diagnostics().error(t.first,
+                        "imported symbol '%s' conflicts with an existing symbol.", t.first.cstr());
+                    continue;
+                }
                 if (!module->getRoot()->addType(t.second))
                     module->diagnostics().error(t.first,
                         "imported symbol '%s' conflicts with an existing symbol.", t.first.cstr());
@@ -211,11 +229,15 @@ namespace eokas
             const String& name = pf.second;
             SemaFunc* func = this->analyzeFuncSignature(fd, name, module->getRoot());
             this->applyEntryFunction(func);
+            this->markKernelIntrinsic(func);
             funcByNode[fd] = func;
 
             auto* sym = module->getRoot()->getValue(name, false);
             if (sym != nullptr)
+            {
                 sym->type = func->type;
+                sym->func = func;
+            }
         }
 
         // meta blocks
@@ -228,6 +250,10 @@ namespace eokas
                 SemaMeta::Field mf;
                 mf.name = f.name;
                 mf.type = this->resolveType(f.type, module->getRoot());
+                if (mf.type != nullptr && (mf.type->isArray() || mf.type->isHeap() || mf.type->isRef()))
+                    module->diagnostics().error(mf.name,
+                        "meta field '%s' cannot have type '%s'.",
+                        mf.name.cstr(), SemaTypeRegistry::describe(mf.type).cstr());
                 mf.value = f.value != nullptr ? this->analyzeExpr(f.value, module->getRoot()) : nullptr;
                 meta->fields.push_back(mf);
             }
@@ -480,7 +506,7 @@ namespace eokas
         for (auto& pf : pendingFuncs)
         {
             SemaFunc* func = funcByNode[pf.first];
-            if (func != nullptr)
+            if (func != nullptr && !func->isIntrinsic)
                 this->analyzeFuncBody(func);
         }
     }
@@ -645,5 +671,15 @@ namespace eokas
 
         module->diagnostics().error(func->name,
             "entry function must be 'func main(val args: Array<String>) -> I32'.");
+    }
+
+    void SemaAnalyzer::markKernelIntrinsic(SemaFunc* func)
+    {
+        if (func == nullptr || module == nullptr)
+            return;
+        if (module->getName() != "eokas.kernel")
+            return;
+        if (func->name == "make" || func->name == "drop")
+            func->isIntrinsic = true;
     }
 }

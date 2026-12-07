@@ -1,7 +1,0 @@
-module app.main {
-    import cxx.math;
-
-    func main(val args: Array<String>) -> I32 {
-        return cxx_add(20, cxx_mul(11, 2));
-    }
-};

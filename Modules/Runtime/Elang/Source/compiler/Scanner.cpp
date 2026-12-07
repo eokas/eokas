@@ -164,9 +164,11 @@ namespace eokas
                     }
                     else if (mCurrent == '*') // section comment
                     {
-                        this->scanSectionComment();
-                        if (mToken.type == Token::UNKNOWN)
+                        if (!this->scanSectionComment())
+                        {
+                            mToken.type = Token::UNKNOWN;
                             return;
+                        }
                         break;
                     }
                     
@@ -603,7 +605,7 @@ namespace eokas
             this->readChar(); // skip to end-of-line or end-of-source
     }
     
-    void Scanner::scanSectionComment()
+    bool Scanner::scanSectionComment()
     {
         this->readChar();
         for (;;)
@@ -611,8 +613,7 @@ namespace eokas
             switch (mCurrent)
             {
                 case '\0':
-                    mToken.type = Token::UNKNOWN;
-                    return;
+                    return false;
                 
                 case '\n':
                 case '\r':
@@ -624,7 +625,7 @@ namespace eokas
                     if (mCurrent == '/')
                     {
                         this->readChar(); // skip /
-                        return;
+                        return true;
                     }
                     else
                     {

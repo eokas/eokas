@@ -70,8 +70,7 @@ namespace eokas
 		AstNodeFor* parseStmtFor(AstNode* p);
 		AstNodeWhile* parseStmtWhile(AstNode* p);
 		AstNodeSwitch* parseStmtSwitch(AstNode* p);
-		AstNodeBlock* parseStmtDo(AstNode* p);
-		AstNodeBlock* parseStmtBlock(AstNode* p, bool breakable = false);
+		AstNodeBlock* parseStmtBlock(AstNode* p);
 		AstNodeStmt* parseStmtAssignOrCall(AstNode* p);
 		
 		AstNodeAnnotation* parseAnnotation(AstNode* p);

@@ -6,44 +6,59 @@ namespace eokas
     SemaBuiltins::SemaBuiltins(SemaTypeRegistry* registry)
         : registry(registry)
     {
-        // Operator capability schemas (eokas.kernel). Generic over <T> (or
-        // <Index, Item> / <T, C>); members are not needed for code generation.
-        // Builtin Satisfies is the 契约遵循子句 name listing (spec unspecified).
-        declareSchema("Add", {"T"});
-        declareSchema("Sub", {"T"});
-        declareSchema("Mul", {"T"});
-        declareSchema("Div", {"T"});
-        declareSchema("Mod", {"T"});
-        declareSchema("Neg", {"T"});
-        declareSchema("Equals", {"T"});
-        declareSchema("Compare", {"T"});
-        declareSchema("Assign", {"T"});
-        declareSchema("Predicate", {"T"});
-        declareSchema("BitOp", {"T"});
-        declareSchema("IndexOp", {"Index", "Item"});
-        declareSchema("Enumerable", {"T", "C"});
     }
 
     SemaBuiltins::~SemaBuiltins()
     {
         _DeleteList(types);
-        _DeleteList(ownedTypes);
         schemas.clear();
     }
 
-    SemaTypeSchema* SemaBuiltins::declareSchema(const String& name, const std::vector<String>& typeParams)
+    bool SemaBuiltins::bindFromKernel(SemaModule* kernel, String& error)
     {
-        auto* s = new SemaTypeSchema(name);
-        s->typeParams = typeParams;
-        ownedTypes.push_back(s);
-        schemas.insert(std::make_pair(name, s));
-        return s;
+        error = "";
+        schemas.clear();
+        kernelModule = nullptr;
+        if (kernel == nullptr)
+        {
+            error = "eokas.kernel module was not analyzed.";
+            return false;
+        }
+
+        for (auto& pair : kernel->exportedTypes)
+        {
+            SemaTypeSymbol* sym = pair.second;
+            if (sym == nullptr || sym->type == nullptr || !sym->type->isSchema())
+                continue;
+            auto* sc = static_cast<SemaTypeSchema*>(sym->type);
+            sc->isKernel = true;
+            schemas[pair.first] = sc;
+        }
+
+        if (schemas.empty())
+        {
+            error = "eokas.kernel does not export any schema types.";
+            return false;
+        }
+        kernelModule = kernel;
+        return true;
     }
 
     SemaTypeSchema* SemaBuiltins::getSchema(const String& name) const
     {
         auto iter = schemas.find(name);
         return iter != schemas.end() ? iter->second : nullptr;
+    }
+
+    bool SemaBuiltins::isKernelSchema(SemaTypeSchema* schema) const
+    {
+        if (schema == nullptr)
+            return false;
+        if (schema->isKernel)
+            return true;
+        if (schema->origin != nullptr && schema->origin->isKernel)
+            return true;
+        return getSchema(schema->getName()) != nullptr;
     }
 
     void SemaBuiltins::inject(SemaModule* module)
@@ -68,7 +83,7 @@ namespace eokas
             root->addType(sym);
         }
 
-        // schema names
+        // schema names (present only after bindFromKernel)
         for (auto& pair : schemas)
         {
             auto* sym = new SemaTypeSymbol();
@@ -77,6 +92,23 @@ namespace eokas
             sym->isBuiltin = true;
             types.push_back(sym);
             root->addType(sym);
+        }
+
+        if (kernelModule != nullptr)
+        {
+            for (auto& pair : kernelModule->exportedTypes)
+            {
+                SemaTypeSymbol* src = pair.second;
+                if (src == nullptr || src->type == nullptr || src->type->isSchema())
+                    continue;
+                auto* sym = new SemaTypeSymbol();
+                sym->name = pair.first;
+                sym->type = src->type;
+                sym->isBuiltin = true;
+                types.push_back(sym);
+                root->addType(sym);
+            }
+            // make / drop stay in eokas.kernel exports; callers must import eokas.kernel.
         }
     }
 

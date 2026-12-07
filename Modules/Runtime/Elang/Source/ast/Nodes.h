@@ -445,7 +445,6 @@ namespace eokas
 	struct AstNodeBlock : public AstNodeStmt
 	{
 		std::vector<AstNodeStmt*> stmts = {};
-		bool breakable = false;
 
 		explicit AstNodeBlock(AstNode* parent)
 			: AstNodeStmt(AstCategory::BLOCK, parent)

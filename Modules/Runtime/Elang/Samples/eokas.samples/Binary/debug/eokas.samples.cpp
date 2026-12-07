@@ -1,0 +1,2747 @@
+// Target standard: C++20 (sema-driven backend)
+#include <cstdint>
+#include <string>
+#include <vector>
+#include <functional>
+#include <utility>
+#include <memory>
+#include <iostream>
+#include <cstdio>
+#include <cstring>
+
+// C++ module: cxx.dyn
+std::int32_t cxx_dyn_add(std::int32_t a, std::int32_t b);
+std::int32_t cxx_dyn_mul(std::int32_t a, std::int32_t b);
+// C++ module: cxx.math
+std::int32_t cxx_add(std::int32_t a, std::int32_t b);
+std::int32_t cxx_mul(std::int32_t a, std::int32_t b);
+// C++ module: stdio
+extern "C" std::int32_t printf(const char* format, ...);
+// C++ module: stdlib
+extern "C" std::int32_t system(const char* command);
+// C++ module: eokas.math.native
+extern "C" float mathSin(float x);
+extern "C" float mathCos(float x);
+extern "C" float mathTan(float x);
+extern "C" float mathAcos(float x);
+extern "C" float mathAsin(float x);
+extern "C" float mathAtan2(float y, float x);
+extern "C" float mathSqrt(float x);
+extern "C" float mathRandom();
+// C++ module: eokas.time.native
+extern "C" std::int64_t unixNow();
+
+namespace eokas_rt {
+
+    inline std::string eokas_string_replace(std::string s, const std::string& from, const std::string& to) {
+        if (from.empty())
+            return s;
+        std::size_t pos = 0;
+        while ((pos = s.find(from, pos)) != std::string::npos) {
+            s.replace(pos, from.size(), to);
+            pos += to.size();
+        }
+        return s;
+    }
+
+    inline std::string eokas_format_i64(std::int64_t n, std::int32_t width) {
+        char buf[64];
+        if (width <= 1)
+            std::snprintf(buf, sizeof(buf), "%lld", static_cast<long long>(n));
+        else
+            std::snprintf(buf, sizeof(buf), "%0*lld", static_cast<int>(width), static_cast<long long>(n));
+        return std::string(buf);
+    }
+
+    inline std::uint8_t eokas_string_at(const std::string& s, std::int32_t i) {
+        if (i < 0 || i >= static_cast<std::int32_t>(s.size()))
+            return 0;
+        return static_cast<std::uint8_t>(static_cast<unsigned char>(s[static_cast<std::size_t>(i)]));
+    }
+
+    inline std::string eokas_string_slice(const std::string& s, std::int32_t start, std::int32_t n) {
+        if (start < 0) start = 0;
+        if (n < 0) n = 0;
+        if (start >= static_cast<std::int32_t>(s.size()))
+            return std::string();
+        std::size_t st = static_cast<std::size_t>(start);
+        std::size_t cnt = static_cast<std::size_t>(n);
+        if (st + cnt > s.size())
+            cnt = s.size() - st;
+        return s.substr(st, cnt);
+    }
+
+    inline bool eokas_string_starts_with(const std::string& s, const std::string& prefix) {
+        return s.size() >= prefix.size() && s.compare(0, prefix.size(), prefix) == 0;
+    }
+
+    inline float eokas_bits_to_f32(std::uint32_t u) {
+        float f = 0.0f;
+        std::memcpy(&f, &u, sizeof(f));
+        return f;
+    }
+
+    inline std::uint32_t eokas_f32_to_bits(float f) {
+        std::uint32_t u = 0;
+        std::memcpy(&u, &f, sizeof(u));
+        return u;
+    }
+
+    inline double eokas_bits_to_f64(std::uint64_t u) {
+        double f = 0.0;
+        std::memcpy(&f, &u, sizeof(f));
+        return f;
+    }
+
+    inline std::uint64_t eokas_f64_to_bits(double f) {
+        std::uint64_t u = 0;
+        std::memcpy(&u, &f, sizeof(u));
+        return u;
+    }
+
+    template<typename T>
+    inline T eokas_array_pop(std::vector<T>& v) {
+        T x = T{};
+        if (!v.empty()) {
+            x = v.back();
+            v.pop_back();
+        }
+        return x;
+    }
+
+    // Generated from eokas module: eokas.kernel
+    // schema Add (契约); value type is std::shared_ptr<Add>
+    template<typename T>
+    struct Add {
+        virtual ~Add() = default;
+        virtual T add(T a0) = 0;
+    };
+
+    // schema Sub (契约); value type is std::shared_ptr<Sub>
+    template<typename T>
+    struct Sub {
+        virtual ~Sub() = default;
+        virtual T sub(T a0) = 0;
+    };
+
+    // schema Mul (契约); value type is std::shared_ptr<Mul>
+    template<typename T>
+    struct Mul {
+        virtual ~Mul() = default;
+        virtual T mul(T a0) = 0;
+    };
+
+    // schema Div (契约); value type is std::shared_ptr<Div>
+    template<typename T>
+    struct Div {
+        virtual ~Div() = default;
+        virtual T div(T a0) = 0;
+    };
+
+    // schema Mod (契约); value type is std::shared_ptr<Mod>
+    template<typename T>
+    struct Mod {
+        virtual ~Mod() = default;
+        virtual T mod(T a0) = 0;
+    };
+
+    // schema Neg (契约); value type is std::shared_ptr<Neg>
+    template<typename T>
+    struct Neg {
+        virtual ~Neg() = default;
+        virtual T neg() = 0;
+    };
+
+    // schema Equals (契约); value type is std::shared_ptr<Equals>
+    template<typename T>
+    struct Equals {
+        virtual ~Equals() = default;
+        virtual bool equals(T a0) = 0;
+    };
+
+    // schema Compare (契约); value type is std::shared_ptr<Compare>
+    template<typename T>
+    struct Compare {
+        virtual ~Compare() = default;
+        virtual std::int32_t compare(T a0) = 0;
+    };
+
+    // schema Assign (契约); value type is std::shared_ptr<Assign>
+    template<typename T>
+    struct Assign {
+        virtual ~Assign() = default;
+        virtual void assign(T a0) = 0;
+    };
+
+    // schema Predicate (契约); value type is std::shared_ptr<Predicate>
+    template<typename T>
+    struct Predicate {
+        virtual ~Predicate() = default;
+        virtual T _eokas_and(T a0) = 0;
+        virtual T _eokas_or(T a0) = 0;
+        virtual T _eokas_not() = 0;
+    };
+
+    // schema BitOp (契约); value type is std::shared_ptr<BitOp>
+    template<typename T>
+    struct BitOp {
+        virtual ~BitOp() = default;
+        virtual T bitAnd(T a0) = 0;
+        virtual T bitOr(T a0) = 0;
+        virtual T bitXor(T a0) = 0;
+        virtual T bitShl(T a0) = 0;
+        virtual T bitShr(T a0) = 0;
+        virtual T bitFlip() = 0;
+    };
+
+    // schema IndexOp (契约); value type is std::shared_ptr<IndexOp>
+    template<typename Index, typename Item>
+    struct IndexOp {
+        virtual ~IndexOp() = default;
+        virtual Item index(Index a0) = 0;
+    };
+
+    // schema Enumerable (契约); value type is std::shared_ptr<Enumerable>
+    template<typename T, typename C>
+    struct Enumerable {
+        virtual ~Enumerable() = default;
+        virtual std::int32_t count() = 0;
+    };
+
+
+    // Generated from eokas module: eokas.math
+    const float EPSILON_4 = 0.0001;
+
+    const float EPSILON_5 = 1e-05;
+
+    const float EPSILON_6 = 1e-06;
+
+    const float PI = 3.14159;
+
+    const float PI_MUL_2 = 6.28319;
+
+    const float PI_DIV_2 = 1.5708;
+
+    const float INV_PI = 0.31831;
+
+    const float SQRT_2 = 1.41421;
+
+    const float SQRT_3 = 1.73205;
+
+    const float DEGREES_PER_RADIAN = 57.2958;
+
+    const float RADIANS_PER_DEGREE = 0.0174533;
+
+    float abs(float x) {
+        return ((x < 0) ? (0 - x) : x);
+    }
+
+    float min(float a, float b) {
+        return ((a < b) ? a : b);
+    }
+
+    float max(float a, float b) {
+        return ((a > b) ? a : b);
+    }
+
+    float clamp(float x, float a, float b) {
+        const float lo = ((a < b) ? a : b);
+        const float hi = ((a > b) ? a : b);
+        float r = ((x < lo) ? lo : x);
+        r = ((r > hi) ? hi : r);
+        return r;
+    }
+
+    float lerp(float a, float b, float t) {
+        return (a + ((b - a) * t));
+    }
+
+    bool between(float x, float a, float b) {
+        return (((x >= a) && (x <= b)) || ((x >= b) && (x <= a)));
+    }
+
+    float radianToAngle(float radian) {
+        return (radian * DEGREES_PER_RADIAN);
+    }
+
+    float angleToRadian(float degree) {
+        return (degree * RADIANS_PER_DEGREE);
+    }
+
+    float sin(float x) {
+        return mathSin(x);
+    }
+
+    float cos(float x) {
+        return mathCos(x);
+    }
+
+    float tan(float x) {
+        return mathTan(x);
+    }
+
+    float acos(float x) {
+        return mathAcos(x);
+    }
+
+    float asin(float x) {
+        return mathAsin(x);
+    }
+
+    float atan2(float y, float x) {
+        return mathAtan2(y, x);
+    }
+
+    float sqrt(float x) {
+        return mathSqrt(x);
+    }
+
+    float random() {
+        return mathRandom();
+    }
+
+    float sampleSinCurve(float a, float w, float q, float k, float minX, float maxX, float t) {
+        const float x = lerp(minX, maxX, t);
+        return ((a * sin(((w * x) + q))) + k);
+    }
+
+    float sampleCosCurve(float a, float w, float q, float k, float minX, float maxX, float t) {
+        const float x = lerp(minX, maxX, t);
+        return ((a * cos(((w * x) + q))) + k);
+    }
+
+
+    // Generated from eokas module: eokas.math.vector
+    struct Vector2 : public Add<Vector2>, public Sub<Vector2>, public Mul<Vector2>, public Neg<Vector2>, public Equals<Vector2> {
+        float x = 0;
+        float y = 0;
+        Vector2() = default;
+        Vector2(float x_, float y_) : x(x_), y(y_) {}
+        Vector2 neg() override {
+            return Vector2((0 - (*this).x), (0 - (*this).y));
+        }
+        Vector2 add(Vector2 rhs) override {
+            return Vector2(((*this).x + rhs.x), ((*this).y + rhs.y));
+        }
+        Vector2 sub(Vector2 rhs) override {
+            return Vector2(((*this).x - rhs.x), ((*this).y - rhs.y));
+        }
+        Vector2 mul(Vector2 rhs) override {
+            return Vector2(((*this).x * rhs.x), ((*this).y * rhs.y));
+        }
+        Vector2 scale(float t) {
+            return Vector2(((*this).x * t), ((*this).y * t));
+        }
+        bool equals(Vector2 rhs) override {
+            return ((abs(((*this).x - rhs.x)) <= EPSILON_6) && (abs(((*this).y - rhs.y)) <= EPSILON_6));
+        }
+        float sqrmagnitude() {
+            return (((*this).x * (*this).x) + ((*this).y * (*this).y));
+        }
+        float magnitude() {
+            return sqrt((((*this).x * (*this).x) + ((*this).y * (*this).y)));
+        }
+        Vector2 normalized() {
+            float len = sqrt((((*this).x * (*this).x) + ((*this).y * (*this).y)));
+            if ((abs(len) <= EPSILON_6))
+            {
+                len = EPSILON_4;
+            }
+            return Vector2(((*this).x / len), ((*this).y / len));
+        }
+        Vector2 normalize() {
+            float len = sqrt((((*this).x * (*this).x) + ((*this).y * (*this).y)));
+            if ((abs(len) <= EPSILON_6))
+            {
+                len = EPSILON_4;
+            }
+            (*this).x = ((*this).x / len);
+            (*this).y = ((*this).y / len);
+            return (*this);
+        }
+    };
+
+    struct Vector3 : public Add<Vector3>, public Sub<Vector3>, public Mul<Vector3>, public Neg<Vector3>, public Equals<Vector3> {
+        float x = 0;
+        float y = 0;
+        float z = 0;
+        Vector3() = default;
+        Vector3(float x_, float y_, float z_) : x(x_), y(y_), z(z_) {}
+        Vector3 neg() override {
+            return Vector3((0 - (*this).x), (0 - (*this).y), (0 - (*this).z));
+        }
+        Vector3 add(Vector3 rhs) override {
+            return Vector3(((*this).x + rhs.x), ((*this).y + rhs.y), ((*this).z + rhs.z));
+        }
+        Vector3 sub(Vector3 rhs) override {
+            return Vector3(((*this).x - rhs.x), ((*this).y - rhs.y), ((*this).z - rhs.z));
+        }
+        Vector3 mul(Vector3 rhs) override {
+            return Vector3(((*this).x * rhs.x), ((*this).y * rhs.y), ((*this).z * rhs.z));
+        }
+        Vector3 scale(float t) {
+            return Vector3(((*this).x * t), ((*this).y * t), ((*this).z * t));
+        }
+        bool equals(Vector3 rhs) override {
+            return (((abs(((*this).x - rhs.x)) <= EPSILON_6) && (abs(((*this).y - rhs.y)) <= EPSILON_6)) && (abs(((*this).z - rhs.z)) <= EPSILON_6));
+        }
+        float sqrmagnitude() {
+            return ((((*this).x * (*this).x) + ((*this).y * (*this).y)) + ((*this).z * (*this).z));
+        }
+        float magnitude() {
+            return sqrt(((((*this).x * (*this).x) + ((*this).y * (*this).y)) + ((*this).z * (*this).z)));
+        }
+        Vector3 normalized() {
+            float len = sqrt(((((*this).x * (*this).x) + ((*this).y * (*this).y)) + ((*this).z * (*this).z)));
+            if ((abs(len) <= EPSILON_6))
+            {
+                len = EPSILON_4;
+            }
+            return Vector3(((*this).x / len), ((*this).y / len), ((*this).z / len));
+        }
+        Vector3 normalize() {
+            float len = sqrt(((((*this).x * (*this).x) + ((*this).y * (*this).y)) + ((*this).z * (*this).z)));
+            if ((abs(len) <= EPSILON_6))
+            {
+                len = EPSILON_4;
+            }
+            (*this).x = ((*this).x / len);
+            (*this).y = ((*this).y / len);
+            (*this).z = ((*this).z / len);
+            return (*this);
+        }
+    };
+
+    struct Vector4 : public Add<Vector4>, public Sub<Vector4>, public Mul<Vector4>, public Neg<Vector4>, public Equals<Vector4> {
+        float x = 0;
+        float y = 0;
+        float z = 0;
+        float w = 0;
+        Vector4() = default;
+        Vector4(float x_, float y_, float z_, float w_) : x(x_), y(y_), z(z_), w(w_) {}
+        Vector4 neg() override {
+            return Vector4((0 - (*this).x), (0 - (*this).y), (0 - (*this).z), (0 - (*this).w));
+        }
+        Vector4 add(Vector4 rhs) override {
+            return Vector4(((*this).x + rhs.x), ((*this).y + rhs.y), ((*this).z + rhs.z), ((*this).w + rhs.w));
+        }
+        Vector4 sub(Vector4 rhs) override {
+            return Vector4(((*this).x - rhs.x), ((*this).y - rhs.y), ((*this).z - rhs.z), ((*this).w - rhs.w));
+        }
+        Vector4 mul(Vector4 rhs) override {
+            return Vector4(((*this).x * rhs.x), ((*this).y * rhs.y), ((*this).z * rhs.z), ((*this).w * rhs.w));
+        }
+        Vector4 scale(float t) {
+            return Vector4(((*this).x * t), ((*this).y * t), ((*this).z * t), ((*this).w * t));
+        }
+        bool equals(Vector4 rhs) override {
+            return ((((abs(((*this).x - rhs.x)) <= EPSILON_6) && (abs(((*this).y - rhs.y)) <= EPSILON_6)) && (abs(((*this).z - rhs.z)) <= EPSILON_6)) && (abs(((*this).w - rhs.w)) <= EPSILON_6));
+        }
+        float sqrmagnitude() {
+            return (((((*this).x * (*this).x) + ((*this).y * (*this).y)) + ((*this).z * (*this).z)) + ((*this).w * (*this).w));
+        }
+        float magnitude() {
+            return sqrt((((((*this).x * (*this).x) + ((*this).y * (*this).y)) + ((*this).z * (*this).z)) + ((*this).w * (*this).w)));
+        }
+        Vector4 normalized() {
+            float len = sqrt((((((*this).x * (*this).x) + ((*this).y * (*this).y)) + ((*this).z * (*this).z)) + ((*this).w * (*this).w)));
+            if ((abs(len) <= EPSILON_6))
+            {
+                len = EPSILON_4;
+            }
+            return Vector4(((*this).x / len), ((*this).y / len), ((*this).z / len), ((*this).w / len));
+        }
+        Vector4 normalize() {
+            float len = sqrt((((((*this).x * (*this).x) + ((*this).y * (*this).y)) + ((*this).z * (*this).z)) + ((*this).w * (*this).w)));
+            if ((abs(len) <= EPSILON_6))
+            {
+                len = EPSILON_4;
+            }
+            (*this).x = ((*this).x / len);
+            (*this).y = ((*this).y / len);
+            (*this).z = ((*this).z / len);
+            (*this).w = ((*this).w / len);
+            return (*this);
+        }
+    };
+
+    const Vector2 VECTOR2_ZERO = Vector2(0, 0);
+
+    const Vector2 VECTOR2_ONE = Vector2(1, 1);
+
+    const Vector2 VECTOR2_UP = Vector2(0, 1);
+
+    const Vector2 VECTOR2_DOWN = Vector2(0, (-1));
+
+    const Vector2 VECTOR2_RIGHT = Vector2(1, 0);
+
+    const Vector2 VECTOR2_LEFT = Vector2((-1), 0);
+
+    const Vector3 VECTOR3_ZERO = Vector3(0, 0, 0);
+
+    const Vector3 VECTOR3_ONE = Vector3(1, 1, 1);
+
+    const Vector3 VECTOR3_UP = Vector3(0, 1, 0);
+
+    const Vector3 VECTOR3_DOWN = Vector3(0, (-1), 0);
+
+    const Vector3 VECTOR3_RIGHT = Vector3(1, 0, 0);
+
+    const Vector3 VECTOR3_LEFT = Vector3((-1), 0, 0);
+
+    const Vector3 VECTOR3_FORWARD = Vector3(0, 0, 1);
+
+    const Vector3 VECTOR3_BACK = Vector3(0, 0, (-1));
+
+    const Vector4 VECTOR4_ZERO = Vector4(0, 0, 0, 0);
+
+    const Vector4 VECTOR4_ONE = Vector4(1, 1, 1, 1);
+
+    Vector2 vector2Random(float scale) {
+        const float angle = (random() * PI_MUL_2);
+        return Vector2((cos(angle) * scale), (sin(angle) * scale));
+    }
+
+    float vector2Dot(Vector2 v1, Vector2 v2) {
+        return ((v1.x * v2.x) + (v1.y * v2.y));
+    }
+
+    float vector2CosA(Vector2 v1, Vector2 v2) {
+        return (vector2Dot(v1, v2) / (v1.magnitude() * v2.magnitude()));
+    }
+
+    float vector2Radians(Vector2 v1, Vector2 v2) {
+        return acos(vector2CosA(v1, v2));
+    }
+
+    float vector2Angles(Vector2 v1, Vector2 v2) {
+        return radianToAngle(vector2Radians(v1, v2));
+    }
+
+    Vector3 vector3FromVector2(Vector2 v) {
+        return Vector3(v.x, v.y, 1);
+    }
+
+    Vector3 vector3Random(float scale) {
+        const float angle = (random() * PI_MUL_2);
+        const float z = ((-1) + (random() * 2));
+        const float xyScale = (sqrt((1 - (z * z))) * scale);
+        return Vector3((cos(angle) * xyScale), (sin(angle) * xyScale), (z * scale));
+    }
+
+    Vector3 vector3Cross(Vector3 v1, Vector3 v2) {
+        return Vector3(((v1.y * v2.z) - (v1.z * v2.y)), ((v1.z * v2.x) - (v1.x * v2.z)), ((v1.x * v2.y) - (v1.y * v2.x)));
+    }
+
+    float vector3Dot(Vector3 v1, Vector3 v2) {
+        return (((v1.x * v2.x) + (v1.y * v2.y)) + (v1.z * v2.z));
+    }
+
+    float vector3CosA(Vector3 v1, Vector3 v2) {
+        return (vector3Dot(v1, v2) / (v1.magnitude() * v2.magnitude()));
+    }
+
+    float vector3Radians(Vector3 v1, Vector3 v2) {
+        return acos(vector3CosA(v1, v2));
+    }
+
+    float vector3Angles(Vector3 v1, Vector3 v2) {
+        return radianToAngle(vector3Radians(v1, v2));
+    }
+
+    Vector4 vector4FromVector3(Vector3 v) {
+        return Vector4(v.x, v.y, v.z, 1);
+    }
+
+    float vector4Dot(Vector4 v1, Vector4 v2) {
+        return ((((v1.x * v2.x) + (v1.y * v2.y)) + (v1.z * v2.z)) + (v1.w * v2.w));
+    }
+
+    bool betweenVector2(Vector2 x, Vector2 a, Vector2 b) {
+        return (between(x.x, a.x, b.x) && between(x.y, a.y, b.y));
+    }
+
+    bool betweenVector3(Vector3 x, Vector3 a, Vector3 b) {
+        return ((between(x.x, a.x, b.x) && between(x.y, a.y, b.y)) && between(x.z, a.z, b.z));
+    }
+
+    Vector2 clampVector2(Vector2 x, Vector2 a, Vector2 b) {
+        return Vector2(clamp(x.x, a.x, b.x), clamp(x.y, a.y, b.y));
+    }
+
+    Vector3 clampVector3(Vector3 x, Vector3 a, Vector3 b) {
+        return Vector3(clamp(x.x, a.x, b.x), clamp(x.y, a.y, b.y), clamp(x.z, a.z, b.z));
+    }
+
+    Vector2 lerpVector2(Vector2 a, Vector2 b, float t) {
+        return Vector2(lerp(a.x, b.x, t), lerp(a.y, b.y, t));
+    }
+
+    Vector3 lerpVector3(Vector3 a, Vector3 b, float t) {
+        return Vector3(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
+    }
+
+    Vector2 lerpVector2Comp(Vector2 a, Vector2 b, Vector2 t) {
+        return Vector2(lerp(a.x, b.x, t.x), lerp(a.y, b.y, t.y));
+    }
+
+    Vector3 lerpVector3Comp(Vector3 a, Vector3 b, Vector3 t) {
+        return Vector3(lerp(a.x, b.x, t.x), lerp(a.y, b.y, t.y), lerp(a.z, b.z, t.z));
+    }
+
+    Vector3 slerpVector3(Vector3 a, Vector3 b, float t) {
+        const float ma = a.magnitude();
+        const float mb = b.magnitude();
+        if (((ma <= 0) || (mb <= 0)))
+        {
+            return lerpVector3(a, b, t);
+        }
+        Vector3 na = a.scale((1 / ma));
+        Vector3 nb = b.scale((1 / mb));
+        const float d = clamp(vector3Dot(na, nb), (-1), 1);
+        Vector3 relRaw = nb.sub(na.scale(d));
+        const float relMag = relRaw.magnitude();
+        if ((relMag <= 0))
+        {
+            return lerpVector3(a, b, t);
+        }
+        Vector3 rel = relRaw.scale((1 / relMag));
+        const float theta = (acos(d) * t);
+        const float length = lerp(ma, mb, t);
+        return na.scale(cos(theta)).add(rel.scale(sin(theta))).scale(length);
+    }
+
+    Vector3 sampleBezierCurve(Vector3 p0, Vector3 p1, Vector3 p2, float t) {
+        const float s = (1 - t);
+        return p0.scale((s * s)).add(p1.scale(((2 * t) * s))).add(p2.scale((t * t)));
+    }
+
+    Vector3 sampleBezierCurveCubic(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t) {
+        const float s = (1 - t);
+        return p0.scale(((s * s) * s)).add(p1.scale((((3 * t) * s) * s))).add(p2.scale((((3 * t) * t) * s))).add(p3.scale(((t * t) * t)));
+    }
+
+
+    // Generated from eokas module: eokas.math.geometry
+    const float FLOAT32_MAX = 3.40282e+38;
+
+    struct Spherical {
+        float radius = 0;
+        float phi = 0;
+        float theta = 0;
+        Spherical() = default;
+        Spherical(float radius_, float phi_, float theta_) : radius(radius_), phi(phi_), theta(theta_) {}
+    };
+
+    Spherical sphericalFromVector3(Vector3 point) {
+        const float radius = point.magnitude();
+        if ((radius > 0))
+        {
+            return Spherical(radius, acos(clamp((point.y / radius), (-1), 1)), atan2(point.x, point.z));
+        }
+        return Spherical(radius, 0, 0);
+    }
+
+    Vector3 sphericalToVector3(Spherical s) {
+        const float sinPhi = sin(s.phi);
+        return Vector3(((s.radius * sinPhi) * sin(s.theta)), (s.radius * cos(s.phi)), ((s.radius * sinPhi) * cos(s.theta)));
+    }
+
+    struct Ray {
+        Vector3 origin = Vector3(0, 0, 0);
+        Vector3 direction = Vector3(0, 1, 0);
+        Ray() = default;
+        Ray(Vector3 origin_, Vector3 direction_) : origin(origin_), direction(direction_) {}
+        Vector3 point(float t) {
+            return (*this).origin.add((*this).direction.normalized().scale(t));
+        }
+    };
+
+    struct Plane {
+        Vector3 normal = Vector3(0, 1, 0);
+        float distance = 0;
+        Plane() = default;
+        Plane(Vector3 normal_, float distance_) : normal(normal_), distance(distance_) {}
+        float side(Vector3 p) {
+            Vector3 n = (*this).normal.normalized();
+            Vector3 o = n.scale((*this).distance);
+            Vector3 m = p.sub(o);
+            return vector3CosA(n, m);
+        }
+    };
+
+    Plane planeFromNormalPosition(Vector3 normal, Vector3 position) {
+        Vector3 n = normal.normalized();
+        return Plane(normal, vector3Dot(n, position));
+    }
+
+    Plane planeFromPoints(Vector3 p1, Vector3 p2, Vector3 p3) {
+        Vector3 a = p2.sub(p1);
+        Vector3 b = p3.sub(p1);
+        Vector3 n = vector3Cross(a, b);
+        n.normalize();
+        return Plane(n, vector3Dot(n, p1));
+    }
+
+    struct Sphere {
+        Vector3 origin = Vector3(0, 0, 0);
+        float radius = 1;
+        Sphere() = default;
+        Sphere(Vector3 origin_, float radius_) : origin(origin_), radius(radius_) {}
+        float side(Vector3 p) {
+            return (p.sub((*this).origin).magnitude() - (*this).radius);
+        }
+        bool include(Vector3 p) {
+            return ((*this).side(p) <= 0);
+        }
+        Sphere expand(Vector3 p) {
+            Vector3 dir = (*this).origin.sub(p);
+            const float dis = dir.magnitude();
+            if ((dis <= (*this).radius))
+            {
+                return (*this);
+            }
+            const float radius = ((dis + (*this).radius) * 0.5);
+            dir.normalize();
+            (*this).origin = p.add(dir.scale(radius));
+            (*this).radius = radius;
+            return (*this);
+        }
+    };
+
+    struct Rect {
+        Vector2 origin = Vector2(0, 0);
+        Vector2 size = Vector2(0, 0);
+        Rect() = default;
+        Rect(Vector2 origin_, Vector2 size_) : origin(origin_), size(size_) {}
+        bool contains(Vector2 point) {
+            Vector2 end = (*this).origin.add((*this).size);
+            return ((((point.x >= (*this).origin.x) && (point.x <= end.x)) && (point.y >= (*this).origin.y)) && (point.y <= end.y));
+        }
+    };
+
+    struct Bounds2 {
+        Vector2 min = Vector2(0, 0);
+        Vector2 max = Vector2(0, 0);
+        Bounds2() = default;
+        Bounds2(Vector2 min_, Vector2 max_) : min(min_), max(max_) {}
+        float width() {
+            return ((*this).max.x - (*this).min.x);
+        }
+        void setWidth(float value) {
+            const float c = (((*this).min.x + (*this).max.x) * 0.5);
+            (*this).min.x = (c - (value * 0.5));
+            (*this).max.x = (c + (value * 0.5));
+        }
+        float height() {
+            return ((*this).max.y - (*this).min.y);
+        }
+        void setHeight(float value) {
+            const float c = (((*this).min.y + (*this).max.y) * 0.5);
+            (*this).min.y = (c - (value * 0.5));
+            (*this).max.y = (c + (value * 0.5));
+        }
+        Vector2 size() {
+            return (*this).max.sub((*this).min);
+        }
+        void setSize(Vector2 value) {
+            Vector2 c = (*this).center();
+            (*this).min = c.sub(value.scale(0.5));
+            (*this).max = c.add(value.scale(0.5));
+        }
+        Vector2 center() {
+            return (*this).min.add((*this).max).scale(0.5);
+        }
+        void setCenter(Vector2 value) {
+            Vector2 d = value.sub((*this).center());
+            (*this).min = (*this).min.add(d);
+            (*this).max = (*this).max.add(d);
+        }
+        Vector2 extent() {
+            return (*this).max.sub((*this).min).scale(0.5);
+        }
+        void setExtent(Vector2 value) {
+            Vector2 c = (*this).center();
+            (*this).min = c.sub(value);
+            (*this).max = c.add(value);
+        }
+        bool contains(Vector2 p) {
+            return betweenVector2(p, (*this).min, (*this).max);
+        }
+        Bounds2 expand(Vector2 p) {
+            if (((*this).min.x > p.x))
+            {
+                (*this).min.x = p.x;
+            }
+            if (((*this).min.y > p.y))
+            {
+                (*this).min.y = p.y;
+            }
+            if (((*this).max.x < p.x))
+            {
+                (*this).max.x = p.x;
+            }
+            if (((*this).max.y < p.y))
+            {
+                (*this).max.y = p.y;
+            }
+            return (*this);
+        }
+        Bounds2 expandBounds(Bounds2 b) {
+            (*this).expand(b.min);
+            (*this).expand(b.max);
+            return (*this);
+        }
+    };
+
+    struct Bounds3 {
+        Vector3 min = Vector3(0, 0, 0);
+        Vector3 max = Vector3(0, 0, 0);
+        Bounds3() = default;
+        Bounds3(Vector3 min_, Vector3 max_) : min(min_), max(max_) {}
+        float width() {
+            return ((*this).max.x - (*this).min.x);
+        }
+        void setWidth(float value) {
+            const float c = (((*this).min.x + (*this).max.x) * 0.5);
+            (*this).min.x = (c - (value * 0.5));
+            (*this).max.x = (c + (value * 0.5));
+        }
+        float height() {
+            return ((*this).max.y - (*this).min.y);
+        }
+        void setHeight(float value) {
+            const float c = (((*this).min.y + (*this).max.y) * 0.5);
+            (*this).min.y = (c - (value * 0.5));
+            (*this).max.y = (c + (value * 0.5));
+        }
+        float depth() {
+            return ((*this).max.z - (*this).min.z);
+        }
+        void setDepth(float value) {
+            const float c = (((*this).min.z + (*this).max.z) * 0.5);
+            (*this).min.z = (c - (value * 0.5));
+            (*this).max.z = (c + (value * 0.5));
+        }
+        Vector3 size() {
+            return (*this).max.sub((*this).min);
+        }
+        Vector3 center() {
+            return (*this).min.add((*this).max).scale(0.5);
+        }
+        void setCenter(Vector3 value) {
+            Vector3 d = value.sub((*this).center());
+            (*this).min = (*this).min.add(d);
+            (*this).max = (*this).max.add(d);
+        }
+        Vector3 extent() {
+            return (*this).max.sub((*this).min).scale(0.5);
+        }
+        void setExtent(Vector3 value) {
+            Vector3 c = (*this).center();
+            (*this).min = c.sub(value);
+            (*this).max = c.add(value);
+        }
+        bool contains(Vector3 p) {
+            return betweenVector3(p, (*this).min, (*this).max);
+        }
+        Bounds3 expand(Vector3 p) {
+            if (((*this).min.x > p.x))
+            {
+                (*this).min.x = p.x;
+            }
+            if (((*this).min.y > p.y))
+            {
+                (*this).min.y = p.y;
+            }
+            if (((*this).min.z > p.z))
+            {
+                (*this).min.z = p.z;
+            }
+            if (((*this).max.x < p.x))
+            {
+                (*this).max.x = p.x;
+            }
+            if (((*this).max.y < p.y))
+            {
+                (*this).max.y = p.y;
+            }
+            if (((*this).max.z < p.z))
+            {
+                (*this).max.z = p.z;
+            }
+            return (*this);
+        }
+        Bounds3 expandBounds(Bounds3 b) {
+            (*this).expand(b.min);
+            (*this).expand(b.max);
+            return (*this);
+        }
+    };
+
+    bool intersectsRayPlaneHit(float t, Ray ray, Plane plane) {
+        const float a = vector3Dot(plane.normal, ray.direction);
+        if ((abs(a) <= EPSILON_6))
+        {
+            return false;
+        }
+        const float b = vector3Dot(plane.normal, plane.normal.scale(plane.distance));
+        const float c = vector3Dot(plane.normal, ray.origin);
+        t = ((b - c) / a);
+        return (t >= 0);
+    }
+
+    bool intersectsRaySphereHit(float t, Ray ray, Sphere sphere) {
+        Vector3 d = sphere.origin.sub(ray.origin);
+        if ((d.sqrmagnitude() < (sphere.radius * sphere.radius)))
+        {
+            return false;
+        }
+        Vector3 ao = sphere.origin.sub(ray.origin);
+        const float hv = vector3Dot(ao, ray.direction);
+        Vector3 ap = ray.direction.scale(hv);
+        const float el = ((sphere.radius * sphere.radius) - ao.sub(ap).sqrmagnitude());
+        if ((el < 0))
+        {
+            return false;
+        }
+        t = (hv - el);
+        return (t >= 0);
+    }
+
+    bool intersectsRayBounds3Hit(float t, Ray ray, Bounds3 bounds) {
+        const Vector3 bmin = bounds.min;
+        const Vector3 bmax = bounds.max;
+        if (((((ray.origin.x > bmin.x) || (ray.origin.y > bmin.y)) || (ray.origin.z > bmin.z)) && (((ray.origin.x < bmax.x) || (ray.origin.y < bmax.y)) || (ray.origin.z < bmax.z))))
+        {
+            return false;
+        }
+        if (((ray.origin.x <= bmin.x) && (ray.direction.x <= 0)))
+        {
+            return false;
+        }
+        if (((ray.origin.x >= bmax.x) && (ray.direction.x >= 0)))
+        {
+            return false;
+        }
+        if (((ray.origin.y <= bmin.y) && (ray.direction.y <= 0)))
+        {
+            return false;
+        }
+        if (((ray.origin.y >= bmax.y) && (ray.direction.y >= 0)))
+        {
+            return false;
+        }
+        if (((ray.origin.z <= bmin.z) && (ray.direction.z <= 0)))
+        {
+            return false;
+        }
+        if (((ray.origin.z >= bmax.z) && (ray.direction.z >= 0)))
+        {
+            return false;
+        }
+        Vector3 ext = bounds.extent();
+        const Plane p0 = Plane(Vector3((-1), 0, 0), ext.x);
+        const Plane p1 = Plane(Vector3(1, 0, 0), ext.x);
+        const Plane p2 = Plane(Vector3(0, (-1), 0), ext.y);
+        const Plane p3 = Plane(Vector3(0, 1, 0), ext.y);
+        const Plane p4 = Plane(Vector3(0, 0, (-1)), ext.z);
+        const Plane p5 = Plane(Vector3(0, 0, 1), ext.z);
+        float t0 = FLOAT32_MAX;
+        float t1 = 0;
+        float t2 = 0;
+        float t3 = 0;
+        float t4 = 0;
+        float t5 = 0;
+        intersectsRayPlaneHit(t0, ray, p0);
+        intersectsRayPlaneHit(t1, ray, p1);
+        intersectsRayPlaneHit(t2, ray, p2);
+        intersectsRayPlaneHit(t3, ray, p3);
+        intersectsRayPlaneHit(t4, ray, p4);
+        intersectsRayPlaneHit(t5, ray, p5);
+        float minT = t0;
+        if ((t1 < minT))
+        {
+            minT = t1;
+        }
+        if ((t2 < minT))
+        {
+            minT = t2;
+        }
+        if ((t3 < minT))
+        {
+            minT = t3;
+        }
+        if ((t4 < minT))
+        {
+            minT = t4;
+        }
+        if ((t5 < minT))
+        {
+            minT = t5;
+        }
+        t = minT;
+        return (t >= 0);
+    }
+
+    bool intersectsRayTriangle(float t, Ray ray, Vector3 v0, Vector3 v1, Vector3 v2) {
+        t = 0;
+        Vector3 e1 = v1.sub(v0);
+        Vector3 e2 = v2.sub(v0);
+        const Vector3 p = vector3Cross(ray.direction, e2);
+        float det = vector3Dot(e1, p);
+        Vector3 Tvec = Vector3(0, 0, 0);
+        if ((det > 0))
+        {
+            Tvec = ray.origin.sub(v0);
+        }
+        else
+        {
+            Tvec = v0.sub(ray.origin);
+            det = (0 - det);
+        }
+        if ((det < EPSILON_4))
+        {
+            return false;
+        }
+        const Vector3 Q = vector3Cross(Tvec, e1);
+        const float u = vector3Dot(Tvec, p);
+        if (((u < 0) || (u > det)))
+        {
+            return false;
+        }
+        const float v = vector3Dot(ray.direction, Q);
+        if (((v < 0) || ((u + v) > det)))
+        {
+            return false;
+        }
+        t = vector3Dot(e2, Q);
+        const float invdet = (1 / det);
+        t = (t * invdet);
+        return true;
+    }
+
+    bool intersectsRayPlane(Ray ray, Plane plane) {
+        float t = FLOAT32_MAX;
+        return intersectsRayPlaneHit(t, ray, plane);
+    }
+
+    bool intersectsRaySphere(Ray ray, Sphere sphere) {
+        float t = FLOAT32_MAX;
+        return intersectsRaySphereHit(t, ray, sphere);
+    }
+
+    bool intersectsRayBounds3(Ray ray, Bounds3 bounds) {
+        float t = FLOAT32_MAX;
+        return intersectsRayBounds3Hit(t, ray, bounds);
+    }
+
+
+    // Generated from eokas module: eokas.math.matrix
+    struct Matrix2 : public Add<Matrix2>, public Sub<Matrix2>, public Mul<Matrix2>, public Neg<Matrix2>, public Equals<Matrix2> {
+        float m00 = 0;
+        float m01 = 0;
+        float m10 = 0;
+        float m11 = 0;
+        Matrix2() = default;
+        Matrix2(float m00_, float m01_, float m10_, float m11_) : m00(m00_), m01(m01_), m10(m10_), m11(m11_) {}
+        float at(std::int32_t row, std::int32_t col) {
+            if ((row == 0LL))
+            {
+                if ((col == 0LL))
+                {
+                    return (*this).m00;
+                }
+                return (*this).m01;
+            }
+            if ((col == 0LL))
+            {
+                return (*this).m10;
+            }
+            return (*this).m11;
+        }
+        void setAt(std::int32_t row, std::int32_t col, float v) {
+            if ((row == 0LL))
+            {
+                if ((col == 0LL))
+                {
+                    (*this).m00 = v;
+                }
+                else
+                {
+                    (*this).m01 = v;
+                }
+            }
+            else
+            {
+                if ((col == 0LL))
+                {
+                    (*this).m10 = v;
+                }
+                else
+                {
+                    (*this).m11 = v;
+                }
+            }
+        }
+        Matrix2 neg() override {
+            return Matrix2((0 - (*this).m00), (0 - (*this).m01), (0 - (*this).m10), (0 - (*this).m11));
+        }
+        Matrix2 add(Matrix2 rhs) override {
+            return Matrix2(((*this).m00 + rhs.m00), ((*this).m01 + rhs.m01), ((*this).m10 + rhs.m10), ((*this).m11 + rhs.m11));
+        }
+        Matrix2 sub(Matrix2 rhs) override {
+            return Matrix2(((*this).m00 - rhs.m00), ((*this).m01 - rhs.m01), ((*this).m10 - rhs.m10), ((*this).m11 - rhs.m11));
+        }
+        Matrix2 mul(Matrix2 rhs) override {
+            return Matrix2((((*this).m00 * rhs.m00) + ((*this).m01 * rhs.m10)), (((*this).m00 * rhs.m01) + ((*this).m01 * rhs.m11)), (((*this).m10 * rhs.m00) + ((*this).m11 * rhs.m10)), (((*this).m10 * rhs.m01) + ((*this).m11 * rhs.m11)));
+        }
+        Matrix2 scale(float t) {
+            return Matrix2(((*this).m00 * t), ((*this).m01 * t), ((*this).m10 * t), ((*this).m11 * t));
+        }
+        bool equals(Matrix2 rhs) override {
+            return ((((abs(((*this).m00 - rhs.m00)) <= EPSILON_6) && (abs(((*this).m01 - rhs.m01)) <= EPSILON_6)) && (abs(((*this).m10 - rhs.m10)) <= EPSILON_6)) && (abs(((*this).m11 - rhs.m11)) <= EPSILON_6));
+        }
+        float confactor(std::int32_t i, std::int32_t j) {
+            float sign = 1;
+            if ((((i + j) % 2LL) != 0LL))
+            {
+                sign = (-1);
+            }
+            const std::int32_t row = (1LL - i);
+            const std::int32_t col = (1LL - i);
+            return ((*this).at(row, col) * sign);
+        }
+        float determinant() {
+            return (((*this).m00 * (*this).m11) - ((*this).m01 * (*this).m10));
+        }
+        Matrix2 transposed() {
+            return Matrix2((*this).m00, (*this).m10, (*this).m01, (*this).m11);
+        }
+        Matrix2 transpose() {
+            const float temp = (*this).m01;
+            (*this).m01 = (*this).m10;
+            (*this).m10 = temp;
+            return (*this);
+        }
+        Matrix2 adjoint() {
+            return Matrix2((*this).m11, (0 - (*this).m01), (0 - (*this).m10), (*this).m00);
+        }
+        Matrix2 inverse() {
+            const float det = (*this).determinant();
+            if ((abs(det) <= EPSILON_6))
+            {
+                return Matrix2(0, 0, 0, 0);
+            }
+            return (*this).adjoint().scale((1 / det));
+        }
+    };
+
+    struct Matrix3 : public Add<Matrix3>, public Sub<Matrix3>, public Mul<Matrix3>, public Neg<Matrix3>, public Equals<Matrix3> {
+        float m00 = 0;
+        float m01 = 0;
+        float m02 = 0;
+        float m10 = 0;
+        float m11 = 0;
+        float m12 = 0;
+        float m20 = 0;
+        float m21 = 0;
+        float m22 = 0;
+        Matrix3() = default;
+        Matrix3(float m00_, float m01_, float m02_, float m10_, float m11_, float m12_, float m20_, float m21_, float m22_) : m00(m00_), m01(m01_), m02(m02_), m10(m10_), m11(m11_), m12(m12_), m20(m20_), m21(m21_), m22(m22_) {}
+        float at(std::int32_t row, std::int32_t col) {
+            if ((row == 0LL))
+            {
+                if ((col == 0LL))
+                {
+                    return (*this).m00;
+                }
+                if ((col == 1LL))
+                {
+                    return (*this).m01;
+                }
+                return (*this).m02;
+            }
+            if ((row == 1LL))
+            {
+                if ((col == 0LL))
+                {
+                    return (*this).m10;
+                }
+                if ((col == 1LL))
+                {
+                    return (*this).m11;
+                }
+                return (*this).m12;
+            }
+            if ((col == 0LL))
+            {
+                return (*this).m20;
+            }
+            if ((col == 1LL))
+            {
+                return (*this).m21;
+            }
+            return (*this).m22;
+        }
+        void setAt(std::int32_t row, std::int32_t col, float v) {
+            if ((row == 0LL))
+            {
+                if ((col == 0LL))
+                {
+                    (*this).m00 = v;
+                }
+                else
+                {
+                    if ((col == 1LL))
+                    {
+                        (*this).m01 = v;
+                    }
+                    else
+                    {
+                        (*this).m02 = v;
+                    }
+                }
+            }
+            else
+            {
+                if ((row == 1LL))
+                {
+                    if ((col == 0LL))
+                    {
+                        (*this).m10 = v;
+                    }
+                    else
+                    {
+                        if ((col == 1LL))
+                        {
+                            (*this).m11 = v;
+                        }
+                        else
+                        {
+                            (*this).m12 = v;
+                        }
+                    }
+                }
+                else
+                {
+                    if ((col == 0LL))
+                    {
+                        (*this).m20 = v;
+                    }
+                    else
+                    {
+                        if ((col == 1LL))
+                        {
+                            (*this).m21 = v;
+                        }
+                        else
+                        {
+                            (*this).m22 = v;
+                        }
+                    }
+                }
+            }
+        }
+        Matrix3 neg() override {
+            return Matrix3((0 - (*this).m00), (0 - (*this).m01), (0 - (*this).m02), (0 - (*this).m10), (0 - (*this).m11), (0 - (*this).m12), (0 - (*this).m20), (0 - (*this).m21), (0 - (*this).m22));
+        }
+        Matrix3 add(Matrix3 rhs) override {
+            return Matrix3(((*this).m00 + rhs.m00), ((*this).m01 + rhs.m01), ((*this).m02 + rhs.m02), ((*this).m10 + rhs.m10), ((*this).m11 + rhs.m11), ((*this).m12 + rhs.m12), ((*this).m20 + rhs.m20), ((*this).m21 + rhs.m21), ((*this).m22 + rhs.m22));
+        }
+        Matrix3 sub(Matrix3 rhs) override {
+            return Matrix3(((*this).m00 - rhs.m00), ((*this).m01 - rhs.m01), ((*this).m02 - rhs.m02), ((*this).m10 - rhs.m10), ((*this).m11 - rhs.m11), ((*this).m12 - rhs.m12), ((*this).m20 - rhs.m20), ((*this).m21 - rhs.m21), ((*this).m22 - rhs.m22));
+        }
+        Matrix3 mul(Matrix3 rhs) override {
+            return Matrix3(((*this).m00 * rhs.m00), ((*this).m01 * rhs.m01), ((*this).m02 * rhs.m02), ((*this).m10 * rhs.m10), ((*this).m11 * rhs.m11), ((*this).m12 * rhs.m12), ((*this).m20 * rhs.m20), ((*this).m21 * rhs.m21), ((*this).m22 * rhs.m22));
+        }
+        Matrix3 scale(float t) {
+            return Matrix3(((*this).m00 * t), ((*this).m01 * t), ((*this).m02 * t), ((*this).m10 * t), ((*this).m11 * t), ((*this).m12 * t), ((*this).m20 * t), ((*this).m21 * t), ((*this).m22 * t));
+        }
+        bool equals(Matrix3 rhs) override {
+            return (((((((((abs(((*this).m00 - rhs.m00)) <= EPSILON_6) && (abs(((*this).m01 - rhs.m01)) <= EPSILON_6)) && (abs(((*this).m02 - rhs.m02)) <= EPSILON_6)) && (abs(((*this).m10 - rhs.m10)) <= EPSILON_6)) && (abs(((*this).m11 - rhs.m11)) <= EPSILON_6)) && (abs(((*this).m12 - rhs.m12)) <= EPSILON_6)) && (abs(((*this).m20 - rhs.m20)) <= EPSILON_6)) && (abs(((*this).m21 - rhs.m21)) <= EPSILON_6)) && (abs(((*this).m22 - rhs.m22)) <= EPSILON_6));
+        }
+        float confactor(std::int32_t i, std::int32_t j) {
+            Matrix2 cm = Matrix2(0, 0, 0, 0);
+            std::int32_t row = 0LL;
+            while ((row < 3LL))
+            {
+                std::int32_t col = 0LL;
+                while ((col < 3LL))
+                {
+                    if (((row != i) && (col != j)))
+                    {
+                        const std::int32_t r = ((row < i) ? row : (row - 1LL));
+                        const std::int32_t c = ((col < j) ? col : (col - 1LL));
+                        cm.setAt(r, c, (*this).at(row, col));
+                    }
+                    col = (col + 1LL);
+                }
+                row = (row + 1LL);
+            }
+            float sign = 1;
+            if ((((i + j) % 2LL) != 0LL))
+            {
+                sign = (-1);
+            }
+            return (sign * cm.determinant());
+        }
+        float determinant() {
+            return ((((((((*this).m00 * (*this).m11) * (*this).m22) + (((*this).m01 * (*this).m12) * (*this).m20)) + (((*this).m02 * (*this).m10) * (*this).m21)) - (((*this).m02 * (*this).m11) * (*this).m20)) - (((*this).m00 * (*this).m12) * (*this).m21)) - (((*this).m01 * (*this).m10) * (*this).m22));
+        }
+        Matrix3 transposed() {
+            return Matrix3((*this).m00, (*this).m10, (*this).m20, (*this).m01, (*this).m11, (*this).m21, (*this).m02, (*this).m12, (*this).m22);
+        }
+        Matrix3 transpose() {
+            const Matrix3 t = (*this).transposed();
+            (*this).m00 = t.m00;
+            (*this).m01 = t.m01;
+            (*this).m02 = t.m02;
+            (*this).m10 = t.m10;
+            (*this).m11 = t.m11;
+            (*this).m12 = t.m12;
+            (*this).m20 = t.m20;
+            (*this).m21 = t.m21;
+            (*this).m22 = t.m22;
+            return (*this);
+        }
+        Matrix3 adjoint() {
+            Matrix3 adj = Matrix3(0, 0, 0, 0, 0, 0, 0, 0, 0);
+            adj.m00 = (*this).confactor(0LL, 0LL);
+            adj.m01 = (*this).confactor(0LL, 1LL);
+            adj.m02 = (*this).confactor(0LL, 2LL);
+            adj.m10 = (*this).confactor(1LL, 0LL);
+            adj.m11 = (*this).confactor(1LL, 1LL);
+            adj.m12 = (*this).confactor(1LL, 2LL);
+            adj.m20 = (*this).confactor(2LL, 0LL);
+            adj.m21 = (*this).confactor(2LL, 1LL);
+            adj.m22 = (*this).confactor(2LL, 2LL);
+            adj.transpose();
+            return adj;
+        }
+        Matrix3 inverse() {
+            const float det = (*this).determinant();
+            if ((abs(det) <= EPSILON_6))
+            {
+                return Matrix3(0, 0, 0, 0, 0, 0, 0, 0, 0);
+            }
+            return (*this).adjoint().scale((1 / det));
+        }
+    };
+
+    struct Matrix4 : public Add<Matrix4>, public Sub<Matrix4>, public Mul<Matrix4>, public Neg<Matrix4>, public Equals<Matrix4> {
+        float m00 = 0;
+        float m01 = 0;
+        float m02 = 0;
+        float m03 = 0;
+        float m10 = 0;
+        float m11 = 0;
+        float m12 = 0;
+        float m13 = 0;
+        float m20 = 0;
+        float m21 = 0;
+        float m22 = 0;
+        float m23 = 0;
+        float m30 = 0;
+        float m31 = 0;
+        float m32 = 0;
+        float m33 = 0;
+        Matrix4() = default;
+        Matrix4(float m00_, float m01_, float m02_, float m03_, float m10_, float m11_, float m12_, float m13_, float m20_, float m21_, float m22_, float m23_, float m30_, float m31_, float m32_, float m33_) : m00(m00_), m01(m01_), m02(m02_), m03(m03_), m10(m10_), m11(m11_), m12(m12_), m13(m13_), m20(m20_), m21(m21_), m22(m22_), m23(m23_), m30(m30_), m31(m31_), m32(m32_), m33(m33_) {}
+        float at(std::int32_t row, std::int32_t col) {
+            if ((row == 0LL))
+            {
+                if ((col == 0LL))
+                {
+                    return (*this).m00;
+                }
+                if ((col == 1LL))
+                {
+                    return (*this).m01;
+                }
+                if ((col == 2LL))
+                {
+                    return (*this).m02;
+                }
+                return (*this).m03;
+            }
+            if ((row == 1LL))
+            {
+                if ((col == 0LL))
+                {
+                    return (*this).m10;
+                }
+                if ((col == 1LL))
+                {
+                    return (*this).m11;
+                }
+                if ((col == 2LL))
+                {
+                    return (*this).m12;
+                }
+                return (*this).m13;
+            }
+            if ((row == 2LL))
+            {
+                if ((col == 0LL))
+                {
+                    return (*this).m20;
+                }
+                if ((col == 1LL))
+                {
+                    return (*this).m21;
+                }
+                if ((col == 2LL))
+                {
+                    return (*this).m22;
+                }
+                return (*this).m23;
+            }
+            if ((col == 0LL))
+            {
+                return (*this).m30;
+            }
+            if ((col == 1LL))
+            {
+                return (*this).m31;
+            }
+            if ((col == 2LL))
+            {
+                return (*this).m32;
+            }
+            return (*this).m33;
+        }
+        void setAt(std::int32_t row, std::int32_t col, float v) {
+            if ((row == 0LL))
+            {
+                if ((col == 0LL))
+                {
+                    (*this).m00 = v;
+                }
+                else
+                {
+                    if ((col == 1LL))
+                    {
+                        (*this).m01 = v;
+                    }
+                    else
+                    {
+                        if ((col == 2LL))
+                        {
+                            (*this).m02 = v;
+                        }
+                        else
+                        {
+                            (*this).m03 = v;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                if ((row == 1LL))
+                {
+                    if ((col == 0LL))
+                    {
+                        (*this).m10 = v;
+                    }
+                    else
+                    {
+                        if ((col == 1LL))
+                        {
+                            (*this).m11 = v;
+                        }
+                        else
+                        {
+                            if ((col == 2LL))
+                            {
+                                (*this).m12 = v;
+                            }
+                            else
+                            {
+                                (*this).m13 = v;
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    if ((row == 2LL))
+                    {
+                        if ((col == 0LL))
+                        {
+                            (*this).m20 = v;
+                        }
+                        else
+                        {
+                            if ((col == 1LL))
+                            {
+                                (*this).m21 = v;
+                            }
+                            else
+                            {
+                                if ((col == 2LL))
+                                {
+                                    (*this).m22 = v;
+                                }
+                                else
+                                {
+                                    (*this).m23 = v;
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if ((col == 0LL))
+                        {
+                            (*this).m30 = v;
+                        }
+                        else
+                        {
+                            if ((col == 1LL))
+                            {
+                                (*this).m31 = v;
+                            }
+                            else
+                            {
+                                if ((col == 2LL))
+                                {
+                                    (*this).m32 = v;
+                                }
+                                else
+                                {
+                                    (*this).m33 = v;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Matrix4 neg() override {
+            return Matrix4((0 - (*this).m00), (0 - (*this).m01), (0 - (*this).m02), (0 - (*this).m03), (0 - (*this).m10), (0 - (*this).m11), (0 - (*this).m12), (0 - (*this).m13), (0 - (*this).m20), (0 - (*this).m21), (0 - (*this).m22), (0 - (*this).m23), (0 - (*this).m30), (0 - (*this).m31), (0 - (*this).m32), (0 - (*this).m33));
+        }
+        Matrix4 add(Matrix4 rhs) override {
+            return Matrix4(((*this).m00 + rhs.m00), ((*this).m01 + rhs.m01), ((*this).m02 + rhs.m02), ((*this).m03 + rhs.m03), ((*this).m10 + rhs.m10), ((*this).m11 + rhs.m11), ((*this).m12 + rhs.m12), ((*this).m13 + rhs.m13), ((*this).m20 + rhs.m20), ((*this).m21 + rhs.m21), ((*this).m22 + rhs.m22), ((*this).m23 + rhs.m23), ((*this).m30 + rhs.m30), ((*this).m31 + rhs.m31), ((*this).m32 + rhs.m32), ((*this).m33 + rhs.m33));
+        }
+        Matrix4 sub(Matrix4 rhs) override {
+            return Matrix4(((*this).m00 - rhs.m00), ((*this).m01 - rhs.m01), ((*this).m02 - rhs.m02), ((*this).m03 - rhs.m03), ((*this).m10 - rhs.m10), ((*this).m11 - rhs.m11), ((*this).m12 - rhs.m12), ((*this).m13 - rhs.m13), ((*this).m20 - rhs.m20), ((*this).m21 - rhs.m21), ((*this).m22 - rhs.m22), ((*this).m23 - rhs.m23), ((*this).m30 - rhs.m30), ((*this).m31 - rhs.m31), ((*this).m32 - rhs.m32), ((*this).m33 - rhs.m33));
+        }
+        Matrix4 mul(Matrix4 rhs) override {
+            return Matrix4(((*this).m00 * rhs.m00), ((*this).m01 * rhs.m01), ((*this).m02 * rhs.m02), ((*this).m03 * rhs.m03), ((*this).m10 * rhs.m10), ((*this).m11 * rhs.m11), ((*this).m12 * rhs.m12), ((*this).m13 * rhs.m13), ((*this).m20 * rhs.m20), ((*this).m21 * rhs.m21), ((*this).m22 * rhs.m22), ((*this).m23 * rhs.m23), ((*this).m30 * rhs.m30), ((*this).m31 * rhs.m31), ((*this).m32 * rhs.m32), ((*this).m33 * rhs.m33));
+        }
+        Matrix4 scale(float t) {
+            return Matrix4(((*this).m00 * t), ((*this).m01 * t), ((*this).m02 * t), ((*this).m03 * t), ((*this).m10 * t), ((*this).m11 * t), ((*this).m12 * t), ((*this).m13 * t), ((*this).m20 * t), ((*this).m21 * t), ((*this).m22 * t), ((*this).m23 * t), ((*this).m30 * t), ((*this).m31 * t), ((*this).m32 * t), ((*this).m33 * t));
+        }
+        bool equals(Matrix4 rhs) override {
+            return ((((((((((((((((abs(((*this).m00 - rhs.m00)) <= EPSILON_6) && (abs(((*this).m01 - rhs.m01)) <= EPSILON_6)) && (abs(((*this).m02 - rhs.m02)) <= EPSILON_6)) && (abs(((*this).m03 - rhs.m03)) <= EPSILON_6)) && (abs(((*this).m10 - rhs.m10)) <= EPSILON_6)) && (abs(((*this).m11 - rhs.m11)) <= EPSILON_6)) && (abs(((*this).m12 - rhs.m12)) <= EPSILON_6)) && (abs(((*this).m13 - rhs.m13)) <= EPSILON_6)) && (abs(((*this).m20 - rhs.m20)) <= EPSILON_6)) && (abs(((*this).m21 - rhs.m21)) <= EPSILON_6)) && (abs(((*this).m22 - rhs.m22)) <= EPSILON_6)) && (abs(((*this).m23 - rhs.m23)) <= EPSILON_6)) && (abs(((*this).m30 - rhs.m30)) <= EPSILON_6)) && (abs(((*this).m31 - rhs.m31)) <= EPSILON_6)) && (abs(((*this).m32 - rhs.m32)) <= EPSILON_6)) && (abs(((*this).m33 - rhs.m33)) <= EPSILON_6));
+        }
+        float confactor(std::int32_t i, std::int32_t j) {
+            Matrix3 cm = Matrix3(0, 0, 0, 0, 0, 0, 0, 0, 0);
+            std::int32_t row = 0LL;
+            while ((row < 4LL))
+            {
+                std::int32_t col = 0LL;
+                while ((col < 4LL))
+                {
+                    if (((row != i) && (col != j)))
+                    {
+                        const std::int32_t r = ((row < i) ? row : (row - 1LL));
+                        const std::int32_t c = ((col < j) ? col : (col - 1LL));
+                        cm.setAt(r, c, (*this).at(row, col));
+                    }
+                    col = (col + 1LL);
+                }
+                row = (row + 1LL);
+            }
+            float sign = 1;
+            if ((((i + j) % 2LL) != 0LL))
+            {
+                sign = (-1);
+            }
+            return (sign * cm.determinant());
+        }
+        float determinant() {
+            return (((((((((((*this).m00 * (*this).m11) * (*this).m22) * (*this).m33) + ((((*this).m01 * (*this).m12) * (*this).m23) * (*this).m30)) + ((((*this).m02 * (*this).m13) * (*this).m20) * (*this).m31)) + ((((*this).m03 * (*this).m10) * (*this).m21) * (*this).m32)) - ((((*this).m03 * (*this).m12) * (*this).m21) * (*this).m30)) - ((((*this).m00 * (*this).m13) * (*this).m22) * (*this).m31)) - ((((*this).m01 * (*this).m10) * (*this).m23) * (*this).m32)) - ((((*this).m02 * (*this).m11) * (*this).m20) * (*this).m33));
+        }
+        Matrix4 transposed() {
+            return Matrix4((*this).m00, (*this).m10, (*this).m20, (*this).m30, (*this).m01, (*this).m11, (*this).m21, (*this).m31, (*this).m02, (*this).m12, (*this).m22, (*this).m32, (*this).m03, (*this).m13, (*this).m23, (*this).m33);
+        }
+        Matrix4 transpose() {
+            const Matrix4 t = (*this).transposed();
+            (*this).m00 = t.m00;
+            (*this).m01 = t.m01;
+            (*this).m02 = t.m02;
+            (*this).m03 = t.m03;
+            (*this).m10 = t.m10;
+            (*this).m11 = t.m11;
+            (*this).m12 = t.m12;
+            (*this).m13 = t.m13;
+            (*this).m20 = t.m20;
+            (*this).m21 = t.m21;
+            (*this).m22 = t.m22;
+            (*this).m23 = t.m23;
+            (*this).m30 = t.m30;
+            (*this).m31 = t.m31;
+            (*this).m32 = t.m32;
+            (*this).m33 = t.m33;
+            return (*this);
+        }
+        Matrix4 adjoint() {
+            Matrix4 adj = Matrix4(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            adj.m00 = (*this).confactor(0LL, 0LL);
+            adj.m01 = (*this).confactor(0LL, 1LL);
+            adj.m02 = (*this).confactor(0LL, 2LL);
+            adj.m03 = (*this).confactor(0LL, 3LL);
+            adj.m10 = (*this).confactor(1LL, 0LL);
+            adj.m11 = (*this).confactor(1LL, 1LL);
+            adj.m12 = (*this).confactor(1LL, 2LL);
+            adj.m13 = (*this).confactor(1LL, 3LL);
+            adj.m20 = (*this).confactor(2LL, 0LL);
+            adj.m21 = (*this).confactor(2LL, 1LL);
+            adj.m22 = (*this).confactor(2LL, 2LL);
+            adj.m23 = (*this).confactor(2LL, 3LL);
+            adj.m30 = (*this).confactor(3LL, 0LL);
+            adj.m31 = (*this).confactor(3LL, 1LL);
+            adj.m32 = (*this).confactor(3LL, 2LL);
+            adj.m33 = (*this).confactor(3LL, 3LL);
+            adj.transpose();
+            return adj;
+        }
+        Matrix4 inverse() {
+            const float det = (*this).determinant();
+            if ((abs(det) <= EPSILON_6))
+            {
+                return Matrix4(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            }
+            return (*this).adjoint().scale((1 / det));
+        }
+    };
+
+    const Matrix2 MATRIX2_ZERO = Matrix2(0, 0, 0, 0);
+
+    const Matrix2 MATRIX2_IDENTITY = Matrix2(1, 0, 0, 1);
+
+    const Matrix3 MATRIX3_ZERO = Matrix3(0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+    const Matrix3 MATRIX3_IDENTITY = Matrix3(1, 0, 0, 0, 1, 0, 0, 0, 1);
+
+    const Matrix4 MATRIX4_ZERO = Matrix4(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+    const Matrix4 MATRIX4_IDENTITY = Matrix4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+
+    Matrix3 matrix3Translation(Vector2 dir) {
+        Matrix3 m = MATRIX3_IDENTITY;
+        m.m20 = dir.x;
+        m.m21 = dir.y;
+        return m;
+    }
+
+    Matrix3 matrix3Rotation(Vector2 axis, float angle) {
+        const float sinAngle = sin(angle);
+        const float cosAngle = cos(angle);
+        const float x = axis.x;
+        const float y = axis.y;
+        Matrix3 m = MATRIX3_IDENTITY;
+        m.m00 = cosAngle;
+        m.m01 = sinAngle;
+        m.m02 = 0;
+        m.m10 = (0 - sinAngle);
+        m.m11 = cosAngle;
+        m.m12 = 0;
+        m.m20 = ((x * (1 - cosAngle)) + (y * sinAngle));
+        m.m21 = ((y * (1 - cosAngle)) - (x * cosAngle));
+        m.m22 = 1;
+        return m;
+    }
+
+    Matrix3 matrix3Scaling(Vector2 scale) {
+        Matrix3 m = MATRIX3_IDENTITY;
+        m.m00 = scale.x;
+        m.m11 = scale.y;
+        return m;
+    }
+
+    Vector3 matrix3TransformVec(Vector3 v, Matrix3 t) {
+        return Vector3((((v.x * t.m00) + (v.y * t.m10)) + (v.z * t.m20)), (((v.x * t.m01) + (v.y * t.m11)) + (v.z * t.m21)), (((v.x * t.m02) + (v.y * t.m12)) + (v.z * t.m22)));
+    }
+
+    Matrix3 matrix3Transform(Matrix3 m, Matrix3 t) {
+        return Matrix3((((m.m00 * t.m00) + (m.m01 * t.m10)) + (m.m02 * t.m20)), (((m.m00 * t.m01) + (m.m01 * t.m11)) + (m.m02 * t.m21)), (((m.m00 * t.m02) + (m.m01 * t.m12)) + (m.m02 * t.m22)), (((m.m10 * t.m00) + (m.m11 * t.m10)) + (m.m12 * t.m20)), (((m.m10 * t.m01) + (m.m11 * t.m11)) + (m.m12 * t.m21)), (((m.m10 * t.m02) + (m.m11 * t.m12)) + (m.m12 * t.m22)), (((m.m20 * t.m00) + (m.m21 * t.m10)) + (m.m22 * t.m20)), (((m.m20 * t.m01) + (m.m21 * t.m11)) + (m.m22 * t.m21)), (((m.m20 * t.m02) + (m.m21 * t.m12)) + (m.m22 * t.m22)));
+    }
+
+    Matrix4 matrix4Translate(Vector3 dir) {
+        Matrix4 m = MATRIX4_IDENTITY;
+        m.m30 = dir.x;
+        m.m31 = dir.y;
+        m.m32 = dir.z;
+        return m;
+    }
+
+    Matrix4 matrix4Rotate(Vector3 axis, float angle) {
+        const float x = axis.x;
+        const float y = axis.y;
+        const float z = axis.z;
+        const float sinAngle = sin(angle);
+        const float cosAngle = cos(angle);
+        const float t = (1 - cosAngle);
+        Matrix4 m = MATRIX4_IDENTITY;
+        m.m00 = (((x * x) * t) + cosAngle);
+        m.m10 = (((x * y) * t) - (z * sinAngle));
+        m.m20 = (((x * z) * t) + (y * sinAngle));
+        m.m01 = (((y * x) * t) + (z * sinAngle));
+        m.m11 = (((y * y) * t) + cosAngle);
+        m.m21 = (((y * z) * t) - (x * sinAngle));
+        m.m02 = (((z * x) * t) - (y * sinAngle));
+        m.m12 = (((z * y) * t) + (x * sinAngle));
+        m.m22 = (((z * z) * t) + cosAngle);
+        return m;
+    }
+
+    Matrix4 matrix4Scale(Vector3 scale) {
+        Matrix4 m = MATRIX4_IDENTITY;
+        m.m00 = scale.x;
+        m.m11 = scale.y;
+        m.m22 = scale.z;
+        return m;
+    }
+
+    Matrix4 matrix4LookToLH(Vector3 pos, Vector3 forward, Vector3 up) {
+        Vector3 r2 = forward.normalized();
+        Vector3 r0 = vector3Cross(up, r2);
+        r0.normalize();
+        Vector3 r1 = vector3Cross(r2, r0);
+        Vector3 negpos = pos.neg();
+        const float d0 = vector3Dot(r0, negpos);
+        const float d1 = vector3Dot(r1, negpos);
+        const float d2 = vector3Dot(r2, negpos);
+        Matrix4 m = Matrix4(r0.x, r0.y, r0.z, d0, r1.x, r1.y, r1.z, d1, r2.x, r2.y, r2.z, d2, 0, 0, 0, 1);
+        m.transpose();
+        return m;
+    }
+
+    Matrix4 matrix4LookAtLH(Vector3 pos, Vector3 focus, Vector3 up) {
+        return matrix4LookToLH(pos, focus.sub(pos), up);
+    }
+
+    Matrix4 matrix4LookToRH(Vector3 pos, Vector3 forward, Vector3 up) {
+        return matrix4LookToLH(pos, forward.neg(), up);
+    }
+
+    Matrix4 matrix4LookAtRH(Vector3 pos, Vector3 focus, Vector3 up) {
+        return matrix4LookToLH(pos, pos.sub(focus), up);
+    }
+
+    Matrix4 matrix4OrthographicLH(float width, float height, float near, float far) {
+        const float range = (1 / (far - near));
+        return Matrix4((2 / width), 0, 0, 0, 0, (2 / height), 0, 0, 0, 0, range, 0, 0, 0, (0 - (range * near)), 1);
+    }
+
+    Matrix4 matrix4OrthographicRH(float width, float height, float near, float far) {
+        const float range = (1 / (near - far));
+        return Matrix4((2 / width), 0, 0, 0, 0, (2 / height), 0, 0, 0, 0, range, 0, 0, 0, (range * near), 1);
+    }
+
+    Matrix4 matrix4OrthographicOffCenterLH(float left, float right, float top, float bottom, float near, float far) {
+        const float reciprocalWidth = (1 / (right - left));
+        const float reciprocalHeight = (1 / (top - bottom));
+        const float range = (1 / (far - near));
+        return Matrix4((reciprocalHeight + reciprocalWidth), 0, 0, 0, 0, (reciprocalHeight + reciprocalHeight), 0, 0, 0, 0, range, 0, (0 - ((left + right) * reciprocalWidth)), (0 - ((top + bottom) * reciprocalHeight)), (0 - (range * near)), 1);
+    }
+
+    Matrix4 matrix4OrthographicOffCenterRH(float left, float right, float top, float bottom, float near, float far) {
+        const float reciprocalWidth = (1 / (right - left));
+        const float reciprocalHeight = (1 / (top - bottom));
+        const float range = (1 / (near - far));
+        return Matrix4((reciprocalHeight + reciprocalWidth), 0, 0, 0, 0, (reciprocalHeight + reciprocalHeight), 0, 0, 0, 0, range, 0, (0 - ((left + right) * reciprocalWidth)), (0 - ((top + bottom) * reciprocalHeight)), (range * near), 1);
+    }
+
+    Matrix4 matrix4PerspectiveLH(float width, float height, float near, float far) {
+        const float twoNear = (near + near);
+        const float range = (far / (far - near));
+        return Matrix4((twoNear / width), 0, 0, 0, 0, (twoNear / height), 0, 0, 0, 0, range, 1, 0, 0, (0 - (range * near)), 0);
+    }
+
+    Matrix4 matrix4PerspectiveRH(float width, float height, float near, float far) {
+        const float twoNear = (near + near);
+        const float range = (far / (near - far));
+        return Matrix4((twoNear / width), 0, 0, 0, 0, (twoNear / height), 0, 0, 0, 0, range, (-1), 0, 0, (range * near), 0);
+    }
+
+    Matrix4 matrix4PerspectiveFovLH(float fov, float aspect, float near, float far) {
+        const float sinFov = sin((fov * 0.5));
+        const float cosFov = cos((fov * 0.5));
+        const float height = (cosFov / sinFov);
+        const float width = (height / aspect);
+        const float range = (far / (far - near));
+        return Matrix4(width, 0, 0, 0, 0, height, 0, 0, 0, 0, range, 1, 0, 0, (0 - (range * near)), 0);
+    }
+
+    Matrix4 matrix4PerspectiveFovRH(float fov, float aspect, float near, float far) {
+        const float sinFov = sin((fov * 0.5));
+        const float cosFov = cos((fov * 0.5));
+        const float height = (cosFov / sinFov);
+        const float width = (height / aspect);
+        const float range = (far / (near - far));
+        return Matrix4(width, 0, 0, 0, 0, height, 0, 0, 0, 0, range, 1, 0, 0, (range * near), 0);
+    }
+
+    Matrix4 matrix4PerspectiveOffCenterLH(float left, float right, float top, float bottom, float near, float far) {
+        const float twoNear = (near + near);
+        const float reciprocalWidth = (1 / (right - left));
+        const float reciprocalHeight = (1 / (top - bottom));
+        const float range = (far / (far - near));
+        return Matrix4((twoNear * reciprocalWidth), 0, 0, 0, 0, (twoNear * reciprocalHeight), 0, 0, (0 - ((left + right) * reciprocalWidth)), (0 - ((top + bottom) * reciprocalHeight)), range, 1, 0, 0, (0 - (range * near)), 0);
+    }
+
+    Matrix4 matrix4PerspectiveOffCenterRH(float left, float right, float top, float bottom, float near, float far) {
+        const float twoNear = (near + near);
+        const float reciprocalWidth = (1 / (right - left));
+        const float reciprocalHeight = (1 / (top - bottom));
+        const float range = (far / (near - far));
+        return Matrix4((twoNear * reciprocalWidth), 0, 0, 0, 0, (twoNear * reciprocalHeight), 0, 0, ((left + right) * reciprocalWidth), ((top + bottom) * reciprocalHeight), range, (-1), 0, 0, (range * near), 0);
+    }
+
+    Vector4 matrix4TransformVec(Vector4 v, Matrix4 t) {
+        return Vector4(((((v.x * t.m00) + (v.y * t.m10)) + (v.z * t.m20)) + (v.w * t.m30)), ((((v.x * t.m01) + (v.y * t.m11)) + (v.z * t.m21)) + (v.w * t.m31)), ((((v.x * t.m02) + (v.y * t.m12)) + (v.z * t.m22)) + (v.w * t.m32)), ((((v.x * t.m03) + (v.y * t.m13)) + (v.z * t.m23)) + (v.w * t.m33)));
+    }
+
+    Matrix4 matrix4Transform(Matrix4 m, Matrix4 t) {
+        return Matrix4(((((m.m00 * t.m00) + (m.m01 * t.m10)) + (m.m02 * t.m20)) + (m.m03 * t.m30)), ((((m.m00 * t.m01) + (m.m01 * t.m11)) + (m.m02 * t.m21)) + (m.m03 * t.m31)), ((((m.m00 * t.m02) + (m.m01 * t.m12)) + (m.m02 * t.m22)) + (m.m03 * t.m32)), ((((m.m00 * t.m03) + (m.m01 * t.m13)) + (m.m02 * t.m23)) + (m.m03 * t.m33)), ((((m.m10 * t.m00) + (m.m11 * t.m10)) + (m.m12 * t.m20)) + (m.m13 * t.m30)), ((((m.m10 * t.m01) + (m.m11 * t.m11)) + (m.m12 * t.m21)) + (m.m13 * t.m31)), ((((m.m10 * t.m02) + (m.m11 * t.m12)) + (m.m12 * t.m22)) + (m.m13 * t.m32)), ((((m.m10 * t.m03) + (m.m11 * t.m13)) + (m.m12 * t.m23)) + (m.m13 * t.m33)), ((((m.m20 * t.m00) + (m.m21 * t.m10)) + (m.m22 * t.m20)) + (m.m23 * t.m30)), ((((m.m20 * t.m01) + (m.m21 * t.m11)) + (m.m22 * t.m21)) + (m.m23 * t.m31)), ((((m.m20 * t.m02) + (m.m21 * t.m12)) + (m.m22 * t.m22)) + (m.m23 * t.m32)), ((((m.m20 * t.m03) + (m.m21 * t.m13)) + (m.m22 * t.m23)) + (m.m23 * t.m33)), ((((m.m30 * t.m00) + (m.m31 * t.m10)) + (m.m32 * t.m20)) + (m.m33 * t.m30)), ((((m.m30 * t.m01) + (m.m31 * t.m11)) + (m.m32 * t.m21)) + (m.m33 * t.m31)), ((((m.m30 * t.m02) + (m.m31 * t.m12)) + (m.m32 * t.m22)) + (m.m33 * t.m32)), ((((m.m30 * t.m03) + (m.m31 * t.m13)) + (m.m32 * t.m23)) + (m.m33 * t.m33)));
+    }
+
+    Matrix4 matrix4FromMatrix3(Matrix3 m) {
+        return Matrix4(m.m00, m.m01, m.m02, 0, m.m10, m.m11, m.m12, 0, m.m20, m.m21, m.m22, 0, 0, 0, 0, 1);
+    }
+
+
+    // Generated from eokas module: eokas.math.quat
+    struct Quaternion : public Add<Quaternion>, public Sub<Quaternion>, public Mul<Quaternion>, public Neg<Quaternion>, public Equals<Quaternion> {
+        float x = 0;
+        float y = 0;
+        float z = 0;
+        float w = 0;
+        Quaternion() = default;
+        Quaternion(float x_, float y_, float z_, float w_) : x(x_), y(y_), z(z_), w(w_) {}
+        Quaternion neg() override {
+            return Quaternion((0 - (*this).x), (0 - (*this).y), (0 - (*this).z), (0 - (*this).w));
+        }
+        Quaternion add(Quaternion rhs) override {
+            return Quaternion(((*this).x + rhs.x), ((*this).y + rhs.y), ((*this).z + rhs.z), ((*this).w + rhs.w));
+        }
+        Quaternion sub(Quaternion rhs) override {
+            return Quaternion(((*this).x - rhs.x), ((*this).y - rhs.y), ((*this).z - rhs.z), ((*this).w - rhs.w));
+        }
+        Quaternion mul(Quaternion rhs) override {
+            return Quaternion((((((*this).w * rhs.x) + ((*this).x * rhs.w)) + ((*this).y * rhs.z)) - ((*this).z * rhs.y)), (((((*this).w * rhs.y) - ((*this).x * rhs.z)) + ((*this).y * rhs.w)) + ((*this).z * rhs.x)), (((((*this).w * rhs.z) + ((*this).x * rhs.y)) - ((*this).y * rhs.x)) + ((*this).z * rhs.w)), (((((*this).w * rhs.w) - ((*this).x * rhs.x)) - ((*this).y * rhs.y)) - ((*this).z * rhs.z)));
+        }
+        bool equals(Quaternion rhs) override {
+            return ((((abs(((*this).x - rhs.x)) <= EPSILON_6) && (abs(((*this).y - rhs.y)) <= EPSILON_6)) && (abs(((*this).z - rhs.z)) <= EPSILON_6)) && (abs(((*this).w - rhs.w)) <= EPSILON_6));
+        }
+        float sqrmagnitude() {
+            return (((((*this).x * (*this).x) + ((*this).y * (*this).y)) + ((*this).z * (*this).z)) + ((*this).w * (*this).w));
+        }
+        float magnitude() {
+            return sqrt((((((*this).x * (*this).x) + ((*this).y * (*this).y)) + ((*this).z * (*this).z)) + ((*this).w * (*this).w)));
+        }
+        Quaternion conjugate() {
+            return Quaternion((0 - (*this).x), (0 - (*this).y), (0 - (*this).z), (*this).w);
+        }
+        Quaternion inverse() {
+            float mag = sqrt((((((*this).x * (*this).x) + ((*this).y * (*this).y)) + ((*this).z * (*this).z)) + ((*this).w * (*this).w)));
+            if ((abs(mag) <= EPSILON_6))
+            {
+                mag = EPSILON_4;
+            }
+            return Quaternion(((0 - (*this).x) / mag), ((0 - (*this).y) / mag), ((0 - (*this).z) / mag), ((*this).w / mag));
+        }
+    };
+
+    const Quaternion QUATERNION_IDENTITY = Quaternion(0, 0, 0, 1);
+
+    Quaternion quaternionRotateAxisAngle(Vector3 axis, float angle) {
+        Vector3 n = axis.normalized();
+        const float a = angleToRadian(angle);
+        const float half = (a * 0.5);
+        const float s = sin(half);
+        return Quaternion((n.x * s), (n.y * s), (n.z * s), cos(half));
+    }
+
+    Quaternion quaternionRotateEulerAngles(float x, float y, float z) {
+        Quaternion qx = quaternionRotateAxisAngle(VECTOR3_RIGHT, x);
+        Quaternion qy = quaternionRotateAxisAngle(VECTOR3_UP, y);
+        Quaternion qz = quaternionRotateAxisAngle(VECTOR3_FORWARD, z);
+        return qx.mul(qy).mul(qz);
+    }
+
+    Quaternion quaternionRotateBetweenVec(Vector3 a, Vector3 b) {
+        Vector3 na = a.normalized();
+        Vector3 nb = b.normalized();
+        const float d = vector3Dot(na, nb);
+        if ((d >= (1 - EPSILON_6)))
+        {
+            return QUATERNION_IDENTITY;
+        }
+        if ((d <= ((-1) + EPSILON_6)))
+        {
+            Vector3 axis = vector3Cross(VECTOR3_RIGHT, na);
+            if ((axis.sqrmagnitude() <= EPSILON_6))
+            {
+                axis = vector3Cross(VECTOR3_UP, na);
+            }
+            return quaternionRotateAxisAngle(axis, 180);
+        }
+        Vector3 c = vector3Cross(na, nb);
+        Quaternion q = Quaternion(c.x, c.y, c.z, (1 + d));
+        const float mag = q.magnitude();
+        if ((mag > 0))
+        {
+            q.x = (q.x / mag);
+            q.y = (q.y / mag);
+            q.z = (q.z / mag);
+            q.w = (q.w / mag);
+        }
+        return q;
+    }
+
+    Quaternion quaternionRotateBetweenQuat(Quaternion a, Quaternion b) {
+        return a.inverse().mul(b);
+    }
+
+    Quaternion lerpQuaternion(Quaternion a, Quaternion b, float t) {
+        Quaternion result = Quaternion(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t), lerp(a.w, b.w, t));
+        const float mag = result.magnitude();
+        if ((mag > 0))
+        {
+            result.x = (result.x / mag);
+            result.y = (result.y / mag);
+            result.z = (result.z / mag);
+            result.w = (result.w / mag);
+        }
+        return result;
+    }
+
+    Quaternion slerpQuaternion(Quaternion a, Quaternion b, float t) {
+        float d = ((((a.x * b.x) + (a.y * b.y)) + (a.z * b.z)) + (a.w * b.w));
+        Quaternion end = b;
+        if ((d < 0))
+        {
+            d = (0 - d);
+            end = b.neg();
+        }
+        if ((d > 0.9995))
+        {
+            return lerpQuaternion(a, end, t);
+        }
+        d = clamp(d, (-1), 1);
+        const float theta = acos(d);
+        const float sinTheta = sin(theta);
+        if ((sinTheta == 0))
+        {
+            return a;
+        }
+        const float w1 = (sin(((1 - t) * theta)) / sinTheta);
+        const float w2 = (sin((t * theta)) / sinTheta);
+        return Quaternion(((a.x * w1) + (end.x * w2)), ((a.y * w1) + (end.y * w2)), ((a.z * w1) + (end.z * w2)), ((a.w * w1) + (end.w * w2)));
+    }
+
+
+    // Generated from eokas module: eokas.samples.demo_c
+    std::int32_t runDemoC() {
+        printf(std::string("Hello, Eokas C interop.\n").c_str());
+        return 0LL;
+    }
+
+
+    // Generated from eokas module: eokas.samples.demo_cpp
+    std::int32_t runDemoCpp() {
+        if ((cxx_add(20LL, cxx_mul(11LL, 2LL)) != 42LL))
+        {
+            return 1LL;
+        }
+        if ((cxx_add(cxx_dyn_add(10LL, 10LL), cxx_dyn_mul(11LL, 2LL)) != 42LL))
+        {
+            return 2LL;
+        }
+        return 0LL;
+    }
+
+
+    // Generated from eokas module: eokas.samples.math
+    bool almostEq(float a, float b) {
+        const float d = (a - b);
+        return (abs(d) <= 0.001);
+    }
+
+    std::int32_t testScalar() {
+        if ((!almostEq(min(3, 7), 3)))
+        {
+            return 101LL;
+        }
+        if ((!almostEq(max(3, 7), 7)))
+        {
+            return 102LL;
+        }
+        if ((!almostEq(clamp(5, 0, 3), 3)))
+        {
+            return 103LL;
+        }
+        if ((!almostEq(clamp((-1), 0, 3), 0)))
+        {
+            return 104LL;
+        }
+        if ((!almostEq(lerp(0, 10, 0.25), 2.5)))
+        {
+            return 105LL;
+        }
+        if ((!almostEq(sqrt(25), 5)))
+        {
+            return 106LL;
+        }
+        if ((!almostEq(sin(0), 0)))
+        {
+            return 107LL;
+        }
+        if ((!almostEq(cos(0), 1)))
+        {
+            return 108LL;
+        }
+        if ((!almostEq(cos(PI), (-1))))
+        {
+            return 109LL;
+        }
+        if ((!almostEq(radianToAngle(PI), 180)))
+        {
+            return 110LL;
+        }
+        if ((!almostEq(angleToRadian(180), PI)))
+        {
+            return 111LL;
+        }
+        if ((!almostEq(abs((-4)), 4)))
+        {
+            return 112LL;
+        }
+        if ((!almostEq(tan(0), 0)))
+        {
+            return 113LL;
+        }
+        if ((!almostEq(sin(PI), 0)))
+        {
+            return 114LL;
+        }
+        if ((!almostEq(sin(PI_DIV_2), 1)))
+        {
+            return 115LL;
+        }
+        return 0LL;
+    }
+
+    std::int32_t testVec2() {
+        Vector2 a = Vector2(3, 4);
+        if ((!almostEq(a.sqrmagnitude(), 25)))
+        {
+            return 201LL;
+        }
+        if ((!almostEq(a.magnitude(), 5)))
+        {
+            return 202LL;
+        }
+        Vector2 s = Vector2(1, 2).add(Vector2(3, 4));
+        if ((!s.equals(Vector2(4, 6))))
+        {
+            return 203LL;
+        }
+        Vector2 d = Vector2(4, 6).sub(Vector2(1, 2));
+        if ((!d.equals(Vector2(3, 4))))
+        {
+            return 204LL;
+        }
+        Vector2 p = Vector2(2, 3).mul(Vector2(4, 5));
+        if ((!p.equals(Vector2(8, 15))))
+        {
+            return 205LL;
+        }
+        if ((!almostEq(vector2Dot(VECTOR2_RIGHT, VECTOR2_UP), 0)))
+        {
+            return 206LL;
+        }
+        if ((!Vector2(1, (-2)).neg().equals(Vector2((-1), 2))))
+        {
+            return 207LL;
+        }
+        if ((!Vector2(1, 2).scale(3).equals(Vector2(3, 6))))
+        {
+            return 208LL;
+        }
+        Vector2 n = a.normalized();
+        if ((!almostEq(n.magnitude(), 1)))
+        {
+            return 209LL;
+        }
+        if ((!Vector2(0, 0).equals(VECTOR2_ZERO)))
+        {
+            return 210LL;
+        }
+        if ((!Vector2(1, 1).equals(VECTOR2_ONE)))
+        {
+            return 211LL;
+        }
+        return 0LL;
+    }
+
+    std::int32_t testVec3() {
+        Vector3 crossed = vector3Cross(VECTOR3_RIGHT, VECTOR3_UP);
+        if ((!crossed.equals(VECTOR3_FORWARD)))
+        {
+            return 301LL;
+        }
+        Vector3 s = Vector3(1, 2, 3).add(Vector3(4, 5, 6));
+        if ((!s.equals(Vector3(5, 7, 9))))
+        {
+            return 302LL;
+        }
+        Vector3 v = Vector3(0, 3, 4);
+        if ((!almostEq(v.magnitude(), 5)))
+        {
+            return 303LL;
+        }
+        if ((!almostEq(vector3Dot(VECTOR3_RIGHT, VECTOR3_UP), 0)))
+        {
+            return 304LL;
+        }
+        Vector3 n = v.normalized();
+        if ((!almostEq(n.magnitude(), 1)))
+        {
+            return 305LL;
+        }
+        if ((!Vector3(1, 1, 1).equals(VECTOR3_ONE)))
+        {
+            return 306LL;
+        }
+        return 0LL;
+    }
+
+    std::int32_t testVec4() {
+        Vector4 s = Vector4(1, 2, 3, 4).add(Vector4(4, 3, 2, 1));
+        if ((!s.equals(Vector4(5, 5, 5, 5))))
+        {
+            return 401LL;
+        }
+        if ((!almostEq(vector4Dot(Vector4(1, 0, 0, 0), Vector4(0, 1, 0, 0)), 0)))
+        {
+            return 402LL;
+        }
+        Vector4 v = Vector4(0, 0, 3, 4);
+        if ((!almostEq(v.magnitude(), 5)))
+        {
+            return 403LL;
+        }
+        if ((!Vector4(1, 1, 1, 1).equals(VECTOR4_ONE)))
+        {
+            return 404LL;
+        }
+        return 0LL;
+    }
+
+    std::int32_t testMatrix() {
+        Matrix2 a2 = Matrix2(1, 2, 3, 4);
+        Matrix2 b2 = Matrix2(5, 6, 7, 8);
+        if ((!a2.mul(b2).equals(Matrix2(19, 22, 43, 50))))
+        {
+            return 501LL;
+        }
+        Matrix2 t2 = a2.transposed();
+        if ((!t2.equals(Matrix2(1, 3, 2, 4))))
+        {
+            return 502LL;
+        }
+        Matrix2 d = Matrix2(4, 0, 0, 2);
+        if ((!almostEq(d.determinant(), 8)))
+        {
+            return 503LL;
+        }
+        Matrix2 inv2 = d.inverse();
+        if ((!inv2.equals(Matrix2(0.25, 0, 0, 0.5))))
+        {
+            return 504LL;
+        }
+        if ((!d.mul(inv2).equals(MATRIX2_IDENTITY)))
+        {
+            return 505LL;
+        }
+        Matrix3 a3 = Matrix3(1, 2, 0, 0, 1, 0, 0, 0, 1);
+        Matrix3 ones3 = Matrix3(1, 1, 1, 1, 1, 1, 1, 1, 1);
+        if ((!a3.mul(ones3).equals(a3)))
+        {
+            return 506LL;
+        }
+        Matrix3 t3 = a3.transposed();
+        if (((!almostEq(t3.m01, 0)) || (!almostEq(t3.m10, 2))))
+        {
+            return 507LL;
+        }
+        Matrix3 inv3 = a3.inverse();
+        if ((!matrix3Transform(a3, inv3).equals(MATRIX3_IDENTITY)))
+        {
+            return 508LL;
+        }
+        Vector4 p = Vector4(1, 2, 3, 1);
+        Vector4 idp = matrix4TransformVec(p, MATRIX4_IDENTITY);
+        if ((!idp.equals(p)))
+        {
+            return 509LL;
+        }
+        Matrix4 tr = matrix4Translate(Vector3(10, 20, 30));
+        Vector4 tp = matrix4TransformVec(p, tr);
+        if (((((!almostEq(tp.x, 11)) || (!almostEq(tp.y, 22))) || (!almostEq(tp.z, 33))) || (!almostEq(tp.w, 1))))
+        {
+            return 510LL;
+        }
+        Matrix4 sc = matrix4Scale(Vector3(2, 3, 4));
+        Vector4 sp = matrix4TransformVec(Vector4(1, 1, 1, 1), sc);
+        if ((((!almostEq(sp.x, 2)) || (!almostEq(sp.y, 3))) || (!almostEq(sp.z, 4))))
+        {
+            return 511LL;
+        }
+        return 0LL;
+    }
+
+    std::int32_t testQuat() {
+        if (((((!almostEq(QUATERNION_IDENTITY.x, 0)) || (!almostEq(QUATERNION_IDENTITY.y, 0))) || (!almostEq(QUATERNION_IDENTITY.z, 0))) || (!almostEq(QUATERNION_IDENTITY.w, 1))))
+        {
+            return 601LL;
+        }
+        Quaternion ident = QUATERNION_IDENTITY;
+        Quaternion c = ident.conjugate();
+        if ((!c.equals(QUATERNION_IDENTITY)))
+        {
+            return 602LL;
+        }
+        Quaternion q = quaternionRotateAxisAngle(VECTOR3_FORWARD, 90);
+        if (((!almostEq(q.z, sin(angleToRadian(45)))) || (!almostEq(q.w, cos(angleToRadian(45))))))
+        {
+            return 603LL;
+        }
+        Quaternion qid = q.mul(ident);
+        if ((!qid.equals(q)))
+        {
+            return 604LL;
+        }
+        const float mag = q.magnitude();
+        if ((!almostEq(mag, 1)))
+        {
+            return 605LL;
+        }
+        Quaternion ex = quaternionRotateEulerAngles(90, 0, 0);
+        Quaternion ax = quaternionRotateAxisAngle(VECTOR3_RIGHT, 90);
+        if ((!ex.equals(ax)))
+        {
+            return 606LL;
+        }
+        Quaternion between = quaternionRotateBetweenVec(VECTOR3_RIGHT, VECTOR3_UP);
+        if ((!between.equals(q)))
+        {
+            return 607LL;
+        }
+        Quaternion rel = quaternionRotateBetweenQuat(ident, q);
+        if ((!rel.equals(q)))
+        {
+            return 608LL;
+        }
+        Quaternion same = quaternionRotateBetweenQuat(q, q);
+        if ((!same.equals(ident)))
+        {
+            return 609LL;
+        }
+        return 0LL;
+    }
+
+    std::int32_t testGeometry() {
+        Rect r = Rect(Vector2(0, 0), Vector2(10, 10));
+        if ((!r.contains(Vector2(5, 5))))
+        {
+            return 701LL;
+        }
+        if (r.contains(Vector2(11, 5)))
+        {
+            return 702LL;
+        }
+        Sphere sph = Sphere(Vector3(0, 0, 0), 2);
+        if ((!sph.include(Vector3(1, 0, 0))))
+        {
+            return 703LL;
+        }
+        Ray ray = Ray(Vector3(0, 0, (-5)), VECTOR3_FORWARD);
+        Plane plane = Plane(VECTOR3_FORWARD, 0);
+        if ((!intersectsRayPlane(ray, plane)))
+        {
+            return 704LL;
+        }
+        return 0LL;
+    }
+
+    std::int32_t runMath() {
+        const std::int32_t s = testScalar();
+        if ((s != 0LL))
+        {
+            return s;
+        }
+        const std::int32_t v2 = testVec2();
+        if ((v2 != 0LL))
+        {
+            return v2;
+        }
+        const std::int32_t v3 = testVec3();
+        if ((v3 != 0LL))
+        {
+            return v3;
+        }
+        const std::int32_t v4 = testVec4();
+        if ((v4 != 0LL))
+        {
+            return v4;
+        }
+        const std::int32_t m = testMatrix();
+        if ((m != 0LL))
+        {
+            return m;
+        }
+        const std::int32_t q = testQuat();
+        if ((q != 0LL))
+        {
+            return q;
+        }
+        const std::int32_t g = testGeometry();
+        if ((g != 0LL))
+        {
+            return g;
+        }
+        return 0LL;
+    }
+
+
+    // Generated from eokas module: eokas.samples.satisfies
+    // schema Number (契约); value type is std::shared_ptr<Number>
+    struct Number {
+        virtual ~Number() = default;
+        virtual std::shared_ptr<Number> add(std::shared_ptr<Number> a0) = 0;
+    };
+
+    // schema Countable (契约); value type is std::shared_ptr<Countable>
+    struct Countable : public Number {
+        virtual ~Countable() = default;
+        virtual std::int32_t count() = 0;
+    };
+
+    struct SatVec2 : public Number {
+        float x = 0;
+        float y = 0;
+        SatVec2() = default;
+        SatVec2(float x_, float y_) : x(x_), y(y_) {}
+        std::shared_ptr<Number> add(std::shared_ptr<Number> rhs) override {
+            return std::static_pointer_cast<Number>(std::make_shared<SatVec2>(SatVec2((*this).x, (*this).y)));
+        }
+    };
+
+    template<typename T>
+    struct Holder {
+        T inner;
+        std::shared_ptr<Number> tagged;
+        Holder() = default;
+        Holder(T inner_, std::shared_ptr<Number> tagged_) : inner(inner_), tagged(tagged_) {}
+    };
+
+    std::int32_t runSchema() {
+        std::shared_ptr<Number> n = std::static_pointer_cast<Number>(std::make_shared<SatVec2>(SatVec2(1, 2)));
+        n = std::static_pointer_cast<Number>(std::make_shared<SatVec2>(SatVec2(0, 0)));
+        std::shared_ptr<Number> other = std::static_pointer_cast<Number>(std::make_shared<SatVec2>(SatVec2(3, 4)));
+        n = (n)->add(other);
+        Holder<SatVec2> h = Holder<SatVec2>(SatVec2(1, 2), std::static_pointer_cast<Number>(std::make_shared<SatVec2>(SatVec2(3, 4))));
+        n = std::static_pointer_cast<Number>(std::make_shared<SatVec2>(h.inner));
+        n = h.tagged;
+        return 0LL;
+    }
+
+
+    // Generated from eokas module: eokas.time
+    const std::int64_t US_COUNT_PER_MS = 1000LL;
+
+    const std::int64_t US_COUNT_PER_SECOND = 1000000LL;
+
+    const std::int64_t US_COUNT_PER_MINUTE = 60000000LL;
+
+    const std::int64_t US_COUNT_PER_HOUR = 3600000000LL;
+
+    const std::int64_t US_COUNT_PER_DAY = 86400000000LL;
+
+    const std::int64_t I64_MAX = 9223372036854775807LL;
+
+    const std::int64_t DAY_SECS = 86400LL;
+
+    struct CivilTime {
+        std::int64_t year = 1970LL;
+        std::int64_t month = 1LL;
+        std::int64_t date = 1LL;
+        std::int64_t day = 4LL;
+        std::int64_t hours = 0LL;
+        std::int64_t minutes = 0LL;
+        std::int64_t seconds = 0LL;
+        CivilTime() = default;
+        CivilTime(std::int64_t year_, std::int64_t month_, std::int64_t date_, std::int64_t day_, std::int64_t hours_, std::int64_t minutes_, std::int64_t seconds_) : year(year_), month(month_), date(date_), day(day_), hours(hours_), minutes(minutes_), seconds(seconds_) {}
+    };
+
+    std::int64_t daysFromCivilTime(std::int64_t year, std::int64_t month, std::int64_t date) {
+        const std::int64_t y = ((month <= 2LL) ? (year - 1LL) : year);
+        const std::int64_t era = ((y >= 0LL) ? (y / 400LL) : ((y - 399LL) / 400LL));
+        const std::int64_t yoe = (y - (era * 400LL));
+        const std::int64_t doy = (((((153LL * (month + ((month > 2LL) ? (0LL - 3LL) : 9LL))) + 2LL) / 5LL) + date) - 1LL);
+        const std::int64_t doe = ((((yoe * 365LL) + (yoe / 4LL)) - (yoe / 100LL)) + doy);
+        return (((era * 146097LL) + doe) - 719468LL);
+    }
+
+    std::int64_t daysSinceEpoch(std::int64_t unix) {
+        const std::int64_t q = (unix / DAY_SECS);
+        const std::int64_t r = (unix % DAY_SECS);
+        if ((r < 0LL))
+        {
+            return (q - 1LL);
+        }
+        return q;
+    }
+
+    std::int64_t secondsInDay(std::int64_t unix) {
+        std::int64_t rem = (unix % DAY_SECS);
+        if ((rem < 0LL))
+        {
+            rem = (rem + DAY_SECS);
+        }
+        return rem;
+    }
+
+    CivilTime civilTimeFromTimestamp(std::int64_t unix) {
+        const std::int64_t z = (daysSinceEpoch(unix) + 719468LL);
+        const std::int64_t era = ((z >= 0LL) ? (z / 146097LL) : ((z - 146096LL) / 146097LL));
+        const std::int64_t doe = (z - (era * 146097LL));
+        const std::int64_t yoe = ((((doe - (doe / 1460LL)) + (doe / 36524LL)) - (doe / 146096LL)) / 365LL);
+        const std::int64_t y = (yoe + (era * 400LL));
+        const std::int64_t doy = (doe - (((365LL * yoe) + (yoe / 4LL)) - (yoe / 100LL)));
+        const std::int64_t mp = (((5LL * doy) + 2LL) / 153LL);
+        const std::int64_t d = ((doy - (((153LL * mp) + 2LL) / 5LL)) + 1LL);
+        const std::int64_t m = ((mp < 10LL) ? (mp + 3LL) : (mp - 9LL));
+        const std::int64_t yy = ((m <= 2LL) ? (y + 1LL) : y);
+        const std::int64_t secondsOfDay = secondsInDay(unix);
+        std::int64_t weekday = ((daysSinceEpoch(unix) + 4LL) % 7LL);
+        if ((weekday < 0LL))
+        {
+            weekday = (weekday + 7LL);
+        }
+        return CivilTime(yy, m, d, weekday, (secondsOfDay / 3600LL), ((secondsOfDay % 3600LL) / 60LL), (secondsOfDay % 60LL));
+    }
+
+    struct TimeSpan : public Add<TimeSpan>, public Sub<TimeSpan>, public Equals<TimeSpan>, public Compare<TimeSpan> {
+        std::int64_t usecs = 0LL;
+        TimeSpan() = default;
+        TimeSpan(std::int64_t usecs_) : usecs(usecs_) {}
+        TimeSpan add(TimeSpan rhs) override {
+            return TimeSpan(((*this).usecs + rhs.usecs));
+        }
+        TimeSpan sub(TimeSpan rhs) override {
+            return TimeSpan(((*this).usecs - rhs.usecs));
+        }
+        bool equals(TimeSpan rhs) override {
+            return ((*this).usecs == rhs.usecs);
+        }
+        std::int32_t compare(TimeSpan rhs) override {
+            if (((*this).usecs < rhs.usecs))
+            {
+                return (0LL - 1LL);
+            }
+            if (((*this).usecs > rhs.usecs))
+            {
+                return 1LL;
+            }
+            return 0LL;
+        }
+        std::int64_t dayPart() {
+            return ((*this).usecs / US_COUNT_PER_DAY);
+        }
+        std::int64_t hourPart() {
+            return (((*this).usecs % US_COUNT_PER_DAY) / US_COUNT_PER_HOUR);
+        }
+        std::int64_t minutePart() {
+            return ((((*this).usecs % US_COUNT_PER_DAY) % US_COUNT_PER_HOUR) / US_COUNT_PER_MINUTE);
+        }
+        std::int64_t secondPart() {
+            return (((((*this).usecs % US_COUNT_PER_DAY) % US_COUNT_PER_HOUR) % US_COUNT_PER_MINUTE) / US_COUNT_PER_SECOND);
+        }
+        std::int64_t millisecondPart() {
+            return ((((((*this).usecs % US_COUNT_PER_DAY) % US_COUNT_PER_HOUR) % US_COUNT_PER_MINUTE) % US_COUNT_PER_SECOND) / US_COUNT_PER_MS);
+        }
+        std::int64_t microsecondPart() {
+            return ((*this).usecs % US_COUNT_PER_MS);
+        }
+        std::int64_t totalDays() {
+            std::int64_t result = ((*this).usecs / US_COUNT_PER_DAY);
+            if ((((*this).usecs % US_COUNT_PER_DAY) > 0LL))
+            {
+                result = (result + 1LL);
+            }
+            return result;
+        }
+        std::int64_t totalHours() {
+            std::int64_t result = ((*this).usecs / US_COUNT_PER_HOUR);
+            if ((((*this).usecs % US_COUNT_PER_HOUR) > 0LL))
+            {
+                result = (result + 1LL);
+            }
+            return result;
+        }
+        std::int64_t totalMinutes() {
+            std::int64_t result = ((*this).usecs / US_COUNT_PER_MINUTE);
+            if ((((*this).usecs % US_COUNT_PER_MINUTE) > 0LL))
+            {
+                result = (result + 1LL);
+            }
+            return result;
+        }
+        std::int64_t totalSeconds() {
+            std::int64_t result = ((*this).usecs / US_COUNT_PER_SECOND);
+            if ((((*this).usecs % US_COUNT_PER_SECOND) > 0LL))
+            {
+                result = (result + 1LL);
+            }
+            return result;
+        }
+        std::int64_t totalMilliseconds() {
+            std::int64_t result = ((*this).usecs / US_COUNT_PER_MS);
+            if ((((*this).usecs % US_COUNT_PER_MS) > 0LL))
+            {
+                result = (result + 1LL);
+            }
+            return result;
+        }
+        double exactDays() {
+            return (static_cast<double>((*this).usecs) / static_cast<double>(US_COUNT_PER_DAY));
+        }
+        double exactHours() {
+            return (static_cast<double>((*this).usecs) / static_cast<double>(US_COUNT_PER_HOUR));
+        }
+        double exactMinutes() {
+            return (static_cast<double>((*this).usecs) / static_cast<double>(US_COUNT_PER_MINUTE));
+        }
+        double exactSeconds() {
+            return (static_cast<double>((*this).usecs) / static_cast<double>(US_COUNT_PER_SECOND));
+        }
+        double exactMilliseconds() {
+            return (static_cast<double>((*this).usecs) / static_cast<double>(US_COUNT_PER_MS));
+        }
+    };
+
+    const TimeSpan TIME_SPAN_MAX = TimeSpan(I64_MAX);
+
+    const TimeSpan TIME_SPAN_MIN = TimeSpan(((0LL - I64_MAX) - 1LL));
+
+    TimeSpan timeSpanMaxValue() {
+        return TIME_SPAN_MAX;
+    }
+
+    TimeSpan timeSpanMinValue() {
+        return TIME_SPAN_MIN;
+    }
+
+    TimeSpan timeSpanFromMicroseconds(std::int64_t microseconds) {
+        return TimeSpan(microseconds);
+    }
+
+    TimeSpan timeSpanOf(std::int32_t days, std::int32_t hours, std::int32_t minutes, std::int32_t seconds, std::int32_t milliseconds, std::int32_t microseconds) {
+        const std::int64_t span = ((((((US_COUNT_PER_DAY * days) + (US_COUNT_PER_HOUR * hours)) + (US_COUNT_PER_MINUTE * minutes)) + (US_COUNT_PER_SECOND * seconds)) + (US_COUNT_PER_MS * milliseconds)) + microseconds);
+        return TimeSpan(span);
+    }
+
+    struct TimePoint : public Equals<TimePoint>, public Compare<TimePoint> {
+        std::int64_t unix = 0LL;
+        TimePoint() = default;
+        TimePoint(std::int64_t unix_) : unix(unix_) {}
+        std::int64_t timestamp() {
+            return (*this).unix;
+        }
+        std::int64_t year() {
+            return civilTimeFromTimestamp((*this).unix).year;
+        }
+        std::int64_t month() {
+            return civilTimeFromTimestamp((*this).unix).month;
+        }
+        std::int64_t date() {
+            return civilTimeFromTimestamp((*this).unix).date;
+        }
+        std::int64_t hour() {
+            return civilTimeFromTimestamp((*this).unix).hours;
+        }
+        std::int64_t minute() {
+            return civilTimeFromTimestamp((*this).unix).minutes;
+        }
+        std::int64_t second() {
+            return civilTimeFromTimestamp((*this).unix).seconds;
+        }
+        std::int64_t dayOfWeek() {
+            return civilTimeFromTimestamp((*this).unix).day;
+        }
+        std::int64_t dayOfYear() {
+            const std::int64_t y = (*this).year();
+            return (daysSinceEpoch((*this).unix) - daysFromCivilTime(y, 1LL, 1LL));
+        }
+        bool isLeapYear() {
+            const std::int64_t y = (*this).year();
+            return (((y % 4LL) == 0LL) || ((y % 400LL) == 0LL));
+        }
+        std::string toString() {
+            return (*this).toStringWithFormat(std::string("YYYY-MM-DD hh:mm:ss"));
+        }
+        std::string toStringWithFormat(std::string fmt) {
+            std::string result = fmt;
+            result = eokas_string_replace(result, std::string("YYYY"), eokas_format_i64((*this).year(), 4LL));
+            result = eokas_string_replace(result, std::string("YYY"), eokas_format_i64(((*this).year() % 1000LL), 3LL));
+            result = eokas_string_replace(result, std::string("YY"), eokas_format_i64(((*this).year() % 100LL), 2LL));
+            result = eokas_string_replace(result, std::string("Y"), eokas_format_i64((*this).year(), 0LL));
+            result = eokas_string_replace(result, std::string("MM"), eokas_format_i64((*this).month(), 2LL));
+            result = eokas_string_replace(result, std::string("M"), eokas_format_i64((*this).month(), 0LL));
+            result = eokas_string_replace(result, std::string("DD"), eokas_format_i64((*this).date(), 2LL));
+            result = eokas_string_replace(result, std::string("D"), eokas_format_i64((*this).date(), 0LL));
+            result = eokas_string_replace(result, std::string("hh"), eokas_format_i64((*this).hour(), 2LL));
+            result = eokas_string_replace(result, std::string("h"), eokas_format_i64((*this).hour(), 0LL));
+            result = eokas_string_replace(result, std::string("mm"), eokas_format_i64((*this).minute(), 2LL));
+            result = eokas_string_replace(result, std::string("m"), eokas_format_i64((*this).minute(), 0LL));
+            result = eokas_string_replace(result, std::string("ss"), eokas_format_i64((*this).second(), 2LL));
+            result = eokas_string_replace(result, std::string("s"), eokas_format_i64((*this).second(), 0LL));
+            return result;
+        }
+        TimePoint addTimeSpan(TimeSpan span) {
+            return TimePoint(((*this).unix + span.totalSeconds()));
+        }
+        TimePoint subtractTimeSpan(TimeSpan span) {
+            return TimePoint(((*this).unix - span.totalSeconds()));
+        }
+        TimeSpan delta(TimePoint other) {
+            return TimeSpan((((*this).unix - other.unix) * US_COUNT_PER_SECOND));
+        }
+        bool equals(TimePoint rhs) override {
+            return ((*this).unix == rhs.unix);
+        }
+        std::int32_t compare(TimePoint rhs) override {
+            if (((*this).unix < rhs.unix))
+            {
+                return (0LL - 1LL);
+            }
+            if (((*this).unix > rhs.unix))
+            {
+                return 1LL;
+            }
+            return 0LL;
+        }
+    };
+
+    TimePoint timePointNow() {
+        return TimePoint(unixNow());
+    }
+
+    TimePoint timePointFromTimestamp(std::int64_t timestamp) {
+        return TimePoint(timestamp);
+    }
+
+    TimePoint timePointOf(std::int32_t year, std::int32_t month, std::int32_t date, std::int32_t hour, std::int32_t minute, std::int32_t second) {
+        const std::int64_t days = daysFromCivilTime(year, month, date);
+        const std::int64_t unix = ((((days * DAY_SECS) + (hour * 3600LL)) + (minute * 60LL)) + second);
+        return TimePoint(unix);
+    }
+
+
+    // Generated from eokas module: eokas.samples.time
+    std::int32_t runTime() {
+        TimeSpan span = timeSpanFromMicroseconds(1000LL);
+        if ((!span.equals(TimeSpan(1000LL))))
+        {
+            return 1LL;
+        }
+        TimePoint point = timePointFromTimestamp(0LL);
+        if ((point.year() != 1970LL))
+        {
+            return 2LL;
+        }
+        if ((point.dayOfWeek() != 4LL))
+        {
+            return 3LL;
+        }
+        if ((point.toString() != std::string("1970-01-01 00:00:00")))
+        {
+            return 4LL;
+        }
+        if ((timeSpanFromMicroseconds(US_COUNT_PER_DAY).exactDays() != 1))
+        {
+            return 5LL;
+        }
+        TimePoint leap1900 = timePointOf(1900LL, 1LL, 1LL, 0LL, 0LL, 0LL);
+        if ((!leap1900.isLeapYear()))
+        {
+            return 6LL;
+        }
+        TimePoint shifted = point.addTimeSpan(timeSpanFromMicroseconds(1500000LL));
+        if ((shifted.timestamp() != 2LL))
+        {
+            return 7LL;
+        }
+        TimePoint now = timePointNow();
+        if ((now.year() < 1970LL))
+        {
+            return 8LL;
+        }
+        if ((!timeSpanMaxValue().equals(TIME_SPAN_MAX)))
+        {
+            return 9LL;
+        }
+        return 0LL;
+    }
+
+
+    // Generated from eokas module: eokas.samples
+    std::int32_t eokas_entry(const std::vector<std::string>& args) {
+        const std::int32_t timeCode = runTime();
+        if ((timeCode != 0LL))
+        {
+            return timeCode;
+        }
+        const std::int32_t mathCode = runMath();
+        if ((mathCode != 0LL))
+        {
+            return mathCode;
+        }
+        const std::int32_t schemaCode = runSchema();
+        if ((schemaCode != 0LL))
+        {
+            return schemaCode;
+        }
+        const std::int32_t demoCCode = runDemoC();
+        if ((demoCCode != 0LL))
+        {
+            return demoCCode;
+        }
+        const std::int32_t demoCppCode = runDemoCpp();
+        if ((demoCppCode != 0LL))
+        {
+            return demoCppCode;
+        }
+        return 0LL;
+        return 0;
+    }
+
+
+} // namespace eokas_rt
+
+int main(int argc, char** argv) {
+    std::vector<std::string> args;
+    for (int i = 1; i < argc; ++i)
+        args.emplace_back(argv[i]);
+    return static_cast<int>(eokas_rt::eokas_entry(args));
+}
+

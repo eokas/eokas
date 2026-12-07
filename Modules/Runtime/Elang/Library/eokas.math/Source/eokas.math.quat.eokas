@@ -1,0 +1,151 @@
+module eokas.math.quat {
+    import eokas.math;
+    import eokas.math.vector;
+
+    export struct Quaternion : Add<Quaternion>, Sub<Quaternion>, Mul<Quaternion>, Neg<Quaternion>, Equals<Quaternion> {
+        var x: F32 = 0.0f;
+        var y: F32 = 0.0f;
+        var z: F32 = 0.0f;
+        var w: F32 = 0.0f;
+
+        func neg() -> Quaternion {
+            return Quaternion { x = 0.0f - this.x, y = 0.0f - this.y, z = 0.0f - this.z, w = 0.0f - this.w };
+        }
+
+        func add(val rhs: Quaternion) -> Quaternion {
+            return Quaternion { x = this.x + rhs.x, y = this.y + rhs.y, z = this.z + rhs.z, w = this.w + rhs.w };
+        }
+
+        func sub(val rhs: Quaternion) -> Quaternion {
+            return Quaternion { x = this.x - rhs.x, y = this.y - rhs.y, z = this.z - rhs.z, w = this.w - rhs.w };
+        }
+
+        func mul(val rhs: Quaternion) -> Quaternion {
+            return Quaternion {
+                x = this.w * rhs.x + this.x * rhs.w + this.y * rhs.z - this.z * rhs.y,
+                y = this.w * rhs.y - this.x * rhs.z + this.y * rhs.w + this.z * rhs.x,
+                z = this.w * rhs.z + this.x * rhs.y - this.y * rhs.x + this.z * rhs.w,
+                w = this.w * rhs.w - this.x * rhs.x - this.y * rhs.y - this.z * rhs.z
+            };
+        }
+
+        func equals(val rhs: Quaternion) -> Bool {
+            return abs(this.x - rhs.x) <= EPSILON_6 && abs(this.y - rhs.y) <= EPSILON_6 && abs(this.z - rhs.z) <= EPSILON_6 && abs(this.w - rhs.w) <= EPSILON_6;
+        }
+
+        func sqrmagnitude() -> F32 {
+            return this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w;
+        }
+
+        func magnitude() -> F32 {
+            return sqrt(this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w);
+        }
+
+        func conjugate() -> Quaternion {
+            return Quaternion { x = 0.0f - this.x, y = 0.0f - this.y, z = 0.0f - this.z, w = this.w };
+        }
+
+        func inverse() -> Quaternion {
+            var mag = sqrt(this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w);
+            if (abs(mag) <= EPSILON_6) {
+                mag = EPSILON_4;
+            }
+            return Quaternion {
+                x = (0.0f - this.x) / mag,
+                y = (0.0f - this.y) / mag,
+                z = (0.0f - this.z) / mag,
+                w = this.w / mag
+            };
+        }
+    }
+
+    export val QUATERNION_IDENTITY: Quaternion = Quaternion { x = 0.0f, y = 0.0f, z = 0.0f, w = 1.0f };
+
+    export func quaternionRotateAxisAngle(val axis: Vector3, val angle: F32) -> Quaternion {
+        var n = axis.normalized();
+        val a = angleToRadian(angle);
+        val half = a * 0.5f;
+        val s = sin(half);
+        return Quaternion { x = n.x * s, y = n.y * s, z = n.z * s, w = cos(half) };
+    }
+
+    export func quaternionRotateEulerAngles(val x: F32, val y: F32, val z: F32) -> Quaternion {
+        var qx = quaternionRotateAxisAngle(VECTOR3_RIGHT, x);
+        var qy = quaternionRotateAxisAngle(VECTOR3_UP, y);
+        var qz = quaternionRotateAxisAngle(VECTOR3_FORWARD, z);
+        return qx.mul(qy).mul(qz);
+    }
+
+    export func quaternionRotateBetweenVec(val a: Vector3, val b: Vector3) -> Quaternion {
+        var na = a.normalized();
+        var nb = b.normalized();
+        val d = vector3Dot(na, nb);
+        if (d >= 1.0f - EPSILON_6) {
+            return QUATERNION_IDENTITY;
+        }
+        if (d <= -1.0f + EPSILON_6) {
+            var axis = vector3Cross(VECTOR3_RIGHT, na);
+            if (axis.sqrmagnitude() <= EPSILON_6) {
+                axis = vector3Cross(VECTOR3_UP, na);
+            }
+            return quaternionRotateAxisAngle(axis, 180.0f);
+        }
+        var c = vector3Cross(na, nb);
+        var q = Quaternion { x = c.x, y = c.y, z = c.z, w = 1.0f + d };
+        val mag = q.magnitude();
+        if (mag > 0.0f) {
+            q.x = q.x / mag;
+            q.y = q.y / mag;
+            q.z = q.z / mag;
+            q.w = q.w / mag;
+        }
+        return q;
+    }
+
+    export func quaternionRotateBetweenQuat(val a: Quaternion, val b: Quaternion) -> Quaternion {
+        return a.inverse().mul(b);
+    }
+
+    export func lerpQuaternion(val a: Quaternion, val b: Quaternion, val t: F32) -> Quaternion {
+        var result = Quaternion {
+            x = lerp(a.x, b.x, t),
+            y = lerp(a.y, b.y, t),
+            z = lerp(a.z, b.z, t),
+            w = lerp(a.w, b.w, t)
+        };
+        val mag = result.magnitude();
+        if (mag > 0.0f) {
+            result.x = result.x / mag;
+            result.y = result.y / mag;
+            result.z = result.z / mag;
+            result.w = result.w / mag;
+        }
+        return result;
+    }
+
+    export func slerpQuaternion(val a: Quaternion, val b: Quaternion, val t: F32) -> Quaternion {
+        var d = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+        var end = b;
+        if (d < 0.0f) {
+            d = 0.0f - d;
+            end = b.neg();
+        }
+        if (d > 0.9995f) {
+            return lerpQuaternion(a, end, t);
+        }
+        d = clamp(d, -1.0f, 1.0f);
+        val theta = acos(d);
+        val sinTheta = sin(theta);
+        if (sinTheta == 0.0f) {
+            return a;
+        }
+        val w1 = sin((1.0f - t) * theta) / sinTheta;
+        val w2 = sin(t * theta) / sinTheta;
+        return Quaternion {
+            x = a.x * w1 + end.x * w2,
+            y = a.y * w1 + end.y * w2,
+            z = a.z * w1 + end.z * w2,
+            w = a.w * w1 + end.w * w2
+        };
+    }
+};

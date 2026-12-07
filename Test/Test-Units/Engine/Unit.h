@@ -33,6 +33,7 @@ public:
                 printf("case: %s [failed] %d\n", item.first.cstr(), ret);
                 failed += 1;
             }
+            fflush(stdout);
         }
         printf("eokas unit tests: %d failed\n", failed);
         return failed == 0 ? 0 : 1;
@@ -45,6 +46,7 @@ public:
             return 2;
         }
         printf("case: %s\n", name.cstr());
+        fflush(stdout);
         int ret = iter->second();
         if (ret == 0) {
             printf("case: %s [ok]\n", name.cstr());
@@ -52,6 +54,7 @@ public:
         else {
             printf("case: %s [failed] %d\n", name.cstr(), ret);
         }
+        fflush(stdout);
         return ret == 0 ? 0 : 1;
     }
 

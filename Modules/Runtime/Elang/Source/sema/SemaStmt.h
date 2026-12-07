@@ -23,7 +23,6 @@ namespace eokas
     struct SemaStmtBlock : public SemaStmt
     {
         std::vector<SemaStmt*> stmts = {};
-        bool breakable = false;
         SemaScope* scope = nullptr;
         SemaStmtBlock() : SemaStmt(SemaStmtKind::BLOCK) {}
     };

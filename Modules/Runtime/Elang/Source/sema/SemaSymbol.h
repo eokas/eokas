@@ -15,9 +15,10 @@ namespace eokas
         SemaType* type = nullptr;
         bool mutability = false;     // true for `var`, false for `val`
         bool exported = false;
-        bool isBuiltin = false;      // kernel pre-imported value (e.g. make / drop)
+        bool isBuiltin = false;      // primitive / kernel schema injected into every module
         bool nativeImport = false;   // bound from a C++ package header
         bool externC = false;        // C ABI (`extern "C"`), not C++ mangling
+        SemaFunc* func = nullptr;    // native or named function, when this symbol is a func
         AstNode* decl = nullptr;  // originating AST declaration (optional)
         SemaScope* scope = nullptr;
     };

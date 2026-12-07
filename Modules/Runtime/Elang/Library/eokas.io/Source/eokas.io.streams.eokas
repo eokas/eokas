@@ -1,0 +1,330 @@
+module eokas.io.streams {
+    export enum SeekOrigin { Beg, Cur, End }
+
+    export schema Stream {
+        func open() -> Bool;
+        func close() -> void;
+        func isOpen() -> Bool;
+        func readable() -> Bool;
+        func writable() -> Bool;
+        func eos() -> Bool;
+        func pos() -> I64;
+        func size() -> I64;
+        func read(val size: I32) -> Array<U8>;
+        func write(val data: Array<U8>) -> I32;
+        func seek(val offset: I32, val origin: SeekOrigin) -> Bool;
+        func flush() -> void;
+    }
+
+    export func streamReadFrom(var src: Stream, var dest: Stream) -> void {
+        while (!src.eos()) {
+            val chunk = src.read(1024);
+            val isize = chunk.count();
+            if (isize == 0) {
+                break;
+            }
+            val osize = dest.write(chunk);
+            if (isize < 1024 || osize < isize) {
+                break;
+            }
+        }
+    }
+
+    export func streamWriteTo(var dest: Stream, var src: Stream) -> void {
+        streamReadFrom(src, dest);
+    }
+
+    export struct DataStream : Stream {
+        var bound: Stream;
+
+        func open() -> Bool {
+            return this.bound.open();
+        }
+        func close() -> void {
+            this.bound.close();
+        }
+        func isOpen() -> Bool {
+            return this.bound.isOpen();
+        }
+        func readable() -> Bool {
+            return this.bound.readable();
+        }
+        func writable() -> Bool {
+            return this.bound.writable();
+        }
+        func eos() -> Bool {
+            return this.bound.eos();
+        }
+        func pos() -> I64 {
+            return this.bound.pos();
+        }
+        func size() -> I64 {
+            return this.bound.size();
+        }
+        func read(val size: I32) -> Array<U8> {
+            return this.bound.read(size);
+        }
+        func write(val data: Array<U8>) -> I32 {
+            return this.bound.write(data);
+        }
+        func seek(val offset: I32, val origin: SeekOrigin) -> Bool {
+            return this.bound.seek(offset, origin);
+        }
+        func flush() -> void {
+            this.bound.flush();
+        }
+        func target() -> Stream {
+            return this.bound;
+        }
+        func bind(var s: Stream) -> void {
+            this.bound = s;
+        }
+    }
+
+    export func dataStreamOf(val s: Stream) -> DataStream {
+        return DataStream { bound = s };
+    }
+
+    export struct BinaryStream : Stream {
+        var base: DataStream;
+
+        func open() -> Bool { return this.base.open(); }
+        func close() -> void { this.base.close(); }
+        func isOpen() -> Bool { return this.base.isOpen(); }
+        func readable() -> Bool { return this.base.readable(); }
+        func writable() -> Bool { return this.base.writable(); }
+        func eos() -> Bool { return this.base.eos(); }
+        func pos() -> I64 { return this.base.pos(); }
+        func size() -> I64 { return this.base.size(); }
+        func read(val size: I32) -> Array<U8> { return this.base.read(size); }
+        func write(val data: Array<U8>) -> I32 { return this.base.write(data); }
+        func seek(val offset: I32, val origin: SeekOrigin) -> Bool { return this.base.seek(offset, origin); }
+        func flush() -> void { this.base.flush(); }
+        func target() -> Stream { return this.base.target(); }
+        func bind(var s: Stream) -> void { this.base.bind(s); }
+
+        func readU8(var value: U8) -> Bool {
+            val b = this.read(1);
+            if (b.count() != 1) { return false; }
+            value = b[0];
+            return true;
+        }
+        func writeU8(val value: U8) -> Bool {
+            return this.write(Array<U8>{ value }) == 1;
+        }
+        func readI8(var value: I8) -> Bool {
+            var u: U8 = 0;
+            if (!this.readU8(u)) { return false; }
+            value = u.toI8();
+            return true;
+        }
+        func writeI8(val value: I8) -> Bool {
+            return this.writeU8(value.toU8());
+        }
+        func readU16(var value: U16) -> Bool {
+            val b = this.read(2);
+            if (b.count() != 2) { return false; }
+            val b0: U32 = b[0];
+            val b1: U32 = b[1];
+            value = (b0 | (b1 |< 8)).toU16();
+            return true;
+        }
+        func writeU16(val value: U16) -> Bool {
+            val u: U32 = value;
+            return this.write(Array<U8>{ u.toU8(), (u |> 8).toU8() }) == 2;
+        }
+        func readI16(var value: I16) -> Bool {
+            var u: U16 = 0;
+            if (!this.readU16(u)) { return false; }
+            value = u.toI16();
+            return true;
+        }
+        func writeI16(val value: I16) -> Bool {
+            return this.writeU16(value.toU16());
+        }
+        func readU32(var value: U32) -> Bool {
+            val b = this.read(4);
+            if (b.count() != 4) { return false; }
+            val b0: U32 = b[0];
+            val b1: U32 = b[1];
+            val b2: U32 = b[2];
+            val b3: U32 = b[3];
+            value = b0 | (b1 |< 8) | (b2 |< 16) | (b3 |< 24);
+            return true;
+        }
+        func writeU32(val value: U32) -> Bool {
+            return this.write(Array<U8>{
+                value.toU8(),
+                (value |> 8).toU8(),
+                (value |> 16).toU8(),
+                (value |> 24).toU8()
+            }) == 4;
+        }
+        func readI32(var value: I32) -> Bool {
+            var u: U32 = 0;
+            if (!this.readU32(u)) { return false; }
+            value = u.toI32();
+            return true;
+        }
+        func writeI32(val value: I32) -> Bool {
+            return this.writeU32(value.toU32());
+        }
+        func readU64(var value: U64) -> Bool {
+            val b = this.read(8);
+            if (b.count() != 8) { return false; }
+            val b0: U64 = b[0];
+            val b1: U64 = b[1];
+            val b2: U64 = b[2];
+            val b3: U64 = b[3];
+            val b4: U64 = b[4];
+            val b5: U64 = b[5];
+            val b6: U64 = b[6];
+            val b7: U64 = b[7];
+            value = b0 | (b1 |< 8) | (b2 |< 16) | (b3 |< 24) | (b4 |< 32) | (b5 |< 40) | (b6 |< 48) | (b7 |< 56);
+            return true;
+        }
+        func writeU64(val value: U64) -> Bool {
+            return this.write(Array<U8>{
+                value.toU8(),
+                (value |> 8).toU8(),
+                (value |> 16).toU8(),
+                (value |> 24).toU8(),
+                (value |> 32).toU8(),
+                (value |> 40).toU8(),
+                (value |> 48).toU8(),
+                (value |> 56).toU8()
+            }) == 8;
+        }
+        func readI64(var value: I64) -> Bool {
+            var u: U64 = 0;
+            if (!this.readU64(u)) { return false; }
+            value = u.toI64();
+            return true;
+        }
+        func writeI64(val value: I64) -> Bool {
+            return this.writeU64(value.toU64());
+        }
+        func readF32(var value: F32) -> Bool {
+            var bits: U32 = 0;
+            if (!this.readU32(bits)) { return false; }
+            value = bits.bitsToF32();
+            return true;
+        }
+        func writeF32(val value: F32) -> Bool {
+            return this.writeU32(value.toBits());
+        }
+        func readF64(var value: F64) -> Bool {
+            var bits: U64 = 0;
+            if (!this.readU64(bits)) { return false; }
+            value = bits.bitsToF64();
+            return true;
+        }
+        func writeF64(val value: F64) -> Bool {
+            return this.writeU64(value.toBits());
+        }
+        func readBool(var value: Bool) -> Bool {
+            var u: U8 = 0;
+            if (!this.readU8(u)) { return false; }
+            value = u != 0;
+            return true;
+        }
+        func writeBool(val value: Bool) -> Bool {
+            var u: U8 = 0;
+            if (value) { u = 1; }
+            return this.writeU8(u);
+        }
+        func readLenString(var value: String) -> Bool {
+            var size: U16 = 0;
+            if (!this.readU16(size)) { return false; }
+            val n = size.toI32();
+            val b = this.read(n);
+            if (b.count() != n) { return false; }
+            var i: I32 = 0;
+            while (i < n) {
+                value = value.concat(b[i].toChar());
+                i = i + 1;
+            }
+            return true;
+        }
+        func writeLenString(val value: String) -> Bool {
+            val n = value.count();
+            if (!this.writeU16(n.toU16())) { return false; }
+            var i: I32 = 0;
+            var bytes: Array<U8> = Array<U8>{ };
+            while (i < n) {
+                bytes.push(value.at(i));
+                i = i + 1;
+            }
+            return this.write(bytes) == n;
+        }
+    }
+
+    export func binaryStreamOf(val s: Stream) -> BinaryStream {
+        return BinaryStream { base = DataStream { bound = s } };
+    }
+
+    export struct TextStream : Stream {
+        var base: DataStream;
+
+        func open() -> Bool { return this.base.open(); }
+        func close() -> void { this.base.close(); }
+        func isOpen() -> Bool { return this.base.isOpen(); }
+        func readable() -> Bool { return this.base.readable(); }
+        func writable() -> Bool { return this.base.writable(); }
+        func eos() -> Bool { return this.base.eos(); }
+        func pos() -> I64 { return this.base.pos(); }
+        func size() -> I64 { return this.base.size(); }
+        func read(val size: I32) -> Array<U8> { return this.base.read(size); }
+        func write(val data: Array<U8>) -> I32 { return this.base.write(data); }
+        func seek(val offset: I32, val origin: SeekOrigin) -> Bool { return this.base.seek(offset, origin); }
+        func flush() -> void { this.base.flush(); }
+        func target() -> Stream { return this.base.target(); }
+        func bind(var s: Stream) -> void { this.base.bind(s); }
+
+        func readChar(var value: U8) -> Bool {
+            val b = this.read(1);
+            if (b.count() != 1) { return false; }
+            value = b[0];
+            return true;
+        }
+        func writeChar(val value: U8) -> Bool {
+            return this.write(Array<U8>{ value }) == 1;
+        }
+        func readCString(var value: String) -> Bool {
+            var c: U8 = 0;
+            if (!this.readChar(c)) { return false; }
+            while (c != 0) {
+                value = value.concat(c.toChar());
+                if (!this.readChar(c)) { return false; }
+            }
+            return true;
+        }
+        func readLine(var value: String) -> Bool {
+            var c: U8 = 0;
+            if (!this.readChar(c)) { return false; }
+            while (c != 0 && c != 10) {
+                value = value.concat(c.toChar());
+                if (!this.readChar(c)) { return false; }
+            }
+            return true;
+        }
+        func writeText(val value: String) -> Bool {
+            val n = value.count();
+            var bytes: Array<U8> = Array<U8>{ };
+            var i: I32 = 0;
+            while (i < n) {
+                bytes.push(value.at(i));
+                i = i + 1;
+            }
+            return this.write(bytes) == n;
+        }
+        func writeLine(val value: String) -> Bool {
+            if (!this.writeText(value)) { return false; }
+            return this.writeChar(10);
+        }
+    }
+
+    export func textStreamOf(val s: Stream) -> TextStream {
+        return TextStream { base = DataStream { bound = s } };
+    }
+};

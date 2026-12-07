@@ -72,6 +72,7 @@ namespace eokas
                 }
 
                 case SemaTypeKind::ARRAY:
+                case SemaTypeKind::HEAP:
                 case SemaTypeKind::REF:
                 {
                     auto* ha = static_cast<SemaTypeHandle*>(from);
@@ -162,14 +163,24 @@ namespace eokas
             return true;
         }
 
+        bool isKernelOperatorSchema(SemaTypeSchema* schema)
+        {
+            if (schema == nullptr)
+                return false;
+            if (schema->isKernel)
+                return true;
+            return schema->origin != nullptr && schema->origin->isKernel;
+        }
+
         bool structSatisfies(SemaTypeStruct* st, SemaTypeSchema* schema)
         {
             if (st == nullptr || schema == nullptr)
                 return false;
 
-            // Built-in operator schemas have no AST node and no method bodies;
-            // Satisfies is the colon-clause listing (spec: builtin Satisfies unspecified).
-            if (schema->node == nullptr)
+            // Kernel operator schemas: Satisfies is the colon-clause listing
+            // (spec: builtin Satisfies unspecified). Do not require method-set
+            // matching against the uninstantiated Add<T> template.
+            if (isKernelOperatorSchema(schema) || schema->node == nullptr)
                 return structListsSchema(st, schema->getName());
 
             SemaTypeStruct* tpl = structOrigin(st);
@@ -213,8 +224,8 @@ namespace eokas
         {
             if (type == nullptr || schema == nullptr)
                 return false;
-            // User schemas: payload is a struct; builtins never Satisfies them.
-            if (schema->node != nullptr)
+            // User schemas: payload is a struct; primitives never Satisfies them.
+            if (!isKernelOperatorSchema(schema))
                 return false;
 
             const String& name = schema->getName();

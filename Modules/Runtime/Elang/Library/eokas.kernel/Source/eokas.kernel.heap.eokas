@@ -1,0 +1,4 @@
+module eokas.kernel {
+    export func make<T>(val count: U64) -> Heap<T> { }
+    export func drop<T>(val heap: Heap<T>) -> void { }
+};

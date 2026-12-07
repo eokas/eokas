@@ -1,0 +1,14 @@
+module eokas.samples.demo_cpp {
+    import cxx.math;
+    import cxx.dyn;
+
+    export func runDemoCpp() -> I32 {
+        if (cxx_add(20, cxx_mul(11, 2)) != 42) {
+            return 1;
+        }
+        if (cxx_add(cxx_dyn_add(10, 10), cxx_dyn_mul(11, 2)) != 42) {
+            return 2;
+        }
+        return 0;
+    }
+};

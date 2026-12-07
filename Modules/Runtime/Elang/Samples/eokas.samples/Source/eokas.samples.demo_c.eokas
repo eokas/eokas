@@ -1,0 +1,8 @@
+module eokas.samples.demo_c {
+    import stdio;
+
+    export func runDemoC() -> I32 {
+        printf("Hello, Eokas C interop.\n");
+        return 0;
+    }
+};

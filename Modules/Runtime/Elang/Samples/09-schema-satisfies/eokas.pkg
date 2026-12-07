@@ -1,9 +1,0 @@
-{
-  "package": {
-    "name": "schema-satisfies",
-    "version": "0.1.0",
-    "lang": "Eokas@01"
-  },
-  "modules": ["app.main"],
-  "target": { "name": "schema-satisfies", "kind": "executable" }
-}

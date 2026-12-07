@@ -13,6 +13,8 @@ using namespace eokas;
 #include <map>
 #include <cstdlib>
 #include <algorithm>
+#include <memory>
+#include <vector>
 
 static void about(void);
 static void help(void);
@@ -26,7 +28,7 @@ struct CHeaderRef
 };
 
 static void collectEokasFiles(const String& dir, std::vector<String>& out);
-static void collectNativeFiles(const String& dir, std::vector<String>& out);
+static String findKernelPackageRoot();
 static bool compileToCpp(
     const std::vector<String>& files,
     const String& entryModule,
@@ -161,11 +163,211 @@ static void collectEokasFiles(const String& dir, std::vector<String>& out) {
     collectSourceFiles(dir, ".eokas", out);
 }
 
-static void collectNativeFiles(const String& dir, std::vector<String>& out) {
-    collectSourceFiles(dir, ".cpp", out);
-    collectSourceFiles(dir, ".cc", out);
-    collectSourceFiles(dir, ".cxx", out);
-    collectSourceFiles(dir, ".c", out);
+static bool vectorContains(const std::vector<String>& items, const String& value) {
+    for (const String& item : items) {
+        if (item == value)
+            return true;
+    }
+    return false;
+}
+
+static bool collectDeclaredEokasModules(
+    const std::vector<String>& files,
+    std::vector<String>& modules,
+    String& error)
+{
+    modules.clear();
+    for (const String& filePath : files) {
+        String path = filePath;
+        String source = readTextFile(path);
+        Parser parser;
+        std::vector<AstNodeModule*> mods = parser.parseAll(source.cstr());
+        if (mods.empty()) {
+            error = parser.error().isEmpty()
+                ? String::format("failed to parse '%s'.", filePath.cstr())
+                : parser.error();
+            return false;
+        }
+        for (AstNodeModule* mod : mods) {
+            if (mod == nullptr || mod->name.isEmpty())
+                continue;
+            if (!vectorContains(modules, mod->name))
+                modules.push_back(mod->name);
+        }
+    }
+    return true;
+}
+
+static bool validateEokasModules(
+    const PackageManifest& pkg,
+    const std::vector<String>& files,
+    String& error)
+{
+    if (!pkg.hasEokas())
+        return true;
+
+    std::vector<String> found;
+    if (!collectDeclaredEokasModules(files, found, error))
+        return false;
+
+    for (const String& name : found) {
+        if (!vectorContains(pkg.eokas.modules, name)) {
+            error = String::format(
+                "Source/ module '%s' is not listed in eokas.modules.",
+                name.cstr());
+            return false;
+        }
+    }
+    for (const String& name : pkg.eokas.modules) {
+        if (!vectorContains(found, name)) {
+            error = String::format(
+                "eokas.modules lists '%s' but Source/ has no such module.",
+                name.cstr());
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool isNativePlatformDirName(const String& name) {
+    return name == "Windows" || name == "macOS" || name == "Linux" ||
+        name == "iOS" || name == "Android";
+}
+
+static String hostNativePlatform() {
+#if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
+    return "Windows";
+#elif _EOKAS_OS == _EOKAS_OS_MACOS
+    return "macOS";
+#elif _EOKAS_OS == _EOKAS_OS_IOS
+    return "iOS";
+#elif _EOKAS_OS == _EOKAS_OS_ANDROID
+    return "Android";
+#else
+    return "Linux";
+#endif
+}
+
+static void collectNativeFilesRecursive(const String& dir, bool skipPlatformDirs, std::vector<String>& out) {
+    if (!File::isFolder(dir))
+        return;
+
+    auto addExt = [&](const char* ext) {
+        StringList files = File::listFileNames(dir, [ext](const String& name) {
+            return name.endsWith(ext);
+        });
+        for (const String& name : files) {
+            String path = File::combinePath(dir, name);
+            if (File::isFile(path))
+                out.push_back(File::absolutePath(path));
+        }
+    };
+    addExt(".cpp");
+    addExt(".cc");
+    addExt(".cxx");
+    addExt(".c");
+
+    StringList folders = File::listFolderNames(dir);
+    for (const String& name : folders) {
+        if (skipPlatformDirs && isNativePlatformDirName(name))
+            continue;
+        collectNativeFilesRecursive(File::combinePath(dir, name), false, out);
+    }
+}
+
+static void collectPackageNativeFiles(const String& pkgRoot, std::vector<String>& out) {
+    String nativeRoot = File::combinePath(pkgRoot, "Native");
+    collectNativeFilesRecursive(nativeRoot, true, out);
+    collectNativeFilesRecursive(File::combinePath(nativeRoot, hostNativePlatform()), false, out);
+}
+
+static const char* KERNEL_MODULE_PATH = "eokas.kernel";
+
+static String findLibraryPackageRoot(const char* packageName) {
+    std::vector<String> candidates;
+#ifdef EOKAS_ELANG_LIBRARY_DIR
+    candidates.push_back(File::combinePath(String(EOKAS_ELANG_LIBRARY_DIR), packageName));
+#endif
+    String exeDir = File::basePath(Process::executingPath());
+    if (!exeDir.isEmpty())
+        candidates.push_back(File::combinePath(File::combinePath(exeDir, "Library"), packageName));
+
+    for (const String& root : candidates) {
+        if (root.isEmpty())
+            continue;
+        if (File::exists(File::combinePath(root, "eokas.pkg")))
+            return root;
+    }
+    return "";
+}
+
+static String findKernelPackageRoot() {
+    return findLibraryPackageRoot("eokas.kernel");
+}
+
+static bool hasCHeader(const std::vector<CHeaderRef>& headers, const String& modulePath) {
+    for (const CHeaderRef& header : headers) {
+        if (header.modulePath == modulePath)
+            return true;
+    }
+    return false;
+}
+
+static bool appendCxxPackageHeaders(
+    const String& pkgRoot,
+    const PackageManifest& pkg,
+    std::vector<CHeaderRef>& out,
+    String& error)
+{
+    for (const auto& kv : pkg.native.modules) {
+        if (hasCHeader(out, kv.first))
+            continue;
+        CHeaderRef header;
+        header.modulePath = kv.first;
+        header.headerPath = pkg.nativeHeaderPath(pkgRoot, kv.second);
+        if (!File::exists(header.headerPath)) {
+            error = String::format(
+                "native module '%s' header '%s' is not found.",
+                kv.first.cstr(), header.headerPath.cstr());
+            return false;
+        }
+        out.push_back(header);
+    }
+    return true;
+}
+
+static bool collectCxxHeadersFromPackageDeps(
+    const String& pkgRoot,
+    std::vector<CHeaderRef>& out,
+    String& error)
+{
+    PackageManifest pkg;
+    if (!PackageManifest::loadFile(File::combinePath(pkgRoot, "eokas.pkg"), pkg)) {
+        error = pkg.error;
+        return false;
+    }
+    if (pkg.hasNative() && !appendCxxPackageHeaders(pkgRoot, pkg, out, error))
+        return false;
+    for (const PackageDep& dep : pkg.dependencies) {
+        String depRoot = File::absolutePath(File::combinePath(pkgRoot, dep.path));
+        String depPkgPath = File::combinePath(depRoot, "eokas.pkg");
+        if (!File::exists(depPkgPath)) {
+            error = String::format(
+                "dependency '%s' path '%s' is not a package root (missing eokas.pkg).",
+                dep.name.cstr(), dep.path.cstr());
+            return false;
+        }
+        PackageManifest depPkg;
+        if (!PackageManifest::loadFile(depPkgPath, depPkg)) {
+            error = String::format("dependency '%s': %s", dep.name.cstr(), depPkg.error.cstr());
+            return false;
+        }
+        if (!depPkg.hasNative())
+            continue;
+        if (!appendCxxPackageHeaders(depRoot, depPkg, out, error))
+            return false;
+    }
+    return true;
 }
 
 static bool compileToCpp(
@@ -184,6 +386,23 @@ static bool compileToCpp(
     std::map<String, std::vector<AstNodeModule*>> fileModules;
 
     std::vector<String> filesToParse = files;
+    String kernelRoot = findKernelPackageRoot();
+    if (kernelRoot.isEmpty()) {
+        error = "failed to locate the eokas.kernel package (Library/eokas.kernel).";
+        return false;
+    }
+    std::vector<String> kernelFiles;
+    collectEokasFiles(File::combinePath(kernelRoot, "Source"), kernelFiles);
+    if (kernelFiles.empty()) {
+        error = "eokas.kernel package has no Source/*.eokas files.";
+        return false;
+    }
+    for (size_t i = 0; i < kernelFiles.size(); i++) {
+        const String& kf = kernelFiles[kernelFiles.size() - 1 - i];
+        if (std::find(filesToParse.begin(), filesToParse.end(), kf) == filesToParse.end())
+            filesToParse.insert(filesToParse.begin(), kf);
+    }
+
     std::set<String> parsedFiles;
 
     for (size_t index = 0; index < filesToParse.size(); index++) {
@@ -258,9 +477,28 @@ static bool compileToCpp(
     if (requireEntry)
         program.entryModulePath = entryName;
 
+    auto analyzeFragments = [&](const String& modPath) {
+        auto fragIt = moduleFragments.find(modPath);
+        if (fragIt == moduleFragments.end())
+            return;
+        std::vector<AstNodeModule*>& frags = fragIt->second;
+        for (size_t i = 0; i < frags.size(); i++) {
+            SemaAnalyzer analyzer(&program);
+            analyzer.analyze(frags[i], i > 0);
+        }
+    };
+
+    std::vector<CHeaderRef> headers;
+    if (!collectCxxHeadersFromPackageDeps(kernelRoot, headers, error))
+        return false;
+    for (const CHeaderRef& header : cHeaders) {
+        if (!hasCHeader(headers, header.modulePath))
+            headers.push_back(header);
+    }
+
     CxxMapper mapper;
     std::vector<SemaModule*> cModules;
-    for (const CHeaderRef& header : cHeaders) {
+    for (const CHeaderRef& header : headers) {
         if (!mapper.bindFile(&program, header.modulePath, header.headerPath, error))
             return false;
         SemaModule* cmod = program.getModule(header.modulePath);
@@ -268,12 +506,24 @@ static bool compileToCpp(
             cModules.push_back(cmod);
     }
 
+    analyzeFragments(KERNEL_MODULE_PATH);
+    SemaModule* kernelMod = program.getModule(KERNEL_MODULE_PATH);
+    if (kernelMod == nullptr || !kernelMod->ok()) {
+        error = kernelMod != nullptr
+            ? kernelMod->diagnostics().dump()
+            : String("eokas.kernel module was not analyzed.");
+        return false;
+    }
+    String bindError;
+    if (!program.builtins().bindFromKernel(kernelMod, bindError)) {
+        error = bindError;
+        return false;
+    }
+
     for (const String& modPath : moduleOrder) {
-        std::vector<AstNodeModule*>& frags = moduleFragments[modPath];
-        for (size_t i = 0; i < frags.size(); i++) {
-            SemaAnalyzer analyzer(&program);
-            analyzer.analyze(frags[i], i > 0);
-        }
+        if (modPath == KERNEL_MODULE_PATH)
+            continue;
+        analyzeFragments(modPath);
     }
 
     SemaModule* mainModule = program.getModule(entryName);
@@ -315,11 +565,15 @@ static bool compileToCpp(
     }
 
     std::vector<SemaModule*> ordered;
+    if (kernelMod != nullptr)
+        ordered.push_back(kernelMod);
     for (SemaModule* cmod : cModules) {
         if (cmod != nullptr)
             ordered.push_back(cmod);
     }
     for (const String& modPath : moduleOrder) {
+        if (modPath == KERNEL_MODULE_PATH)
+            continue;
         SemaModule* mod = program.getModule(modPath);
         if (mod != nullptr)
             ordered.push_back(mod);
@@ -426,7 +680,7 @@ static String joinQuoted(const std::vector<String>& items) {
 }
 
 static String hostCxxStdFlag(const String& lang, bool msvc) {
-    String year = lang.startsWith("C++@") ? lang.substr(4) : "17";
+    String year = lang.startsWith("cxx@") ? lang.substr(4) : "17";
     if (msvc) {
         if (year == "11" || year == "14")
             return "/std:c++14";
@@ -448,6 +702,13 @@ static void addUniquePath(std::vector<String>& dirs, const String& path) {
             return;
     }
     dirs.push_back(abs);
+}
+
+static void addNativeIncludeDirs(const String& pkgRoot, std::vector<String>& includeDirs) {
+    String nativeRoot = File::combinePath(pkgRoot, "Native");
+    addUniquePath(includeDirs, nativeRoot);
+    addUniquePath(includeDirs, File::combinePath(nativeRoot, hostNativePlatform()));
+    addUniquePath(includeDirs, pkgRoot);
 }
 
 static String includeFlags(const std::vector<String>& dirs, bool msvc) {
@@ -857,8 +1118,7 @@ static bool buildCxxPackage(
     };
 
     std::vector<String> includeDirs;
-    addUniquePath(includeDirs, File::combinePath(root, "Source"));
-    addUniquePath(includeDirs, root);
+    addNativeIncludeDirs(root, includeDirs);
 
     std::vector<String> extraLink;
     for (const PackageDep& dep : pkg.dependencies) {
@@ -875,10 +1135,13 @@ static bool buildCxxPackage(
             return failCxx(String::format(
                 "dependency '%s': %s", dep.name.cstr(), depPkg.error.cstr()));
         }
-        if (!depPkg.isCxx()) {
-            return failCxx(String::format(
-                "C++ package '%s' can only depend on C++@xx packages (dependency '%s').",
-                pkg.name.cstr(), dep.name.cstr()));
+        if (!depPkg.hasNative()) {
+            if (!pkg.hasEokas()) {
+                return failCxx(String::format(
+                    "native package '%s' can only depend on packages that contain 'native' (dependency '%s').",
+                    pkg.name.cstr(), dep.name.cstr()));
+            }
+            continue;
         }
         if (!depPkg.isLibrary()) {
             return failCxx(String::format(
@@ -886,8 +1149,7 @@ static bool buildCxxPackage(
                 pkg.name.cstr(), dep.name.cstr()));
         }
 
-        addUniquePath(includeDirs, File::combinePath(depRoot, "Source"));
-        addUniquePath(includeDirs, depRoot);
+        addNativeIncludeDirs(depRoot, includeDirs);
 
         LibraryArtifact depArtifact;
         if (!buildCxxPackage(depPkg, depRoot, cache, depArtifact, error)) {
@@ -903,11 +1165,11 @@ static bool buildCxxPackage(
     }
 
     std::vector<String> files;
-    collectNativeFiles(File::combinePath(root, "Source"), files);
+    collectPackageNativeFiles(root, files);
     if (files.empty()) {
-        if (pkg.isExecutable()) {
+        if (pkg.isExecutable() && !pkg.hasEokas()) {
             return failCxx(String::format(
-                "C++ executable package '%s' has no source files.", pkg.name.cstr()));
+                "native executable package '%s' has no source files.", pkg.name.cstr()));
         }
         artifact.linkClosure = extraLink;
         cache.building.erase(root);
@@ -920,8 +1182,12 @@ static bool buildCxxPackage(
         return failCxx(String::format("failed to create '%s'.", outDir.cstr()));
     }
 
+    PackageTargetKind nativeKind = (pkg.hasEokas() && pkg.isExecutable())
+        ? PackageTargetKind::Static
+        : pkg.target.kind;
+
     std::vector<String> objs;
-    if (!compileCxxFiles(files, root, outDir, pkg.target.kind, pkg.lang, includeDirs, objs, error)) {
+    if (!compileCxxFiles(files, root, outDir, nativeKind, pkg.native.engine, includeDirs, objs, error)) {
         cache.building.erase(root);
         return false;
     }
@@ -930,12 +1196,12 @@ static bool buildCxxPackage(
     if (compiler.isEmpty()) {
         return failCxx("no host C++ compiler found (set EOKAS_CXX or add cl/g++/clang++ to PATH).");
     }
-    String outPath = File::combinePath(outDir, artifactFileName(pkg.artifactName(), pkg.target.kind));
-    if (!linkTarget(pkg.target.kind, compiler, objs, extraLink, outPath, error)) {
+    String outPath = File::combinePath(outDir, artifactFileName(pkg.artifactName(), nativeKind));
+    if (!linkTarget(nativeKind, compiler, objs, extraLink, outPath, error)) {
         cache.building.erase(root);
         return false;
     }
-    finishCxxArtifact(pkg.target.kind, compiler, outPath, extraLink, artifact);
+    finishCxxArtifact(nativeKind, compiler, outPath, extraLink, artifact);
     cache.building.erase(root);
     cache.artifacts[root] = artifact;
     return true;
@@ -1055,13 +1321,44 @@ static int runFile(const String& file, bool spawn, const std::vector<String>& ar
     if (!exePath.endsWith(".exe"))
         exePath += ".exe";
 #endif
-    if (!hostCompile(compiler, outPath, exePath, {}, error))
+    std::vector<String> extraLink;
+    String kernelRoot = findKernelPackageRoot();
+    if (!kernelRoot.isEmpty()) {
+        PackageManifest kernelPkg;
+        if (!PackageManifest::loadFile(File::combinePath(kernelRoot, "eokas.pkg"), kernelPkg))
+            return fail(kernelPkg.error);
+        if (kernelPkg.hasNative()) {
+            CxxBuildCache cache;
+            cache.profile = "debug";
+            LibraryArtifact artifact;
+            String cError;
+            if (!buildCxxPackage(kernelPkg, kernelRoot, cache, artifact, cError))
+                return fail(cError);
+            extraLink = artifact.linkClosure;
+        }
+    }
+    if (!hostCompile(compiler, outPath, exePath, extraLink, error))
         return fail(error);
     return spawnProgram(exePath, args);
 }
 
+static bool writePackageLock(const PackageManifest& pkg, const String& pkgRoot, String& error) {
+    String lockPath = File::combinePath(pkgRoot, "eokas.lock");
+    if (File::exists(lockPath)) {
+        PackageLock existing;
+        if (PackageLock::loadFile(lockPath, existing) && !existing.matches(pkg, pkgRoot, error))
+            return false;
+        error = "";
+    }
+    PackageLock lock = PackageLock::fromDeps(pkg, pkgRoot, error);
+    if (!error.isEmpty())
+        return false;
+    return PackageLock::saveFile(lockPath, lock, error);
+}
+
 static int buildPackage(bool release, bool spawn, const std::vector<String>& args) {
-    String pkgPath = File::combinePath(Process::workingPath(), "eokas.pkg");
+    String pkgRoot = Process::workingPath();
+    String pkgPath = File::combinePath(pkgRoot, "eokas.pkg");
     if (!File::exists(pkgPath))
         return fail("current directory is not a package root (missing eokas.pkg).");
 
@@ -1072,29 +1369,46 @@ static int buildPackage(bool release, bool spawn, const std::vector<String>& arg
     if (spawn && !pkg.isExecutable())
         return fail("package is not executable: target.kind is not 'executable'.");
 
+    String lockError;
+    if (!writePackageLock(pkg, pkgRoot, lockError))
+        return fail(lockError);
+
     String profile = release ? "release" : "debug";
-    String outDir = packageBinaryDir(Process::workingPath(), profile);
+    String outDir = packageBinaryDir(pkgRoot, profile);
     if (!File::ensureDir(outDir))
         return fail(String::format("failed to create '%s'.", outDir.cstr()));
 
     CxxBuildCache cxxCache;
     cxxCache.profile = profile;
 
-    if (pkg.isCxx()) {
+    if (!pkg.hasEokas()) {
+        std::vector<String> eokasFiles;
+        collectEokasFiles(File::combinePath(pkgRoot, "Source"), eokasFiles);
+        if (!eokasFiles.empty())
+            return fail("native-only package must not contain Source/*.eokas files.");
         LibraryArtifact artifact;
         String error;
-        if (!buildCxxPackage(pkg, Process::workingPath(), cxxCache, artifact, error))
+        if (!buildCxxPackage(pkg, pkgRoot, cxxCache, artifact, error))
             return fail(error);
         if (spawn)
             return spawnProgram(artifact.runtimeFile, args);
         return 0;
     }
 
+    if (!pkg.hasNative()) {
+        std::vector<String> nativeFiles;
+        collectPackageNativeFiles(pkgRoot, nativeFiles);
+        if (!nativeFiles.empty())
+            return fail("eokas-only package has Native/ sources; add a 'native' object to eokas.pkg.");
+    }
+
     std::vector<String> packageFiles;
-    collectEokasFiles(File::combinePath(Process::workingPath(), "Source"), packageFiles);
+    collectEokasFiles(File::combinePath(pkgRoot, "Source"), packageFiles);
 
     String entryModule;
     String error;
+    if (!validateEokasModules(pkg, packageFiles, error))
+        return fail(error);
     if (pkg.isExecutable()) {
         if (!findPackageEntryModule(packageFiles, pkg, entryModule, error))
             return fail(error);
@@ -1103,8 +1417,37 @@ static int buildPackage(bool release, bool spawn, const std::vector<String>& arg
     std::vector<String> files = packageFiles;
     std::vector<CHeaderRef> cHeaders;
     std::vector<String> extraLink;
+    String kernelRoot = findKernelPackageRoot();
+    if (kernelRoot.isEmpty())
+        return fail("failed to locate the eokas.kernel package (Library/eokas.kernel).");
+
+    PackageManifest kernelPkg;
+    if (!PackageManifest::loadFile(File::combinePath(kernelRoot, "eokas.pkg"), kernelPkg))
+        return fail(kernelPkg.error);
+    if (!collectCxxHeadersFromPackageDeps(kernelRoot, cHeaders, error))
+        return fail(error);
+    if (kernelPkg.hasNative()) {
+        LibraryArtifact kernelArtifact;
+        if (!buildCxxPackage(kernelPkg, kernelRoot, cxxCache, kernelArtifact, error))
+            return fail(error);
+        extraLink.insert(extraLink.end(), kernelArtifact.linkClosure.begin(), kernelArtifact.linkClosure.end());
+        if (!copyDynamicRuntime(kernelArtifact, kernelPkg.target.kind, outDir, error))
+            return fail(error);
+    }
+
+    if (pkg.hasNative()) {
+        if (!appendCxxPackageHeaders(pkgRoot, pkg, cHeaders, error))
+            return fail(error);
+        LibraryArtifact selfNative;
+        if (!buildCxxPackage(pkg, pkgRoot, cxxCache, selfNative, error))
+            return fail(error);
+        extraLink.insert(extraLink.end(), selfNative.linkClosure.begin(), selfNative.linkClosure.end());
+        if (!copyDynamicRuntime(selfNative, pkg.target.kind, outDir, error))
+            return fail(error);
+    }
+
     for (const PackageDep& dep : pkg.dependencies) {
-        String depRoot = File::absolutePath(File::combinePath(Process::workingPath(), dep.path));
+        String depRoot = File::absolutePath(File::combinePath(pkgRoot, dep.path));
         String depPkgPath = File::combinePath(depRoot, "eokas.pkg");
         if (!File::exists(depPkgPath)) {
             return fail(String::format(
@@ -1121,19 +1464,11 @@ static int buildPackage(bool release, bool spawn, const std::vector<String>& arg
                 pkg.name.cstr(), dep.name.cstr()));
         }
 
-        if (depPkg.isCxx()) {
-            for (const auto& kv : depPkg.cModules) {
-                CHeaderRef header;
-                header.modulePath = kv.first;
-                header.headerPath = File::combinePath(depRoot, kv.second);
-                if (!File::exists(header.headerPath)) {
-                    return fail(String::format(
-                        "%s module '%s' header '%s' is not found.",
-                        depPkg.lang.cstr(), kv.first.cstr(), header.headerPath.cstr()));
-                }
-                cHeaders.push_back(header);
-            }
-
+        if (depPkg.hasEokas())
+            collectEokasFiles(File::combinePath(depRoot, "Source"), files);
+        if (depPkg.hasNative()) {
+            if (!appendCxxPackageHeaders(depRoot, depPkg, cHeaders, error))
+                return fail(error);
             LibraryArtifact artifact;
             String cError;
             if (!buildCxxPackage(depPkg, depRoot, cxxCache, artifact, cError))
@@ -1142,11 +1477,8 @@ static int buildPackage(bool release, bool spawn, const std::vector<String>& arg
             if (!copyDynamicRuntime(artifact, depPkg.target.kind, outDir, cError))
                 return fail(cError);
         }
-        else if (depPkg.isEokas()) {
-            collectEokasFiles(File::combinePath(depRoot, "Source"), files);
-        }
-        else {
-            return fail(String::format("dependency '%s' has unsupported package.lang.", dep.name.cstr()));
+        if (!depPkg.hasEokas() && !depPkg.hasNative()) {
+            return fail(String::format("dependency '%s' has neither 'eokas' nor 'native'.", dep.name.cstr()));
         }
     }
 
@@ -1167,6 +1499,10 @@ static int buildPackage(bool release, bool spawn, const std::vector<String>& arg
     String objPath = File::combinePath(outDir, name + objectExtension());
     if (!hostCompileObject(compiler, cppPath, objPath, error))
         return fail(error);
+
+    if (pkg.hasNative() && pkg.isLibrary()) {
+        return 0;
+    }
 
     std::vector<String> objs = { objPath };
     String outPath = File::combinePath(outDir, artifactFileName(name, pkg.target.kind));

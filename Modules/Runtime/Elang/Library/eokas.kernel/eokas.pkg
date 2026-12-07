@@ -1,0 +1,10 @@
+{
+  "name": "eokas.kernel",
+  "version": "1.0.0",
+  "description": "Language kernel: operator capability schemas and Heap make/drop",
+  "eokas": {
+    "engine": "eokas@01",
+    "modules": ["eokas.kernel"]
+  },
+  "target": { "kind": "static" }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "eokas.time",
+  "version": "1.0.0",
+  "description": "Time spans and timestamps",
+  "eokas": {
+    "engine": "eokas@01",
+    "modules": ["eokas.time"]
+  },
+  "native": {
+    "engine": "cxx@17",
+    "modules": {
+      "eokas.time.native": "eokas.time.native.hpp"
+    }
+  },
+  "target": { "kind": "static" }
+}

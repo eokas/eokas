@@ -28,6 +28,7 @@ namespace eokas
         bool isEnum() const { return kind == SemaTypeKind::ENUM; }
         bool isSchema() const { return kind == SemaTypeKind::SCHEMA; }
         bool isArray() const { return kind == SemaTypeKind::ARRAY; }
+        bool isHeap() const { return kind == SemaTypeKind::HEAP; }
         bool isRef() const { return kind == SemaTypeKind::REF; }
         bool isGenericParam() const { return kind == SemaTypeKind::GENERIC_PARAM; }
         bool isError() const { return kind == SemaTypeKind::ERROR_TYPE; }
@@ -155,6 +156,7 @@ namespace eokas
         std::vector<Method> effective = {}; // 有效方法集
         bool effectiveReady = false;
         int walkState = 0; // 0 none, 1 visiting (cycle), 2 done
+        bool isKernel = false; // bound from eokas.kernel operator schemas
 
         AstNodeSchemaDef* node = nullptr;
 
@@ -178,7 +180,7 @@ namespace eokas
         }
     };
 
-    // built-in Array<T> / Ref<T>
+    // built-in Array<T> / Heap<T> / Ref<T>
     class SemaTypeHandle : public SemaType
     {
     public:

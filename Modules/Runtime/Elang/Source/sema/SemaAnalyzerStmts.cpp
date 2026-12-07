@@ -53,11 +53,7 @@ namespace eokas
     SemaStmtBlock* SemaAnalyzer::analyzeBlock(AstNodeBlock* node, SemaScope* scope, bool ownScope)
     {
         auto* out = module->newStmt<SemaStmtBlock>();
-        out->breakable = node->breakable;
         out->scope = ownScope ? module->newScope(SemaScopeKind::BLOCK, scope) : scope;
-
-        if (node->breakable)
-            switchDepth += 1; // a breakable `do` block acts like a break target
 
         for (auto* s : node->stmts)
         {
@@ -65,9 +61,6 @@ namespace eokas
             if (r != nullptr)
                 out->stmts.push_back(r);
         }
-
-        if (node->breakable)
-            switchDepth -= 1;
 
         return out;
     }
@@ -91,6 +84,10 @@ namespace eokas
                     "schema-typed '%s' requires an initializer that satisfies '%s'.",
                     node->name.cstr(),
                     SemaTypeRegistry::describe(declared).cstr());
+            else if (value == nullptr && declared->isHeap())
+                module->diagnostics().error(node->name,
+                    "Heap-typed '%s' requires an initializer (make or another Heap handle).",
+                    node->name.cstr());
             else if (value != nullptr && !this->couldCastTo(value, declared))
                 module->diagnostics().error(node->name,
                     "cannot initialize '%s' of type '%s' with a value of type '%s'.",
@@ -236,18 +233,42 @@ namespace eokas
         auto* out = module->newStmt<SemaStmtSwitch>();
         out->expr = this->analyzeExpr(node->expr, scope);
 
+        SemaType* disc = out->expr != nullptr ? out->expr->type : nullptr;
+        if (disc != nullptr && !disc->isError() &&
+            !disc->isInteger() && !disc->isString() && !disc->isEnum())
+        {
+            module->diagnostics().error("switch",
+                "switch expression must be an integer, String, or enum, got '%s'.",
+                SemaTypeRegistry::describe(disc).cstr());
+        }
+
         switchDepth += 1;
         for (auto& c : node->cases)
         {
             SemaStmtSwitch::Case sc;
             sc.value = this->analyzeExpr(c.value, scope);
-            if (sc.value->type != nullptr && out->expr->type != nullptr &&
-                !this->couldCastTo(sc.value, out->expr->type) &&
-                !out->expr->type->isError())
+            if (disc != nullptr && !disc->isError() && sc.value != nullptr && sc.value->type != nullptr)
             {
-                module->diagnostics().error("switch", "case value type '%s' does not match switch expression type '%s'.",
-                    SemaTypeRegistry::describe(sc.value->type).cstr(),
-                    SemaTypeRegistry::describe(out->expr->type).cstr());
+                bool ok = false;
+                if (disc->isInteger())
+                    ok = this->isIntLiteral(sc.value) && this->couldCastTo(sc.value, disc);
+                else if (disc->isString())
+                    ok = sc.value->kind == SemaExprKind::LITERAL_STRING;
+                else if (disc->isEnum())
+                    ok = sc.value->type != nullptr && SemaTypeRegistry::equals(sc.value->type, disc);
+                else
+                    ok = this->couldCastTo(sc.value, disc);
+
+                if (!ok)
+                {
+                    if (disc->isString())
+                        module->diagnostics().error("switch", "String switch case must be a string literal.");
+                    else
+                        module->diagnostics().error("switch",
+                            "case value type '%s' does not match switch expression type '%s'.",
+                            SemaTypeRegistry::describe(sc.value->type).cstr(),
+                            SemaTypeRegistry::describe(disc).cstr());
+                }
             }
             for (auto* s : c.body)
             {

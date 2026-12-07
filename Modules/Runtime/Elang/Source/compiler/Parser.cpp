@@ -585,6 +585,10 @@ namespace eokas {
 					this->error("array value requires Array<T>{...}.");
 					return nullptr;
 				}
+				if(typeName == "Heap") {
+					this->error("Heap cannot be constructed with { ... }; use make from eokas.kernel.");
+					return nullptr;
+				}
 				auto* typeNode = factory->create<AstNodeTypeRef>(p);
 				typeNode->name = typeName;
 				return this->parseBraceValue(p, typeNode);
@@ -857,6 +861,10 @@ namespace eokas {
 			}
 			return this->parseArrayValue(p, type);
 		}
+		if(type->name == "Heap") {
+			this->error("Heap cannot be constructed with { ... }; use make from eokas.kernel.");
+			return nullptr;
+		}
 		if(isStruct || empty)
 			return this->parseObjectValue(p, type);
 		return this->parseArrayValue(p, type);
@@ -1037,9 +1045,6 @@ namespace eokas {
 			break;
 			case Token::SWITCH:
 				stmt = reinterpret_cast<AstNodeStmt*>(this->parseStmtSwitch(p));
-			break;
-			case Token::DO:
-				stmt = this->parseStmtDo(p);
 			break;
 			case Token::LCB:
 				stmt = this->parseStmtBlock(p);
@@ -1520,18 +1525,11 @@ namespace eokas {
 		return node;
 	}
 
-	AstNodeBlock* Parser::parseStmtDo(AstNode* p) {
-		if(!this->checkToken(Token::DO))
-			return nullptr;
-		return this->parseStmtBlock(p, true);
-	}
-
-	AstNodeBlock* Parser::parseStmtBlock(AstNode* p, bool breakable) {
+	AstNodeBlock* Parser::parseStmtBlock(AstNode* p) {
 		if(!this->checkToken(Token::LCB))
 			return nullptr;
 
 		auto* node = factory->create<AstNodeBlock>(p);
-		node->breakable = breakable;
 
 		while(!this->checkToken(Token::RCB, false)) {
 			auto* stmt = this->parseStmt(node);

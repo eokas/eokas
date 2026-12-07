@@ -9,10 +9,12 @@ namespace eokas
 {
     /**
      * Owns the shared kernel builtins that are implicitly visible to every
-     * module: the operator capability Schemas (Add, Sub, Equals, ...).
+     * module: primitive type names, plus operator capability Schemas loaded
+     * from the eokas.kernel package (Add, Sub, Equals, ...).
      *
      * Primitive types live in `SemaTypeRegistry`; this class injects the
-     * primitive type names plus the schema names into a module's root scope.
+     * primitive type names, bound kernel schema names, and other kernel
+     * exports (structs, vals, funcs) into a module's root scope.
      */
     class SemaBuiltins
     {
@@ -20,10 +22,15 @@ namespace eokas
         explicit SemaBuiltins(SemaTypeRegistry* registry);
         ~SemaBuiltins();
 
+        // Registers exported schemas from the analyzed eokas.kernel module.
+        // Schema type objects stay owned by that module.
+        bool bindFromKernel(SemaModule* kernel, String& error);
+
         // Injects builtin type names into the given module root scope.
         void inject(SemaModule* module);
 
         SemaTypeSchema* getSchema(const String& name) const;
+        bool isKernelSchema(SemaTypeSchema* schema) const;
 
         // The names of the operator schemas, keyed by operator.
         static String binaryOpSchema(AstBinaryOper op);
@@ -32,12 +39,9 @@ namespace eokas
         static String unaryOpMethod(AstUnaryOper op);
 
     private:
-        SemaTypeSchema* declareSchema(const String& name, const std::vector<String>& typeParams);
-
-    private:
         SemaTypeRegistry* registry;
+        SemaModule* kernelModule = nullptr;
         std::map<String, SemaTypeSchema*> schemas = {};
-        std::vector<SemaType*> ownedTypes = {};
         std::vector<SemaTypeSymbol*> types = {};
     };
 }

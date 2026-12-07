@@ -1,5 +1,7 @@
 #include "./CppBackend.h"
 #include "../sema/SemaSatisfaction.h"
+#include "../sema/SemaExpr.h"
+#include "../sema/SemaSymbol.h"
 
 namespace eokas
 {
@@ -43,6 +45,11 @@ namespace eokas
         this->line("#include <utility>");
         this->line("#include <memory>");
         this->line("#include <iostream>");
+        this->line("#include <cstdio>");
+        this->line("#include <cstring>");
+        this->line("#include <stdexcept>");
+        this->line("#include <new>");
+        this->line("#include <cstddef>");
         this->line("");
     }
 
@@ -51,6 +58,212 @@ namespace eokas
         this->line("namespace eokas_rt {");
         this->line("");
         mIndent++;
+        this->emitRuntimeHelpers();
+    }
+
+    void CppBackend::emitRuntimeHelpers()
+    {
+        this->line("inline std::string eokas_string_replace(std::string s, const std::string& from, const std::string& to) {");
+        this->line("    if (from.empty())");
+        this->line("        return s;");
+        this->line("    std::size_t pos = 0;");
+        this->line("    while ((pos = s.find(from, pos)) != std::string::npos) {");
+        this->line("        s.replace(pos, from.size(), to);");
+        this->line("        pos += to.size();");
+        this->line("    }");
+        this->line("    return s;");
+        this->line("}");
+        this->line("");
+        this->line("inline std::string eokas_format_i64(std::int64_t n, std::int32_t width) {");
+        this->line("    char buf[64];");
+        this->line("    if (width <= 1)");
+        this->line("        std::snprintf(buf, sizeof(buf), \"%lld\", static_cast<long long>(n));");
+        this->line("    else");
+        this->line("        std::snprintf(buf, sizeof(buf), \"%0*lld\", static_cast<int>(width), static_cast<long long>(n));");
+        this->line("    return std::string(buf);");
+        this->line("}");
+        this->line("");
+        this->line("inline std::string eokas_string_from_cstr(const char* p) {");
+        this->line("    return p ? std::string(p) : std::string();");
+        this->line("}");
+        this->line("");
+        this->line("inline std::uint8_t eokas_string_at(const std::string& s, std::int32_t i) {");
+        this->line("    if (i < 0 || i >= static_cast<std::int32_t>(s.size()))");
+        this->line("        throw std::out_of_range(\"String.at index out of range\");");
+        this->line("    return static_cast<std::uint8_t>(static_cast<unsigned char>(s[static_cast<std::size_t>(i)]));");
+        this->line("}");
+        this->line("");
+        this->line("inline std::string eokas_string_slice(const std::string& s, std::int32_t start, std::int32_t n) {");
+        this->line("    if (start < 0 || n < 0 || start > static_cast<std::int32_t>(s.size()))");
+        this->line("        throw std::out_of_range(\"String.slice arguments out of range\");");
+        this->line("    std::size_t st = static_cast<std::size_t>(start);");
+        this->line("    std::size_t cnt = static_cast<std::size_t>(n);");
+        this->line("    if (st + cnt > s.size())");
+        this->line("        cnt = s.size() - st;");
+        this->line("    return s.substr(st, cnt);");
+        this->line("}");
+        this->line("");
+        this->line("inline bool eokas_string_starts_with(const std::string& s, const std::string& prefix) {");
+        this->line("    return s.size() >= prefix.size() && s.compare(0, prefix.size(), prefix) == 0;");
+        this->line("}");
+        this->line("");
+        this->line("inline float eokas_bits_to_f32(std::uint32_t u) {");
+        this->line("    float f = 0.0f;");
+        this->line("    std::memcpy(&f, &u, sizeof(f));");
+        this->line("    return f;");
+        this->line("}");
+        this->line("");
+        this->line("inline std::uint32_t eokas_f32_to_bits(float f) {");
+        this->line("    std::uint32_t u = 0;");
+        this->line("    std::memcpy(&u, &f, sizeof(u));");
+        this->line("    return u;");
+        this->line("}");
+        this->line("");
+        this->line("inline double eokas_bits_to_f64(std::uint64_t u) {");
+        this->line("    double f = 0.0;");
+        this->line("    std::memcpy(&f, &u, sizeof(f));");
+        this->line("    return f;");
+        this->line("}");
+        this->line("");
+        this->line("inline std::uint64_t eokas_f64_to_bits(double f) {");
+        this->line("    std::uint64_t u = 0;");
+        this->line("    std::memcpy(&u, &f, sizeof(u));");
+        this->line("    return u;");
+        this->line("}");
+        this->line("");
+        this->line("template<typename T>");
+        this->line("inline T eokas_array_pop(std::vector<T>& v) {");
+        this->line("    T x = T{};");
+        this->line("    if (!v.empty()) {");
+        this->line("        x = v.back();");
+        this->line("        v.pop_back();");
+        this->line("    }");
+        this->line("    return x;");
+        this->line("}");
+        this->line("");
+        this->line("template<typename T>");
+        this->line("struct eokas_heap_ctrl {");
+        this->line("    struct Slot { T value{}; std::uint64_t id = 0; };");
+        this->line("    std::vector<Slot> slots;");
+        this->line("    std::uint64_t next_id = 1;");
+        this->line("    bool alive = true;");
+        this->line("};");
+        this->line("");
+        this->line("template<typename T>");
+        this->line("struct eokas_heap {");
+        this->line("    eokas_heap_ctrl<T>* ctrl = nullptr;");
+        this->line("};");
+        this->line("");
+        this->line("template<typename T>");
+        this->line("struct eokas_ref {");
+        this->line("    T* raw = nullptr;");
+        this->line("    eokas_heap_ctrl<T>* heap = nullptr;");
+        this->line("    std::uint64_t id = 0;");
+        this->line("    static eokas_ref from_c(T* p) { eokas_ref r; r.raw = p; return r; }");
+        this->line("    typename eokas_heap_ctrl<T>::Slot* find() const {");
+        this->line("        if (heap == nullptr || !heap->alive) return nullptr;");
+        this->line("        for (auto& s : heap->slots) { if (s.id == id) return &s; }");
+        this->line("        return nullptr;");
+        this->line("    }");
+        this->line("    bool valid() const {");
+        this->line("        if (heap != nullptr) return find() != nullptr;");
+        this->line("        return raw != nullptr;");
+        this->line("    }");
+        this->line("    T get() const {");
+        this->line("        if (heap != nullptr) { auto* s = find();");
+        this->line("            if (s == nullptr) throw std::runtime_error(\"Ref.get on invalid reference\");");
+        this->line("            return s->value; }");
+        this->line("        if (raw == nullptr) throw std::runtime_error(\"Ref.get on invalid reference\");");
+        this->line("        return *raw;");
+        this->line("    }");
+        this->line("    void set(const T& v) {");
+        this->line("        if (heap != nullptr) { auto* s = find();");
+        this->line("            if (s == nullptr) throw std::runtime_error(\"Ref.set on invalid reference\");");
+        this->line("            s->value = v; return; }");
+        this->line("        if (raw == nullptr) throw std::runtime_error(\"Ref.set on invalid reference\");");
+        this->line("        *raw = v;");
+        this->line("    }");
+        this->line("    void reset() { raw = nullptr; heap = nullptr; id = 0; }");
+        this->line("};");
+        this->line("");
+        this->line("template<typename T>");
+        this->line("inline void eokas_heap_require(eokas_heap<T> h) {");
+        this->line("    if (h.ctrl == nullptr || !h.ctrl->alive)");
+        this->line("        throw std::runtime_error(\"use of invalid Heap handle\");");
+        this->line("}");
+        this->line("template<typename T>");
+        this->line("inline eokas_heap<T> eokas_heap_make(std::uint64_t count) {");
+        this->line("    auto* ctrl = new eokas_heap_ctrl<T>();");
+        this->line("    ctrl->slots.resize(static_cast<std::size_t>(count));");
+        this->line("    for (auto& s : ctrl->slots) s.id = ctrl->next_id++;");
+        this->line("    eokas_heap<T> h; h.ctrl = ctrl; return h;");
+        this->line("}");
+        this->line("template<typename T>");
+        this->line("inline void eokas_heap_drop(eokas_heap<T> h) {");
+        this->line("    eokas_heap_require(h);");
+        this->line("    h.ctrl->slots.clear();");
+        this->line("    h.ctrl->alive = false;");
+        this->line("}");
+        this->line("template<typename T>");
+        this->line("inline std::uint64_t eokas_heap_count(eokas_heap<T> h) {");
+        this->line("    eokas_heap_require(h);");
+        this->line("    return static_cast<std::uint64_t>(h.ctrl->slots.size());");
+        this->line("}");
+        this->line("template<typename T>");
+        this->line("inline eokas_ref<T> eokas_heap_at(eokas_heap<T> h, std::uint64_t index) {");
+        this->line("    eokas_heap_require(h);");
+        this->line("    if (index >= h.ctrl->slots.size())");
+        this->line("        throw std::out_of_range(\"Heap.at index out of range\");");
+        this->line("    eokas_ref<T> r; r.heap = h.ctrl; r.id = h.ctrl->slots[static_cast<std::size_t>(index)].id;");
+        this->line("    return r;");
+        this->line("}");
+        this->line("template<typename T>");
+        this->line("inline T eokas_heap_get(eokas_heap<T> h, std::uint64_t index) {");
+        this->line("    return eokas_heap_at(h, index).get();");
+        this->line("}");
+        this->line("template<typename T>");
+        this->line("inline void eokas_heap_push(eokas_heap<T> h, const T& item) {");
+        this->line("    eokas_heap_require(h);");
+        this->line("    typename eokas_heap_ctrl<T>::Slot s; s.value = item; s.id = h.ctrl->next_id++;");
+        this->line("    h.ctrl->slots.push_back(s);");
+        this->line("}");
+        this->line("template<typename T>");
+        this->line("inline T eokas_heap_pop(eokas_heap<T> h) {");
+        this->line("    eokas_heap_require(h);");
+        this->line("    if (h.ctrl->slots.empty())");
+        this->line("        throw std::runtime_error(\"Heap.pop on empty heap\");");
+        this->line("    T x = h.ctrl->slots.back().value;");
+        this->line("    h.ctrl->slots.pop_back();");
+        this->line("    return x;");
+        this->line("}");
+        this->line("template<typename T>");
+        this->line("inline void eokas_heap_insert(eokas_heap<T> h, std::uint64_t index, const T& item) {");
+        this->line("    eokas_heap_require(h);");
+        this->line("    if (index > h.ctrl->slots.size())");
+        this->line("        throw std::out_of_range(\"Heap.insert index out of range\");");
+        this->line("    typename eokas_heap_ctrl<T>::Slot s; s.value = item; s.id = h.ctrl->next_id++;");
+        this->line("    h.ctrl->slots.insert(h.ctrl->slots.begin() + static_cast<std::ptrdiff_t>(index), s);");
+        this->line("}");
+        this->line("template<typename T>");
+        this->line("inline bool eokas_heap_remove(eokas_heap<T> h, std::uint64_t index) {");
+        this->line("    eokas_heap_require(h);");
+        this->line("    if (index >= h.ctrl->slots.size()) return false;");
+        this->line("    h.ctrl->slots.erase(h.ctrl->slots.begin() + static_cast<std::ptrdiff_t>(index));");
+        this->line("    return true;");
+        this->line("}");
+        this->line("template<typename T>");
+        this->line("inline void eokas_heap_remove_all(eokas_heap<T> h, const std::function<bool(T)>& cond) {");
+        this->line("    eokas_heap_require(h);");
+        this->line("    std::vector<T> copies;");
+        this->line("    copies.reserve(h.ctrl->slots.size());");
+        this->line("    for (const auto& s : h.ctrl->slots) copies.push_back(s.value);");
+        this->line("    std::vector<typename eokas_heap_ctrl<T>::Slot> kept;");
+        this->line("    for (std::size_t i = 0; i < copies.size(); ++i) {");
+        this->line("        if (!cond(copies[i])) kept.push_back(h.ctrl->slots[i]);");
+        this->line("    }");
+        this->line("    h.ctrl->slots.swap(kept);");
+        this->line("}");
+        this->line("");
     }
 
     void CppBackend::emitRuntimeEnd()
@@ -78,13 +291,13 @@ namespace eokas
         if (func == nullptr)
             return true;
 
-        String ret = this->genCType(func->ret);
+        String ret = this->genCType(func->ret, func->retCxxOrigin);
         String params;
         for (size_t i = 0; i < func->params.size(); i++)
         {
             if (i > 0)
                 params += ", ";
-            params += this->genCType(func->params[i].type);
+            params += this->genCType(func->params[i].type, func->params[i].cxxOrigin);
             params += " ";
             params += func->params[i].name;
         }
@@ -401,7 +614,8 @@ namespace eokas
                 params += this->genType(m.type->params[i]);
                 params += String::format(" a%d", (int) i);
             }
-            this->line(String::format("virtual %s %s(%s) = 0;", ret.cstr(), m.name.cstr(), params.cstr()));
+            this->line(String::format("virtual %s %s(%s) = 0;",
+                ret.cstr(), cppIdent(m.name).cstr(), params.cstr()));
         }
 
         mIndent--;
@@ -463,6 +677,8 @@ namespace eokas
     {
         if (func == nullptr)
             return false;
+        if (func->isIntrinsic)
+            return true;
 
         if (!func->typeParams.empty())
         {
@@ -550,10 +766,15 @@ namespace eokas
                 auto h = static_cast<SemaTypeHandle*>(type);
                 return String::format("std::vector<%s>", this->genType(h->element).cstr());
             }
+            case SemaTypeKind::HEAP:
+            {
+                auto h = static_cast<SemaTypeHandle*>(type);
+                return String::format("eokas_heap<%s>", this->genType(h->element).cstr());
+            }
             case SemaTypeKind::REF:
             {
                 auto h = static_cast<SemaTypeHandle*>(type);
-                return this->genType(h->element) + "*";
+                return String::format("eokas_ref<%s>", this->genType(h->element).cstr());
             }
             case SemaTypeKind::STRUCT:
             {
@@ -582,8 +803,31 @@ namespace eokas
         }
     }
 
-    String CppBackend::genCType(SemaType* type)
+    String CppBackend::genCType(SemaType* type, SemaCxxOrigin origin)
     {
+        switch (origin)
+        {
+            case SemaCxxOrigin::CONST_CHAR_PTR: return "const char*";
+            case SemaCxxOrigin::STD_STRING: return "std::string";
+            case SemaCxxOrigin::CONST_STD_STRING: return "const std::string";
+            case SemaCxxOrigin::CONST_STD_STRING_REF: return "const std::string&";
+            case SemaCxxOrigin::C_PTR:
+            case SemaCxxOrigin::C_CONST_PTR:
+            {
+                if (type != nullptr && type->isRef())
+                {
+                    auto* h = static_cast<SemaTypeHandle*>(type);
+                    String inner = this->genType(h->element);
+                    if (origin == SemaCxxOrigin::C_CONST_PTR)
+                        return String("const ") + inner + "*";
+                    return inner + "*";
+                }
+                return "void*";
+            }
+            case SemaCxxOrigin::VOID_PTR: return "void*";
+            default:
+                break;
+        }
         if (type == nullptr)
             return "void";
         if (type->isString())
@@ -591,12 +835,59 @@ namespace eokas
         return this->genType(type);
     }
 
-    bool CppBackend::isExternCCallee(SemaExpr* callee)
+    SemaFunc* CppBackend::nativeFuncOf(SemaExpr* callee)
     {
         if (callee == nullptr || callee->kind != SemaExprKind::SYMBOL_REF)
-            return false;
+            return nullptr;
         auto* ref = static_cast<SemaExprSymbolRef*>(callee);
-        return ref->symbol != nullptr && (ref->symbol->nativeImport || ref->symbol->externC);
+        if (ref->symbol == nullptr || !ref->symbol->nativeImport)
+            return nullptr;
+        return ref->symbol->func;
+    }
+
+    String CppBackend::marshalNativeCall(SemaFunc* native, const String& call)
+    {
+        if (native == nullptr)
+            return call;
+        switch (native->retCxxOrigin)
+        {
+            case SemaCxxOrigin::CONST_CHAR_PTR:
+                return String::format("eokas_string_from_cstr(%s)", call.cstr());
+            case SemaCxxOrigin::CONST_STD_STRING_REF:
+                return String::format("std::string(%s)", call.cstr());
+            case SemaCxxOrigin::C_PTR:
+            case SemaCxxOrigin::C_CONST_PTR:
+            case SemaCxxOrigin::VOID_PTR:
+                if (native->ret != nullptr && native->ret->isRef())
+                {
+                    auto* h = static_cast<SemaTypeHandle*>(native->ret);
+                    String inner = this->genType(h->element);
+                    return String::format("eokas_ref<%s>::from_c(static_cast<%s*>(%s))",
+                        inner.cstr(), inner.cstr(), call.cstr());
+                }
+                return call;
+            default:
+                return call;
+        }
+    }
+
+    String CppBackend::marshalNativeArg(SemaExpr* arg, SemaType* expected, SemaCxxOrigin origin)
+    {
+        String a = this->coerceExpr(arg, expected);
+        if (origin == SemaCxxOrigin::CONST_CHAR_PTR)
+            return a + ".c_str()";
+        if (origin == SemaCxxOrigin::C_PTR || origin == SemaCxxOrigin::C_CONST_PTR
+            || origin == SemaCxxOrigin::VOID_PTR)
+            return a + ".raw";
+        return a;
+    }
+
+    SemaFunc* CppBackend::funcOf(SemaExpr* callee)
+    {
+        if (callee == nullptr || callee->kind != SemaExprKind::SYMBOL_REF)
+            return nullptr;
+        auto* ref = static_cast<SemaExprSymbolRef*>(callee);
+        return ref->symbol != nullptr ? ref->symbol->func : nullptr;
     }
 
     String CppBackend::genSchemaIfaceName(SemaTypeSchema* type)
@@ -643,11 +934,12 @@ namespace eokas
             params += " ";
             params += func->params[i].name;
         }
+        String ident = cppIdent(name);
         if (isMethod && isOverride)
-            return String::format("%s %s(%s) override {", ret.cstr(), name.cstr(), params.cstr());
+            return String::format("%s %s(%s) override {", ret.cstr(), ident.cstr(), params.cstr());
         if (isMethod)
-            return String::format("%s %s(%s) {", ret.cstr(), name.cstr(), params.cstr());
-        return String::format("%s %s(%s) {", ret.cstr(), name.cstr(), params.cstr());
+            return String::format("%s %s(%s) {", ret.cstr(), ident.cstr(), params.cstr());
+        return String::format("%s %s(%s) {", ret.cstr(), ident.cstr(), params.cstr());
     }
 
     bool CppBackend::genFuncBody(SemaFunc* func)
@@ -791,6 +1083,41 @@ namespace eokas
 
     bool CppBackend::genSwitch(SemaStmtSwitch* stmt)
     {
+        if (stmt->expr != nullptr && stmt->expr->type != nullptr && stmt->expr->type->isString())
+        {
+            this->line("{");
+            mIndent++;
+            this->line(String::format("const std::string& _eokas_sw = %s;", this->genExpr(stmt->expr).cstr()));
+            bool first = true;
+            for (auto& c : stmt->cases)
+            {
+                String head = first ? "if" : "else if";
+                first = false;
+                this->line(String::format("%s (_eokas_sw == %s) {", head.cstr(), this->genExpr(c.value).cstr()));
+                mIndent++;
+                for (auto* s : c.body)
+                {
+                    if (!this->genStmt(s)) return false;
+                }
+                mIndent--;
+                this->line("}");
+            }
+            if (!stmt->defaultBody.empty())
+            {
+                this->line(first ? "{" : "else {");
+                mIndent++;
+                for (auto* s : stmt->defaultBody)
+                {
+                    if (!this->genStmt(s)) return false;
+                }
+                mIndent--;
+                this->line("}");
+            }
+            mIndent--;
+            this->line("}");
+            return true;
+        }
+
         this->line(String::format("switch (%s) {", this->genExpr(stmt->expr).cstr()));
         mIndent++;
         for (auto& c : stmt->cases)
@@ -896,7 +1223,7 @@ namespace eokas
                 {
                     return String::format("(%s).%s(%s)",
                         this->genExpr(n->left).cstr(),
-                        n->schemaMethod.cstr(),
+                        cppIdent(n->schemaMethod).cstr(),
                         this->genExpr(n->right).cstr());
                 }
                 return String::format("(%s %s %s)",
@@ -911,7 +1238,7 @@ namespace eokas
                 {
                     return String::format("(%s).%s()",
                         this->genExpr(n->operand).cstr(),
-                        n->schemaMethod.cstr());
+                        cppIdent(n->schemaMethod).cstr());
                 }
                 return String::format("(%s%s)",
                     mapUnary(n->op).cstr(),
@@ -968,8 +1295,8 @@ namespace eokas
                 if (n->obj != nullptr && n->obj->type != nullptr && n->obj->type->isEnum())
                     return String::format("%s::%s", n->obj->type->getName().cstr(), n->key.cstr());
                 if (n->obj != nullptr && n->obj->type != nullptr && n->obj->type->isSchema())
-                    return String::format("(%s)->%s", this->genExpr(n->obj).cstr(), n->key.cstr());
-                return String::format("%s.%s", this->genExpr(n->obj).cstr(), n->key.cstr());
+                    return String::format("(%s)->%s", this->genExpr(n->obj).cstr(), cppIdent(n->key).cstr());
+                return String::format("%s.%s", this->genExpr(n->obj).cstr(), cppIdent(n->key).cstr());
             }
             default:
                 return "/* unsupported expr */";
@@ -1009,10 +1336,158 @@ namespace eokas
         return lambda;
     }
 
+    String CppBackend::genPrimitiveMemberCall(SemaExprObjectRef* callee, SemaExprFuncRef* expr)
+    {
+        if (callee == nullptr || expr == nullptr || callee->obj == nullptr || callee->obj->type == nullptr)
+            return "";
+
+        SemaType* ot = callee->obj->type;
+        String obj = this->genExpr(callee->obj);
+        if (ot->isInteger())
+        {
+            if (callee->key == "toF64")
+                return String::format("static_cast<double>(%s)", obj.cstr());
+            if (callee->key == "toString")
+                return String::format("std::to_string(static_cast<long long>(%s))", obj.cstr());
+            if (callee->key == "format")
+            {
+                String width = expr->args.empty() ? String("0") : this->genExpr(expr->args[0]);
+                return String::format("eokas_format_i64(%s, %s)", obj.cstr(), width.cstr());
+            }
+            if (callee->key == "toI8")
+                return String::format("static_cast<std::int8_t>(%s)", obj.cstr());
+            if (callee->key == "toI16")
+                return String::format("static_cast<std::int16_t>(%s)", obj.cstr());
+            if (callee->key == "toI32")
+                return String::format("static_cast<std::int32_t>(%s)", obj.cstr());
+            if (callee->key == "toI64")
+                return String::format("static_cast<std::int64_t>(%s)", obj.cstr());
+            if (callee->key == "toU8")
+                return String::format("static_cast<std::uint8_t>(%s)", obj.cstr());
+            if (callee->key == "toU16")
+                return String::format("static_cast<std::uint16_t>(%s)", obj.cstr());
+            if (callee->key == "toU32")
+                return String::format("static_cast<std::uint32_t>(%s)", obj.cstr());
+            if (callee->key == "toU64")
+                return String::format("static_cast<std::uint64_t>(%s)", obj.cstr());
+            if (callee->key == "toChar")
+                return String::format("std::string(1, static_cast<char>(%s))", obj.cstr());
+            if (callee->key == "bitsToF32")
+                return String::format("eokas_bits_to_f32(static_cast<std::uint32_t>(%s))", obj.cstr());
+            if (callee->key == "bitsToF64")
+                return String::format("eokas_bits_to_f64(static_cast<std::uint64_t>(%s))", obj.cstr());
+        }
+        else if (ot->isFloat())
+        {
+            if (callee->key == "toBits")
+            {
+                auto* p = static_cast<SemaTypePrimitive*>(ot);
+                if (p->prim == SemaPrimitiveKind::PRIM_F32)
+                    return String::format("eokas_f32_to_bits(%s)", obj.cstr());
+                return String::format("eokas_f64_to_bits(%s)", obj.cstr());
+            }
+        }
+        else if (ot->isString())
+        {
+            if (callee->key == "replace" && expr->args.size() == 2)
+            {
+                return String::format("eokas_string_replace(%s, %s, %s)",
+                    obj.cstr(),
+                    this->genExpr(expr->args[0]).cstr(),
+                    this->genExpr(expr->args[1]).cstr());
+            }
+            if (callee->key == "count")
+                return String::format("static_cast<std::int32_t>(%s.size())", obj.cstr());
+            if (callee->key == "at" && expr->args.size() == 1)
+                return String::format("eokas_string_at(%s, %s)", obj.cstr(), this->genExpr(expr->args[0]).cstr());
+            if (callee->key == "slice" && expr->args.size() == 2)
+                return String::format("eokas_string_slice(%s, %s, %s)",
+                    obj.cstr(),
+                    this->genExpr(expr->args[0]).cstr(),
+                    this->genExpr(expr->args[1]).cstr());
+            if (callee->key == "startsWith" && expr->args.size() == 1)
+                return String::format("eokas_string_starts_with(%s, %s)",
+                    obj.cstr(), this->genExpr(expr->args[0]).cstr());
+            if (callee->key == "concat" && expr->args.size() == 1)
+                return String::format("(%s + %s)", obj.cstr(), this->genExpr(expr->args[0]).cstr());
+        }
+        return "";
+    }
+
+    String CppBackend::genHandleMemberCall(SemaExprObjectRef* callee, SemaExprFuncRef* expr)
+    {
+        if (callee == nullptr || expr == nullptr || callee->obj == nullptr || callee->obj->type == nullptr)
+            return "";
+
+        SemaType* ot = callee->obj->type;
+        String obj = this->genExpr(callee->obj);
+        if (ot->isArray())
+        {
+            if (callee->key == "count")
+                return String::format("static_cast<std::int32_t>(%s.size())", obj.cstr());
+            if (callee->key == "push" && expr->args.size() == 1)
+                return String::format("%s.push_back(%s)", obj.cstr(), this->genExpr(expr->args[0]).cstr());
+            if (callee->key == "pop")
+                return String::format("eokas_array_pop(%s)", obj.cstr());
+            if (callee->key == "insert" && expr->args.size() == 2)
+                return String::format("%s.insert(%s.begin() + %s, %s)",
+                    obj.cstr(), obj.cstr(),
+                    this->genExpr(expr->args[0]).cstr(),
+                    this->genExpr(expr->args[1]).cstr());
+            if (callee->key == "remove" && expr->args.size() == 1)
+                return String::format("%s.erase(%s.begin() + %s)",
+                    obj.cstr(), obj.cstr(), this->genExpr(expr->args[0]).cstr());
+            if (callee->key == "clear")
+                return String::format("%s.clear()", obj.cstr());
+        }
+        else if (ot->isHeap())
+        {
+            if (callee->key == "count")
+                return String::format("eokas_heap_count(%s)", obj.cstr());
+            if (callee->key == "at" && expr->args.size() == 1)
+                return String::format("eokas_heap_at(%s, %s)", obj.cstr(), this->genExpr(expr->args[0]).cstr());
+            if (callee->key == "get" && expr->args.size() == 1)
+                return String::format("eokas_heap_get(%s, %s)", obj.cstr(), this->genExpr(expr->args[0]).cstr());
+            if (callee->key == "push" && expr->args.size() == 1)
+                return String::format("eokas_heap_push(%s, %s)", obj.cstr(), this->genExpr(expr->args[0]).cstr());
+            if (callee->key == "pop")
+                return String::format("eokas_heap_pop(%s)", obj.cstr());
+            if (callee->key == "insert" && expr->args.size() == 2)
+                return String::format("eokas_heap_insert(%s, %s, %s)", obj.cstr(),
+                    this->genExpr(expr->args[0]).cstr(), this->genExpr(expr->args[1]).cstr());
+            if (callee->key == "remove" && expr->args.size() == 1)
+                return String::format("eokas_heap_remove(%s, %s)", obj.cstr(), this->genExpr(expr->args[0]).cstr());
+            if (callee->key == "removeAll" && expr->args.size() == 1)
+                return String::format("eokas_heap_remove_all(%s, %s)", obj.cstr(), this->genExpr(expr->args[0]).cstr());
+        }
+        else if (ot->isRef())
+        {
+            if (callee->key == "get")
+                return String::format("%s.get()", obj.cstr());
+            if (callee->key == "set" && expr->args.size() == 1)
+                return String::format("%s.set(%s)", obj.cstr(), this->genExpr(expr->args[0]).cstr());
+            if (callee->key == "valid")
+                return String::format("%s.valid()", obj.cstr());
+            if (callee->key == "reset")
+                return String::format("%s.reset()", obj.cstr());
+        }
+        return "";
+    }
+
     String CppBackend::genFuncRef(SemaExprFuncRef* expr)
     {
         if (expr == nullptr)
             return "";
+
+        if (expr->callee != nullptr && expr->callee->kind == SemaExprKind::OBJECT_REF)
+        {
+            auto* ref = static_cast<SemaExprObjectRef*>(expr->callee);
+            String mapped = this->genPrimitiveMemberCall(ref, expr);
+            if (mapped.isEmpty())
+                mapped = this->genHandleMemberCall(ref, expr);
+            if (!mapped.isEmpty())
+                return mapped;
+        }
 
         String callee = this->genExpr(expr->callee);
 
@@ -1028,7 +1503,22 @@ namespace eokas
             targs += ">";
         }
 
-        bool externC = isExternCCallee(expr->callee);
+        SemaFunc* native = nativeFuncOf(expr->callee);
+        SemaFunc* calleeFunc = funcOf(expr->callee);
+        if (calleeFunc != nullptr && calleeFunc->isIntrinsic)
+        {
+            String args;
+            for (size_t i = 0; i < expr->args.size(); i++)
+            {
+                if (i > 0) args += ", ";
+                args += this->genExpr(expr->args[i]);
+            }
+            if (calleeFunc->name == "make")
+                return String::format("eokas_heap_make%s(%s)", targs.cstr(), args.cstr());
+            if (calleeFunc->name == "drop")
+                return String::format("eokas_heap_drop(%s)", args.cstr());
+        }
+
         SemaTypeFunc* ft = nullptr;
         if (expr->callee != nullptr && expr->callee->type != nullptr && expr->callee->type->isFunc())
             ft = static_cast<SemaTypeFunc*>(expr->callee->type);
@@ -1038,13 +1528,13 @@ namespace eokas
         {
             if (i > 0) args += ", ";
             SemaType* expected = (ft != nullptr && i < ft->params.size()) ? ft->params[i] : nullptr;
-            String a = this->coerceExpr(expr->args[i], expected);
-            if (externC && expr->args[i] != nullptr && expr->args[i]->type != nullptr && expr->args[i]->type->isString())
-                a += ".c_str()";
-            args += a;
+            SemaCxxOrigin origin = (native != nullptr && i < native->params.size())
+                ? native->params[i].cxxOrigin : SemaCxxOrigin::NONE;
+            args += this->marshalNativeArg(expr->args[i], expected, origin);
         }
 
-        return String::format("%s%s(%s)", callee.cstr(), targs.cstr(), args.cstr());
+        String call = String::format("%s%s(%s)", callee.cstr(), targs.cstr(), args.cstr());
+        return this->marshalNativeCall(native, call);
     }
 
     String CppBackend::genObjectValue(SemaExprObjectValue* expr)
@@ -1082,21 +1572,44 @@ namespace eokas
 
     String CppBackend::genLiteralString(const String& raw)
     {
-        String escaped;
+        String out = "std::string(\"";
+        bool hexEscape = false;
         for (size_t i = 0; i < raw.length(); i++)
         {
-            char c = raw.at(i);
+            unsigned char c = static_cast<unsigned char>(raw.at(i));
             switch (c)
             {
-                case '\\': escaped += "\\\\"; break;
-                case '\"': escaped += "\\\""; break;
-                case '\n': escaped += "\\n"; break;
-                case '\r': escaped += "\\r"; break;
-                case '\t': escaped += "\\t"; break;
-                default: escaped += String(c, 1); break;
+                case '\\': out += "\\\\"; hexEscape = false; break;
+                case '\"': out += "\\\""; hexEscape = false; break;
+                case '\n': out += "\\n"; hexEscape = false; break;
+                case '\r': out += "\\r"; hexEscape = false; break;
+                case '\t': out += "\\t"; hexEscape = false; break;
+                case '\a': out += "\\a"; hexEscape = false; break;
+                case '\b': out += "\\b"; hexEscape = false; break;
+                case '\f': out += "\\f"; hexEscape = false; break;
+                case '\v': out += "\\v"; hexEscape = false; break;
+                default:
+                    if (c >= 32 && c < 127)
+                    {
+                        bool hexDigit = (c >= '0' && c <= '9') ||
+                            (c >= 'A' && c <= 'F') ||
+                            (c >= 'a' && c <= 'f');
+                        if (hexEscape && hexDigit)
+                            out += "\"\"";
+                        out.append(static_cast<char>(c));
+                        hexEscape = false;
+                    }
+                    else
+                    {
+                        out += String::format("\\x%02X", (int) c);
+                        hexEscape = true;
+                    }
+                    break;
             }
         }
-        return String::format("std::string(\"%s\")", escaped.cstr());
+        out += "\", ";
+        out += String::format("%llu)", (unsigned long long) raw.length());
+        return out;
     }
 
     /*
@@ -1104,6 +1617,31 @@ namespace eokas
     ==== operators
     ============================================================================
     */
+    String CppBackend::cppIdent(const String& name)
+    {
+        static const char* reserved[] = {
+            "and", "and_eq", "bitand", "bitor", "compl", "not", "not_eq",
+            "or", "or_eq", "xor", "xor_eq",
+            "alignas", "alignof", "asm", "auto", "bool", "break", "case",
+            "catch", "char", "class", "const", "consteval", "constexpr",
+            "continue", "decltype", "default", "delete", "do", "double",
+            "else", "enum", "explicit", "export", "extern", "false", "float",
+            "for", "friend", "goto", "if", "inline", "int", "long", "mutable",
+            "namespace", "new", "noexcept", "nullptr", "operator", "private",
+            "protected", "public", "register", "return", "short", "signed",
+            "sizeof", "static", "struct", "switch", "template", "this",
+            "throw", "true", "try", "typedef", "typeid", "typename", "union",
+            "unsigned", "using", "virtual", "void", "volatile", "wchar_t",
+            "while",
+        };
+        for (const char* word : reserved)
+        {
+            if (name == word)
+                return String("_eokas_") + name;
+        }
+        return name;
+    }
+
     String CppBackend::mapBinary(AstBinaryOper op)
     {
         switch (op)

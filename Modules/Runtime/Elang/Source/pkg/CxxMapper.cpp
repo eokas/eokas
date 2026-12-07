@@ -15,7 +15,9 @@ namespace eokas
         {
             String base = "";
             int stars = 0;
-            bool isConst = false;
+            bool typeConst = false;     // const on the named type / pointee
+            bool pointerConst = false;  // const after *
+            bool isRef = false;
         };
 
         struct CxxParam
@@ -278,8 +280,8 @@ namespace eokas
 
             bool parseType(CxxType& out, String& error)
             {
-                bool isConst = false;
-                skipCv(isConst);
+                bool typeConst = false;
+                skipCv(typeConst);
 
                 String base;
                 if (!parseIdent(base))
@@ -288,18 +290,48 @@ namespace eokas
                     return false;
                 }
 
-                skipCv(isConst);
+                while (matchChar(':'))
+                {
+                    if (!matchChar(':'))
+                    {
+                        error = String::format("expected '::' in type name at byte %d.", (int) pos);
+                        return false;
+                    }
+                    String part;
+                    if (!parseIdent(part))
+                    {
+                        error = String::format("expected identifier after '::' at byte %d.", (int) pos);
+                        return false;
+                    }
+                    base += "::";
+                    base += part;
+                }
+
+                skipCv(typeConst);
 
                 int stars = 0;
+                bool pointerConst = false;
                 while (matchChar('*'))
                 {
                     stars++;
-                    skipCv(isConst);
+                    bool afterStar = false;
+                    skipCv(afterStar);
+                    if (afterStar)
+                        pointerConst = true;
+                }
+
+                bool isRef = matchChar('&');
+                if (isRef && matchChar('&'))
+                {
+                    error = "rvalue references are not mapped in this toolchain revision.";
+                    return false;
                 }
 
                 out.base = base;
                 out.stars = stars;
-                out.isConst = isConst;
+                out.typeConst = typeConst;
+                out.pointerConst = pointerConst;
+                out.isRef = isRef;
                 return true;
             }
 
@@ -349,6 +381,7 @@ namespace eokas
         {
             String name = "";
             SemaType* type = nullptr;
+            SemaCxxOrigin origin = SemaCxxOrigin::NONE;
         };
 
         bool isUnfixedWidth(const String& base)
@@ -387,8 +420,48 @@ namespace eokas
             return nullptr;
         }
 
-        SemaType* mapCxxType(SemaProgram* program, const CxxType& type, String& error)
+        bool mapStringOrigin(const CxxType& type, SemaCxxOrigin& origin, String& error)
         {
+            if (type.base == "std::string")
+            {
+                if (type.stars != 0)
+                {
+                    error = "pointer to std::string is not mapped; use std::string, const std::string, or const std::string&.";
+                    return false;
+                }
+                if (type.isRef && !type.typeConst)
+                {
+                    error = "writable std::string& is not mapped to String.";
+                    return false;
+                }
+                if (type.isRef)
+                    origin = SemaCxxOrigin::CONST_STD_STRING_REF;
+                else if (type.typeConst)
+                    origin = SemaCxxOrigin::CONST_STD_STRING;
+                else
+                    origin = SemaCxxOrigin::STD_STRING;
+                return true;
+            }
+
+            if (type.base == "char" && type.stars == 1 && !type.isRef && type.typeConst)
+            {
+                origin = SemaCxxOrigin::CONST_CHAR_PTR;
+                return true;
+            }
+
+            if (type.base == "char" && type.stars == 1)
+            {
+                error = "writable char* is not mapped to String; use const char*.";
+                return false;
+            }
+
+            return false;
+        }
+
+        SemaType* mapCxxType(SemaProgram* program, SemaModule* module, const CxxType& type, SemaCxxOrigin& origin, String& error)
+        {
+            origin = SemaCxxOrigin::NONE;
+
             if (isUnfixedWidth(type.base))
             {
                 error = String::format(
@@ -398,34 +471,57 @@ namespace eokas
             }
 
             SemaTypeRegistry& reg = program->registry();
+            if (mapStringOrigin(type, origin, error))
+                return reg.typeString();
+            if (!error.isEmpty())
+                return nullptr;
+
             SemaType* mapped = mapScalar(reg, type.base);
-            if (mapped == nullptr)
+            if (mapped == nullptr && type.base != "void")
             {
                 error = String::format("unsupported C++ type '%s' in interop header.", type.base.cstr());
                 return nullptr;
             }
 
-            if (type.stars == 0)
+            if (type.stars == 0 && !type.isRef)
                 return mapped;
 
-            if (type.stars == 1 && type.base == "char" && type.isConst)
-                return reg.typeString();
-
-            error = String::format(
-                "pointer type '%s%s' is not mapped in this toolchain revision (const char* maps to String).",
-                type.base.cstr(),
-                type.stars == 1 ? "*" : "**");
-            return nullptr;
+            if (type.isRef)
+            {
+                error = String::format("C++ reference type '%s' is not mapped; use a pointer.",
+                    type.base.cstr());
+                return nullptr;
+            }
+            if (type.stars != 1)
+            {
+                error = String::format("only single-level pointers are mapped to Ref<T>.");
+                return nullptr;
+            }
+            if (type.base == "void")
+            {
+                origin = SemaCxxOrigin::VOID_PTR;
+                return module->newType<SemaTypeHandle>(SemaTypeKind::REF, "Ref", reg.typeU8());
+            }
+            if (mapped == nullptr)
+            {
+                error = String::format("unsupported C++ type '%s' in interop header.", type.base.cstr());
+                return nullptr;
+            }
+            origin = type.typeConst ? SemaCxxOrigin::C_CONST_PTR : SemaCxxOrigin::C_PTR;
+            return module->newType<SemaTypeHandle>(SemaTypeKind::REF, "Ref", mapped);
         }
 
         bool mapFuncDecl(
             SemaProgram* program,
+            SemaModule* module,
             const CxxFuncDecl& decl,
             SemaType*& ret,
+            SemaCxxOrigin& retOrigin,
             std::vector<MappedParam>& params,
             String& error)
         {
-            ret = mapCxxType(program, decl.ret, error);
+            retOrigin = SemaCxxOrigin::NONE;
+            ret = mapCxxType(program, module, decl.ret, retOrigin, error);
             if (ret == nullptr)
                 return false;
 
@@ -433,7 +529,7 @@ namespace eokas
             {
                 MappedParam mapped;
                 mapped.name = p.name;
-                mapped.type = mapCxxType(program, p.type, error);
+                mapped.type = mapCxxType(program, module, p.type, mapped.origin, error);
                 if (mapped.type == nullptr)
                     return false;
                 if (mapped.type->isVoid())
@@ -453,6 +549,7 @@ namespace eokas
             SemaModule* module,
             const String& name,
             SemaType* ret,
+            SemaCxxOrigin retOrigin,
             bool varg,
             bool externC,
             const std::vector<MappedParam>& params,
@@ -474,6 +571,7 @@ namespace eokas
             func->name = name;
             func->type = funcType;
             func->ret = ret;
+            func->retCxxOrigin = retOrigin;
             func->externC = externC;
             for (const MappedParam& p : params)
             {
@@ -481,6 +579,7 @@ namespace eokas
                 fp.name = p.name;
                 fp.type = p.type;
                 fp.variable = false;
+                fp.cxxOrigin = p.origin;
                 func->params.push_back(fp);
             }
 
@@ -491,6 +590,7 @@ namespace eokas
             sym->exported = true;
             sym->nativeImport = true;
             sym->externC = externC;
+            sym->func = func;
             sym->scope = module->getRoot();
             module->getRoot()->addValue(sym);
             module->exportedValues[name] = sym;
@@ -549,10 +649,15 @@ namespace eokas
         {
             String name = "";
             SemaType* ret = nullptr;
+            SemaCxxOrigin retOrigin = SemaCxxOrigin::NONE;
             bool varg = false;
             bool externC = false;
             std::vector<MappedParam> params = {};
         };
+
+        SemaModule* module = program->createModule(modulePath);
+        module->isC = true;
+        program->builtins().inject(module);
 
         std::vector<MappedFunc> mapped;
         for (const CxxFuncDecl& decl : decls)
@@ -561,18 +666,14 @@ namespace eokas
             fn.name = decl.name;
             fn.varg = decl.varg;
             fn.externC = decl.externC;
-            if (!mapFuncDecl(program, decl, fn.ret, fn.params, error))
+            if (!mapFuncDecl(program, module, decl, fn.ret, fn.retOrigin, fn.params, error))
                 return false;
             mapped.push_back(fn);
         }
 
-        SemaModule* module = program->createModule(modulePath);
-        module->isC = true;
-        program->builtins().inject(module);
-
         for (const MappedFunc& fn : mapped)
         {
-            if (!installFunc(module, fn.name, fn.ret, fn.varg, fn.externC, fn.params, error))
+            if (!installFunc(module, fn.name, fn.ret, fn.retOrigin, fn.varg, fn.externC, fn.params, error))
                 return false;
         }
         return true;
