@@ -1,11 +1,10 @@
 {
-  "package": {
-    "name": "eokas.base",
-    "version": "1.0.0",
-    "lang": "C++@17",
-    "description": "Eokas runtime base library"
+  "name": "eokas.base",
+  "version": "1.0.0",
+  "description": "Eokas runtime base library",
+  "native": {
+    "engine": "cxx@17",
+    "modules": {}
   },
-  "modules": [],
-  "cModules": {},
   "target": { "name": "Base", "kind": "static" }
 }
