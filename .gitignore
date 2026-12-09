@@ -36,3 +36,6 @@ build
 *.exe
 *.out
 *.app
+
+# Elang build outputs (generated under any Binary/)
+Modules/Runtime/Elang/**/Binary/
