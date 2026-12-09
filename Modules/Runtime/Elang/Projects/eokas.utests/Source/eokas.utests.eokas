@@ -1,0 +1,54 @@
+module eokas.utests {
+    import eokas.test;
+    import eokas.utests.lex;
+    import eokas.utests.literals;
+    import eokas.utests.builtins;
+    import eokas.utests.heap;
+    import eokas.utests.types;
+    import eokas.utests.compat;
+    import eokas.utests.variables;
+    import eokas.utests.functions;
+    import eokas.utests.operators;
+    import eokas.utests.control;
+    import eokas.utests.modules;
+    import eokas.utests.metadata;
+    import eokas.utests.math;
+    import eokas.utests.vector;
+    import eokas.utests.matrix;
+    import eokas.utests.quat;
+    import eokas.utests.geometry;
+    import eokas.utests.time;
+    import eokas.utests.color;
+    import eokas.utests.json;
+    import eokas.utests.io;
+
+    func runTests(val args: Array<String>) -> I32 {
+        return suite(args, func() -> void {
+            runLex();
+            runLiterals();
+            runBuiltins();
+            runHeap();
+            runTypes();
+            runCompat();
+            runVariables();
+            runFunctions();
+            runOperators();
+            runControl();
+            runModules();
+            runMeta();
+            runMath();
+            runVector();
+            runMatrix();
+            runQuat();
+            runGeometry();
+            runTime();
+            runColor();
+            runJson();
+            runIo();
+        });
+    }
+
+    func main(val args: Array<String>) -> I32 {
+        return runTests(args);
+    }
+};

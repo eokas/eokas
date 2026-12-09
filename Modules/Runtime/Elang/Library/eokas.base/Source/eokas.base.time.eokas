@@ -1,0 +1,314 @@
+module eokas.base.time {
+    import eokas.base.native;
+
+    export val US_COUNT_PER_MS: I64 = 1000;
+    export val US_COUNT_PER_SECOND: I64 = 1000000;
+    export val US_COUNT_PER_MINUTE: I64 = 60000000;
+    export val US_COUNT_PER_HOUR: I64 = 3600000000;
+    export val US_COUNT_PER_DAY: I64 = 86400000000;
+
+    val I64_MAX: I64 = 9223372036854775807;
+    val DAY_SECS: I64 = 86400;
+
+    struct CivilTime {
+        var year: I64 = 1970;
+        var month: I64 = 1;
+        var date: I64 = 1;
+        var day: I64 = 4;
+        var hours: I64 = 0;
+        var minutes: I64 = 0;
+        var seconds: I64 = 0;
+    }
+
+    func daysFromCivilTime(val year: I64, val month: I64, val date: I64) -> I64 {
+        val y = month <= 2 ? year - 1 : year;
+        val era = y >= 0 ? y / 400 : (y - 399) / 400;
+        val yoe = y - era * 400;
+        val doy = (153 * (month + (month > 2 ? 0 - 3 : 9)) + 2) / 5 + date - 1;
+        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        return era * 146097 + doe - 719468;
+    }
+
+    func daysSinceEpoch(val unix: I64) -> I64 {
+        val q = unix / DAY_SECS;
+        val r = unix % DAY_SECS;
+        if (r < 0) {
+            return q - 1;
+        }
+        return q;
+    }
+
+    func secondsInDay(val unix: I64) -> I64 {
+        var rem = unix % DAY_SECS;
+        if (rem < 0) {
+            rem = rem + DAY_SECS;
+        }
+        return rem;
+    }
+
+    func civilTimeFromTimestamp(val unix: I64) -> CivilTime {
+        val z = daysSinceEpoch(unix) + 719468;
+        val era = z >= 0 ? z / 146097 : (z - 146096) / 146097;
+        val doe = z - era * 146097;
+        val yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+        val y = yoe + era * 400;
+        val doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        val mp = (5 * doy + 2) / 153;
+        val d = doy - (153 * mp + 2) / 5 + 1;
+        val m = mp < 10 ? mp + 3 : mp - 9;
+        val yy = m <= 2 ? y + 1 : y;
+        val secondsOfDay = secondsInDay(unix);
+        var weekday = (daysSinceEpoch(unix) + 4) % 7;
+        if (weekday < 0) {
+            weekday = weekday + 7;
+        }
+        return CivilTime {
+            year = yy,
+            month = m,
+            date = d,
+            day = weekday,
+            hours = secondsOfDay / 3600,
+            minutes = secondsOfDay % 3600 / 60,
+            seconds = secondsOfDay % 60
+        };
+    }
+
+    export struct TimeSpan : Add<TimeSpan>, Sub<TimeSpan>, Equals<TimeSpan>, Compare<TimeSpan> {
+        var usecs: I64 = 0;
+
+        func add(val rhs: TimeSpan) -> TimeSpan {
+            return TimeSpan { usecs = this.usecs + rhs.usecs };
+        }
+
+        func sub(val rhs: TimeSpan) -> TimeSpan {
+            return TimeSpan { usecs = this.usecs - rhs.usecs };
+        }
+
+        func equals(val rhs: TimeSpan) -> Bool {
+            return this.usecs == rhs.usecs;
+        }
+
+        func compare(val rhs: TimeSpan) -> I32 {
+            if (this.usecs < rhs.usecs) {
+                return 0 - 1;
+            }
+            if (this.usecs > rhs.usecs) {
+                return 1;
+            }
+            return 0;
+        }
+
+        func dayPart() -> I64 {
+            return this.usecs / US_COUNT_PER_DAY;
+        }
+
+        func hourPart() -> I64 {
+            return this.usecs % US_COUNT_PER_DAY / US_COUNT_PER_HOUR;
+        }
+
+        func minutePart() -> I64 {
+            return this.usecs % US_COUNT_PER_DAY % US_COUNT_PER_HOUR / US_COUNT_PER_MINUTE;
+        }
+
+        func secondPart() -> I64 {
+            return this.usecs % US_COUNT_PER_DAY % US_COUNT_PER_HOUR % US_COUNT_PER_MINUTE / US_COUNT_PER_SECOND;
+        }
+
+        func millisecondPart() -> I64 {
+            return this.usecs % US_COUNT_PER_DAY % US_COUNT_PER_HOUR % US_COUNT_PER_MINUTE % US_COUNT_PER_SECOND / US_COUNT_PER_MS;
+        }
+
+        func microsecondPart() -> I64 {
+            return this.usecs % US_COUNT_PER_MS;
+        }
+
+        func totalDays() -> I64 {
+            var result = this.usecs / US_COUNT_PER_DAY;
+            if (this.usecs % US_COUNT_PER_DAY > 0) {
+                result = result + 1;
+            }
+            return result;
+        }
+
+        func totalHours() -> I64 {
+            var result = this.usecs / US_COUNT_PER_HOUR;
+            if (this.usecs % US_COUNT_PER_HOUR > 0) {
+                result = result + 1;
+            }
+            return result;
+        }
+
+        func totalMinutes() -> I64 {
+            var result = this.usecs / US_COUNT_PER_MINUTE;
+            if (this.usecs % US_COUNT_PER_MINUTE > 0) {
+                result = result + 1;
+            }
+            return result;
+        }
+
+        func totalSeconds() -> I64 {
+            var result = this.usecs / US_COUNT_PER_SECOND;
+            if (this.usecs % US_COUNT_PER_SECOND > 0) {
+                result = result + 1;
+            }
+            return result;
+        }
+
+        func totalMilliseconds() -> I64 {
+            var result = this.usecs / US_COUNT_PER_MS;
+            if (this.usecs % US_COUNT_PER_MS > 0) {
+                result = result + 1;
+            }
+            return result;
+        }
+
+        func exactDays() -> F64 {
+            return this.usecs.toF64() / US_COUNT_PER_DAY.toF64();
+        }
+
+        func exactHours() -> F64 {
+            return this.usecs.toF64() / US_COUNT_PER_HOUR.toF64();
+        }
+
+        func exactMinutes() -> F64 {
+            return this.usecs.toF64() / US_COUNT_PER_MINUTE.toF64();
+        }
+
+        func exactSeconds() -> F64 {
+            return this.usecs.toF64() / US_COUNT_PER_SECOND.toF64();
+        }
+
+        func exactMilliseconds() -> F64 {
+            return this.usecs.toF64() / US_COUNT_PER_MS.toF64();
+        }
+    }
+
+    export val TIME_SPAN_MAX: TimeSpan = TimeSpan { usecs = I64_MAX };
+    export val TIME_SPAN_MIN: TimeSpan = TimeSpan { usecs = 0 - I64_MAX - 1 };
+
+    export func timeSpanMaxValue() -> TimeSpan {
+        return TIME_SPAN_MAX;
+    }
+
+    export func timeSpanMinValue() -> TimeSpan {
+        return TIME_SPAN_MIN;
+    }
+
+    export func timeSpanFromMicroseconds(val microseconds: I64) -> TimeSpan {
+        return TimeSpan { usecs = microseconds };
+    }
+
+    export func timeSpanOf(val days: I32, val hours: I32, val minutes: I32, val seconds: I32, val milliseconds: I32, val microseconds: I32) -> TimeSpan {
+        val span: I64 = US_COUNT_PER_DAY * days + US_COUNT_PER_HOUR * hours + US_COUNT_PER_MINUTE * minutes + US_COUNT_PER_SECOND * seconds + US_COUNT_PER_MS * milliseconds + microseconds;
+        return TimeSpan { usecs = span };
+    }
+
+    export struct TimePoint : Equals<TimePoint>, Compare<TimePoint> {
+        var unix: I64 = 0;
+
+        func timestamp() -> I64 {
+            return this.unix;
+        }
+
+        func year() -> I64 {
+            return civilTimeFromTimestamp(this.unix).year;
+        }
+
+        func month() -> I64 {
+            return civilTimeFromTimestamp(this.unix).month;
+        }
+
+        func date() -> I64 {
+            return civilTimeFromTimestamp(this.unix).date;
+        }
+
+        func hour() -> I64 {
+            return civilTimeFromTimestamp(this.unix).hours;
+        }
+
+        func minute() -> I64 {
+            return civilTimeFromTimestamp(this.unix).minutes;
+        }
+
+        func second() -> I64 {
+            return civilTimeFromTimestamp(this.unix).seconds;
+        }
+
+        func dayOfWeek() -> I64 {
+            return civilTimeFromTimestamp(this.unix).day;
+        }
+
+        func dayOfYear() -> I64 {
+            val y = this.year();
+            return daysSinceEpoch(this.unix) - daysFromCivilTime(y, 1, 1);
+        }
+
+        func isLeapYear() -> Bool {
+            val y = this.year();
+            return (y % 4 == 0) || (y % 400 == 0);
+        }
+
+        func toString() -> String {
+            return this.toStringWithFormat("YYYY-MM-DD hh:mm:ss");
+        }
+
+        func toStringWithFormat(val fmt: String) -> String {
+            var result = fmt;
+            result = result.replace("YYYY", this.year().format(4));
+            result = result.replace("YYY", (this.year() % 1000).format(3));
+            result = result.replace("YY", (this.year() % 100).format(2));
+            result = result.replace("Y", this.year().format(0));
+            result = result.replace("MM", this.month().format(2));
+            result = result.replace("M", this.month().format(0));
+            result = result.replace("DD", this.date().format(2));
+            result = result.replace("D", this.date().format(0));
+            result = result.replace("hh", this.hour().format(2));
+            result = result.replace("h", this.hour().format(0));
+            result = result.replace("mm", this.minute().format(2));
+            result = result.replace("m", this.minute().format(0));
+            result = result.replace("ss", this.second().format(2));
+            result = result.replace("s", this.second().format(0));
+            return result;
+        }
+
+        func addTimeSpan(val span: TimeSpan) -> TimePoint {
+            return TimePoint { unix = this.unix + span.totalSeconds() };
+        }
+
+        func subtractTimeSpan(val span: TimeSpan) -> TimePoint {
+            return TimePoint { unix = this.unix - span.totalSeconds() };
+        }
+
+        func delta(val other: TimePoint) -> TimeSpan {
+            return TimeSpan { usecs = (this.unix - other.unix) * US_COUNT_PER_SECOND };
+        }
+
+        func equals(val rhs: TimePoint) -> Bool {
+            return this.unix == rhs.unix;
+        }
+
+        func compare(val rhs: TimePoint) -> I32 {
+            if (this.unix < rhs.unix) {
+                return 0 - 1;
+            }
+            if (this.unix > rhs.unix) {
+                return 1;
+            }
+            return 0;
+        }
+    }
+
+    export func timePointNow() -> TimePoint {
+        return TimePoint { unix = unixNow() };
+    }
+
+    export func timePointFromTimestamp(val timestamp: I64) -> TimePoint {
+        return TimePoint { unix = timestamp };
+    }
+
+    export func timePointOf(val year: I32, val month: I32, val date: I32, val hour: I32, val minute: I32, val second: I32) -> TimePoint {
+        val days = daysFromCivilTime(year, month, date);
+        val unix: I64 = days * DAY_SECS + hour * 3600 + minute * 60 + second;
+        return TimePoint { unix = unix };
+    }
+};

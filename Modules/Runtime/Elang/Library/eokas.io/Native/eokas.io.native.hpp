@@ -46,4 +46,9 @@ const char* ioProcessWorkingPath();
 int32_t ioProcessRunCommand(const char* command);
 int32_t ioProcessRunFile(const char* file, const char* cmdline);
 
+void ioConsoleWrite(const char* str);
+void ioConsoleWriteLine(const char* str);
+const char* ioConsoleReadLine();
+uint32_t ioConsoleReadKey();
+
 }

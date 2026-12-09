@@ -1,0 +1,13 @@
+module eokas.utests.support {
+    export val supportAnswer: I32 = 42;
+
+    export func supportTwice(val x: I32) -> I32 {
+        return x + x;
+    }
+
+    export enum SupportTag { One, Two }
+
+    export struct SupportBox {
+        var n: I32 = 0;
+    }
+};

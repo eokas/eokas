@@ -8,9 +8,10 @@
 #include <iostream>
 #include <cstdio>
 #include <cstring>
+#include <stdexcept>
+#include <new>
+#include <cstddef>
 
-// C++ module: eokas.kernel.native
-extern "C" std::int64_t unixNow();
 // C++ module: eokas.io.native
 extern "C" std::int64_t ioFileOpen(const char* path, const char* mode);
 extern "C" void ioFileClose(std::int64_t h);
@@ -50,6 +51,10 @@ extern "C" const char* ioProcessExecutingPath();
 extern "C" const char* ioProcessWorkingPath();
 extern "C" std::int32_t ioProcessRunCommand(const char* command);
 extern "C" std::int32_t ioProcessRunFile(const char* file, const char* cmdline);
+extern "C" void ioConsoleWrite(const char* str);
+extern "C" void ioConsoleWriteLine(const char* str);
+extern "C" const char* ioConsoleReadLine();
+extern "C" std::uint32_t ioConsoleReadKey();
 
 namespace eokas_rt {
 
@@ -73,17 +78,19 @@ namespace eokas_rt {
         return std::string(buf);
     }
 
+    inline std::string eokas_string_from_cstr(const char* p) {
+        return p ? std::string(p) : std::string();
+    }
+
     inline std::uint8_t eokas_string_at(const std::string& s, std::int32_t i) {
         if (i < 0 || i >= static_cast<std::int32_t>(s.size()))
-            return 0;
+            throw std::out_of_range("String.at index out of range");
         return static_cast<std::uint8_t>(static_cast<unsigned char>(s[static_cast<std::size_t>(i)]));
     }
 
     inline std::string eokas_string_slice(const std::string& s, std::int32_t start, std::int32_t n) {
-        if (start < 0) start = 0;
-        if (n < 0) n = 0;
-        if (start >= static_cast<std::int32_t>(s.size()))
-            return std::string();
+        if (start < 0 || n < 0 || start > static_cast<std::int32_t>(s.size()))
+            throw std::out_of_range("String.slice arguments out of range");
         std::size_t st = static_cast<std::size_t>(start);
         std::size_t cnt = static_cast<std::size_t>(n);
         if (st + cnt > s.size())
@@ -127,6 +134,129 @@ namespace eokas_rt {
             v.pop_back();
         }
         return x;
+    }
+
+    template<typename T>
+    struct eokas_heap_ctrl {
+        struct Slot { T value{}; std::uint64_t id = 0; };
+        std::vector<Slot> slots;
+        std::uint64_t next_id = 1;
+        bool alive = true;
+    };
+
+    template<typename T>
+    struct eokas_heap {
+        eokas_heap_ctrl<T>* ctrl = nullptr;
+    };
+
+    template<typename T>
+    struct eokas_ref {
+        T* raw = nullptr;
+        eokas_heap_ctrl<T>* heap = nullptr;
+        std::uint64_t id = 0;
+        static eokas_ref from_c(T* p) { eokas_ref r; r.raw = p; return r; }
+        typename eokas_heap_ctrl<T>::Slot* find() const {
+            if (heap == nullptr || !heap->alive) return nullptr;
+            for (auto& s : heap->slots) { if (s.id == id) return &s; }
+            return nullptr;
+        }
+        bool valid() const {
+            if (heap != nullptr) return find() != nullptr;
+            return raw != nullptr;
+        }
+        T get() const {
+            if (heap != nullptr) { auto* s = find();
+                if (s == nullptr) throw std::runtime_error("Ref.get on invalid reference");
+                return s->value; }
+            if (raw == nullptr) throw std::runtime_error("Ref.get on invalid reference");
+            return *raw;
+        }
+        void set(const T& v) {
+            if (heap != nullptr) { auto* s = find();
+                if (s == nullptr) throw std::runtime_error("Ref.set on invalid reference");
+                s->value = v; return; }
+            if (raw == nullptr) throw std::runtime_error("Ref.set on invalid reference");
+            *raw = v;
+        }
+        void reset() { raw = nullptr; heap = nullptr; id = 0; }
+    };
+
+    template<typename T>
+    inline void eokas_heap_require(eokas_heap<T> h) {
+        if (h.ctrl == nullptr || !h.ctrl->alive)
+            throw std::runtime_error("use of invalid Heap handle");
+    }
+    template<typename T>
+    inline eokas_heap<T> eokas_heap_make(std::uint64_t count) {
+        auto* ctrl = new eokas_heap_ctrl<T>();
+        ctrl->slots.resize(static_cast<std::size_t>(count));
+        for (auto& s : ctrl->slots) s.id = ctrl->next_id++;
+        eokas_heap<T> h; h.ctrl = ctrl; return h;
+    }
+    template<typename T>
+    inline void eokas_heap_drop(eokas_heap<T> h) {
+        eokas_heap_require(h);
+        h.ctrl->slots.clear();
+        h.ctrl->alive = false;
+    }
+    template<typename T>
+    inline std::uint64_t eokas_heap_count(eokas_heap<T> h) {
+        eokas_heap_require(h);
+        return static_cast<std::uint64_t>(h.ctrl->slots.size());
+    }
+    template<typename T>
+    inline eokas_ref<T> eokas_heap_at(eokas_heap<T> h, std::uint64_t index) {
+        eokas_heap_require(h);
+        if (index >= h.ctrl->slots.size())
+            throw std::out_of_range("Heap.at index out of range");
+        eokas_ref<T> r; r.heap = h.ctrl; r.id = h.ctrl->slots[static_cast<std::size_t>(index)].id;
+        return r;
+    }
+    template<typename T>
+    inline T eokas_heap_get(eokas_heap<T> h, std::uint64_t index) {
+        return eokas_heap_at(h, index).get();
+    }
+    template<typename T>
+    inline void eokas_heap_push(eokas_heap<T> h, const T& item) {
+        eokas_heap_require(h);
+        typename eokas_heap_ctrl<T>::Slot s; s.value = item; s.id = h.ctrl->next_id++;
+        h.ctrl->slots.push_back(s);
+    }
+    template<typename T>
+    inline T eokas_heap_pop(eokas_heap<T> h) {
+        eokas_heap_require(h);
+        if (h.ctrl->slots.empty())
+            throw std::runtime_error("Heap.pop on empty heap");
+        T x = h.ctrl->slots.back().value;
+        h.ctrl->slots.pop_back();
+        return x;
+    }
+    template<typename T>
+    inline void eokas_heap_insert(eokas_heap<T> h, std::uint64_t index, const T& item) {
+        eokas_heap_require(h);
+        if (index > h.ctrl->slots.size())
+            throw std::out_of_range("Heap.insert index out of range");
+        typename eokas_heap_ctrl<T>::Slot s; s.value = item; s.id = h.ctrl->next_id++;
+        h.ctrl->slots.insert(h.ctrl->slots.begin() + static_cast<std::ptrdiff_t>(index), s);
+    }
+    template<typename T>
+    inline bool eokas_heap_remove(eokas_heap<T> h, std::uint64_t index) {
+        eokas_heap_require(h);
+        if (index >= h.ctrl->slots.size()) return false;
+        h.ctrl->slots.erase(h.ctrl->slots.begin() + static_cast<std::ptrdiff_t>(index));
+        return true;
+    }
+    template<typename T>
+    inline void eokas_heap_remove_all(eokas_heap<T> h, const std::function<bool(T)>& cond) {
+        eokas_heap_require(h);
+        std::vector<T> copies;
+        copies.reserve(h.ctrl->slots.size());
+        for (const auto& s : h.ctrl->slots) copies.push_back(s.value);
+        std::vector<typename eokas_heap_ctrl<T>::Slot> kept;
+        for (std::size_t i = 0; i < copies.size(); ++i) {
+            if (!cond(copies[i])) kept.push_back(h.ctrl->slots[i]);
+        }
+        h.ctrl->slots.swap(kept);
     }
 
     // Generated from eokas module: eokas.kernel
@@ -228,294 +358,22 @@ namespace eokas_rt {
         virtual std::int32_t count() = 0;
     };
 
-    const std::int64_t US_COUNT_PER_MS = 1000LL;
 
-    const std::int64_t US_COUNT_PER_SECOND = 1000000LL;
-
-    const std::int64_t US_COUNT_PER_MINUTE = 60000000LL;
-
-    const std::int64_t US_COUNT_PER_HOUR = 3600000000LL;
-
-    const std::int64_t US_COUNT_PER_DAY = 86400000000LL;
-
-    const std::int64_t I64_MAX = 9223372036854775807LL;
-
-    const std::int64_t DAY_SECS = 86400LL;
-
-    struct CivilTime {
-        std::int64_t year = 1970LL;
-        std::int64_t month = 1LL;
-        std::int64_t date = 1LL;
-        std::int64_t day = 4LL;
-        std::int64_t hours = 0LL;
-        std::int64_t minutes = 0LL;
-        std::int64_t seconds = 0LL;
-        CivilTime() = default;
-        CivilTime(std::int64_t year_, std::int64_t month_, std::int64_t date_, std::int64_t day_, std::int64_t hours_, std::int64_t minutes_, std::int64_t seconds_) : year(year_), month(month_), date(date_), day(day_), hours(hours_), minutes(minutes_), seconds(seconds_) {}
-    };
-
-    std::int64_t daysFromCivilTime(std::int64_t year, std::int64_t month, std::int64_t date) {
-        const std::int64_t y = ((month <= 2LL) ? (year - 1LL) : year);
-        const std::int64_t era = ((y >= 0LL) ? (y / 400LL) : ((y - 399LL) / 400LL));
-        const std::int64_t yoe = (y - (era * 400LL));
-        const std::int64_t doy = (((((153LL * (month + ((month > 2LL) ? (0LL - 3LL) : 9LL))) + 2LL) / 5LL) + date) - 1LL);
-        const std::int64_t doe = ((((yoe * 365LL) + (yoe / 4LL)) - (yoe / 100LL)) + doy);
-        return (((era * 146097LL) + doe) - 719468LL);
+    // Generated from eokas module: eokas.io.console
+    void write(std::string str) {
+        ioConsoleWrite(str.c_str());
     }
 
-    std::int64_t daysSinceEpoch(std::int64_t unix) {
-        const std::int64_t q = (unix / DAY_SECS);
-        const std::int64_t r = (unix % DAY_SECS);
-        if ((r < 0LL))
-        {
-            return (q - 1LL);
-        }
-        return q;
+    void writeLine(std::string str) {
+        ioConsoleWriteLine(str.c_str());
     }
 
-    std::int64_t secondsInDay(std::int64_t unix) {
-        std::int64_t rem = (unix % DAY_SECS);
-        if ((rem < 0LL))
-        {
-            rem = (rem + DAY_SECS);
-        }
-        return rem;
+    std::string readLine() {
+        return eokas_string_from_cstr(ioConsoleReadLine());
     }
 
-    CivilTime civilTimeFromTimestamp(std::int64_t unix) {
-        const std::int64_t z = (daysSinceEpoch(unix) + 719468LL);
-        const std::int64_t era = ((z >= 0LL) ? (z / 146097LL) : ((z - 146096LL) / 146097LL));
-        const std::int64_t doe = (z - (era * 146097LL));
-        const std::int64_t yoe = ((((doe - (doe / 1460LL)) + (doe / 36524LL)) - (doe / 146096LL)) / 365LL);
-        const std::int64_t y = (yoe + (era * 400LL));
-        const std::int64_t doy = (doe - (((365LL * yoe) + (yoe / 4LL)) - (yoe / 100LL)));
-        const std::int64_t mp = (((5LL * doy) + 2LL) / 153LL);
-        const std::int64_t d = ((doy - (((153LL * mp) + 2LL) / 5LL)) + 1LL);
-        const std::int64_t m = ((mp < 10LL) ? (mp + 3LL) : (mp - 9LL));
-        const std::int64_t yy = ((m <= 2LL) ? (y + 1LL) : y);
-        const std::int64_t secondsOfDay = secondsInDay(unix);
-        std::int64_t weekday = ((daysSinceEpoch(unix) + 4LL) % 7LL);
-        if ((weekday < 0LL))
-        {
-            weekday = (weekday + 7LL);
-        }
-        return CivilTime(yy, m, d, weekday, (secondsOfDay / 3600LL), ((secondsOfDay % 3600LL) / 60LL), (secondsOfDay % 60LL));
-    }
-
-    struct TimeSpan : public Add<TimeSpan>, public Sub<TimeSpan>, public Equals<TimeSpan>, public Compare<TimeSpan> {
-        std::int64_t usecs = 0LL;
-        TimeSpan() = default;
-        TimeSpan(std::int64_t usecs_) : usecs(usecs_) {}
-        TimeSpan add(TimeSpan rhs) override {
-            return TimeSpan(((*this).usecs + rhs.usecs));
-        }
-        TimeSpan sub(TimeSpan rhs) override {
-            return TimeSpan(((*this).usecs - rhs.usecs));
-        }
-        bool equals(TimeSpan rhs) override {
-            return ((*this).usecs == rhs.usecs);
-        }
-        std::int32_t compare(TimeSpan rhs) override {
-            if (((*this).usecs < rhs.usecs))
-            {
-                return (0LL - 1LL);
-            }
-            if (((*this).usecs > rhs.usecs))
-            {
-                return 1LL;
-            }
-            return 0LL;
-        }
-        std::int64_t dayPart() {
-            return ((*this).usecs / US_COUNT_PER_DAY);
-        }
-        std::int64_t hourPart() {
-            return (((*this).usecs % US_COUNT_PER_DAY) / US_COUNT_PER_HOUR);
-        }
-        std::int64_t minutePart() {
-            return ((((*this).usecs % US_COUNT_PER_DAY) % US_COUNT_PER_HOUR) / US_COUNT_PER_MINUTE);
-        }
-        std::int64_t secondPart() {
-            return (((((*this).usecs % US_COUNT_PER_DAY) % US_COUNT_PER_HOUR) % US_COUNT_PER_MINUTE) / US_COUNT_PER_SECOND);
-        }
-        std::int64_t millisecondPart() {
-            return ((((((*this).usecs % US_COUNT_PER_DAY) % US_COUNT_PER_HOUR) % US_COUNT_PER_MINUTE) % US_COUNT_PER_SECOND) / US_COUNT_PER_MS);
-        }
-        std::int64_t microsecondPart() {
-            return ((*this).usecs % US_COUNT_PER_MS);
-        }
-        std::int64_t totalDays() {
-            std::int64_t result = ((*this).usecs / US_COUNT_PER_DAY);
-            if ((((*this).usecs % US_COUNT_PER_DAY) > 0LL))
-            {
-                result = (result + 1LL);
-            }
-            return result;
-        }
-        std::int64_t totalHours() {
-            std::int64_t result = ((*this).usecs / US_COUNT_PER_HOUR);
-            if ((((*this).usecs % US_COUNT_PER_HOUR) > 0LL))
-            {
-                result = (result + 1LL);
-            }
-            return result;
-        }
-        std::int64_t totalMinutes() {
-            std::int64_t result = ((*this).usecs / US_COUNT_PER_MINUTE);
-            if ((((*this).usecs % US_COUNT_PER_MINUTE) > 0LL))
-            {
-                result = (result + 1LL);
-            }
-            return result;
-        }
-        std::int64_t totalSeconds() {
-            std::int64_t result = ((*this).usecs / US_COUNT_PER_SECOND);
-            if ((((*this).usecs % US_COUNT_PER_SECOND) > 0LL))
-            {
-                result = (result + 1LL);
-            }
-            return result;
-        }
-        std::int64_t totalMilliseconds() {
-            std::int64_t result = ((*this).usecs / US_COUNT_PER_MS);
-            if ((((*this).usecs % US_COUNT_PER_MS) > 0LL))
-            {
-                result = (result + 1LL);
-            }
-            return result;
-        }
-        double exactDays() {
-            return (static_cast<double>((*this).usecs) / static_cast<double>(US_COUNT_PER_DAY));
-        }
-        double exactHours() {
-            return (static_cast<double>((*this).usecs) / static_cast<double>(US_COUNT_PER_HOUR));
-        }
-        double exactMinutes() {
-            return (static_cast<double>((*this).usecs) / static_cast<double>(US_COUNT_PER_MINUTE));
-        }
-        double exactSeconds() {
-            return (static_cast<double>((*this).usecs) / static_cast<double>(US_COUNT_PER_SECOND));
-        }
-        double exactMilliseconds() {
-            return (static_cast<double>((*this).usecs) / static_cast<double>(US_COUNT_PER_MS));
-        }
-    };
-
-    const TimeSpan TIME_SPAN_MAX = TimeSpan(I64_MAX);
-
-    const TimeSpan TIME_SPAN_MIN = TimeSpan(((0LL - I64_MAX) - 1LL));
-
-    TimeSpan timeSpanMaxValue() {
-        return TIME_SPAN_MAX;
-    }
-
-    TimeSpan timeSpanMinValue() {
-        return TIME_SPAN_MIN;
-    }
-
-    TimeSpan timeSpanFromMicroseconds(std::int64_t microseconds) {
-        return TimeSpan(microseconds);
-    }
-
-    TimeSpan timeSpanOf(std::int32_t days, std::int32_t hours, std::int32_t minutes, std::int32_t seconds, std::int32_t milliseconds, std::int32_t microseconds) {
-        const std::int64_t span = ((((((US_COUNT_PER_DAY * days) + (US_COUNT_PER_HOUR * hours)) + (US_COUNT_PER_MINUTE * minutes)) + (US_COUNT_PER_SECOND * seconds)) + (US_COUNT_PER_MS * milliseconds)) + microseconds);
-        return TimeSpan(span);
-    }
-
-    struct TimePoint : public Equals<TimePoint>, public Compare<TimePoint> {
-        std::int64_t unix = 0LL;
-        TimePoint() = default;
-        TimePoint(std::int64_t unix_) : unix(unix_) {}
-        std::int64_t timestamp() {
-            return (*this).unix;
-        }
-        std::int64_t year() {
-            return civilTimeFromTimestamp((*this).unix).year;
-        }
-        std::int64_t month() {
-            return civilTimeFromTimestamp((*this).unix).month;
-        }
-        std::int64_t date() {
-            return civilTimeFromTimestamp((*this).unix).date;
-        }
-        std::int64_t hour() {
-            return civilTimeFromTimestamp((*this).unix).hours;
-        }
-        std::int64_t minute() {
-            return civilTimeFromTimestamp((*this).unix).minutes;
-        }
-        std::int64_t second() {
-            return civilTimeFromTimestamp((*this).unix).seconds;
-        }
-        std::int64_t dayOfWeek() {
-            return civilTimeFromTimestamp((*this).unix).day;
-        }
-        std::int64_t dayOfYear() {
-            const std::int64_t y = (*this).year();
-            return (daysSinceEpoch((*this).unix) - daysFromCivilTime(y, 1LL, 1LL));
-        }
-        bool isLeapYear() {
-            const std::int64_t y = (*this).year();
-            return (((y % 4LL) == 0LL) || ((y % 400LL) == 0LL));
-        }
-        std::string toString() {
-            return (*this).toStringWithFormat(std::string("YYYY-MM-DD hh:mm:ss"));
-        }
-        std::string toStringWithFormat(std::string fmt) {
-            std::string result = fmt;
-            result = eokas_string_replace(result, std::string("YYYY"), eokas_format_i64((*this).year(), 4LL));
-            result = eokas_string_replace(result, std::string("YYY"), eokas_format_i64(((*this).year() % 1000LL), 3LL));
-            result = eokas_string_replace(result, std::string("YY"), eokas_format_i64(((*this).year() % 100LL), 2LL));
-            result = eokas_string_replace(result, std::string("Y"), eokas_format_i64((*this).year(), 0LL));
-            result = eokas_string_replace(result, std::string("MM"), eokas_format_i64((*this).month(), 2LL));
-            result = eokas_string_replace(result, std::string("M"), eokas_format_i64((*this).month(), 0LL));
-            result = eokas_string_replace(result, std::string("DD"), eokas_format_i64((*this).date(), 2LL));
-            result = eokas_string_replace(result, std::string("D"), eokas_format_i64((*this).date(), 0LL));
-            result = eokas_string_replace(result, std::string("hh"), eokas_format_i64((*this).hour(), 2LL));
-            result = eokas_string_replace(result, std::string("h"), eokas_format_i64((*this).hour(), 0LL));
-            result = eokas_string_replace(result, std::string("mm"), eokas_format_i64((*this).minute(), 2LL));
-            result = eokas_string_replace(result, std::string("m"), eokas_format_i64((*this).minute(), 0LL));
-            result = eokas_string_replace(result, std::string("ss"), eokas_format_i64((*this).second(), 2LL));
-            result = eokas_string_replace(result, std::string("s"), eokas_format_i64((*this).second(), 0LL));
-            return result;
-        }
-        TimePoint addTimeSpan(TimeSpan span) {
-            return TimePoint(((*this).unix + span.totalSeconds()));
-        }
-        TimePoint subtractTimeSpan(TimeSpan span) {
-            return TimePoint(((*this).unix - span.totalSeconds()));
-        }
-        TimeSpan delta(TimePoint other) {
-            return TimeSpan((((*this).unix - other.unix) * US_COUNT_PER_SECOND));
-        }
-        bool equals(TimePoint rhs) override {
-            return ((*this).unix == rhs.unix);
-        }
-        std::int32_t compare(TimePoint rhs) override {
-            if (((*this).unix < rhs.unix))
-            {
-                return (0LL - 1LL);
-            }
-            if (((*this).unix > rhs.unix))
-            {
-                return 1LL;
-            }
-            return 0LL;
-        }
-    };
-
-    TimePoint timePointNow() {
-        return TimePoint(unixNow());
-    }
-
-    TimePoint timePointFromTimestamp(std::int64_t timestamp) {
-        return TimePoint(timestamp);
-    }
-
-    TimePoint timePointOf(std::int32_t year, std::int32_t month, std::int32_t date, std::int32_t hour, std::int32_t minute, std::int32_t second) {
-        const std::int64_t days = daysFromCivilTime(year, month, date);
-        const std::int64_t unix = ((((days * DAY_SECS) + (hour * 3600LL)) + (minute * 60LL)) + second);
-        return TimePoint(unix);
+    std::uint32_t readKey() {
+        return ioConsoleReadKey();
     }
 
 
@@ -973,8 +831,8 @@ namespace eokas_rt {
     // Generated from eokas module: eokas.io.files
     struct FileStream : public Stream {
         std::int64_t handle = 0LL;
-        std::string path = std::string("");
-        std::string mode = std::string("");
+        std::string path = std::string("", 0);
+        std::string mode = std::string("", 0);
         bool popened = false;
         FileStream() = default;
         FileStream(std::int64_t handle_, std::string path_, std::string mode_, bool popened_) : handle(handle_), path(path_), mode(mode_), popened(popened_) {}
@@ -1005,14 +863,14 @@ namespace eokas_rt {
             return ((*this).handle != 0LL);
         }
         bool readable() override {
-            return eokas_string_starts_with((*this).mode, std::string("r"));
+            return eokas_string_starts_with((*this).mode, std::string("r", 1));
         }
         bool writable() override {
-            if (eokas_string_starts_with((*this).mode, std::string("w")))
+            if (eokas_string_starts_with((*this).mode, std::string("w", 1)))
             {
                 return true;
             }
-            return eokas_string_starts_with((*this).mode, std::string("a"));
+            return eokas_string_starts_with((*this).mode, std::string("a", 1));
         }
         bool eos() override {
             return (ioFileEos((*this).handle) != 0LL);
@@ -1078,7 +936,7 @@ namespace eokas_rt {
     }
 
     FileStream fileStreamFromHandle(std::int64_t handle, std::string mode, bool popened) {
-        return FileStream(handle, std::string(""), mode, popened);
+        return FileStream(handle, std::string("", 0), mode, popened);
     }
 
     FileStream fileOpen(std::string path, std::string mode) {
@@ -1087,7 +945,7 @@ namespace eokas_rt {
     }
 
     std::string bytesToString(std::vector<std::uint8_t> bytes) {
-        std::string s = std::string("");
+        std::string s = std::string("", 0);
         std::int32_t i = 0LL;
         const std::int32_t n = static_cast<std::int32_t>(bytes.size());
         while ((i < n))
@@ -1111,7 +969,7 @@ namespace eokas_rt {
     }
 
     bool fileReadText(std::string path, std::string content) {
-        FileStream stream = FileStream(0LL, path, std::string("r"), false);
+        FileStream stream = FileStream(0LL, path, std::string("r", 1), false);
         if ((!stream.open()))
         {
             return false;
@@ -1123,7 +981,7 @@ namespace eokas_rt {
     }
 
     bool fileReadData(std::string path, std::vector<std::uint8_t> data, std::int32_t size) {
-        FileStream stream = FileStream(0LL, path, std::string("rb"), false);
+        FileStream stream = FileStream(0LL, path, std::string("rb", 2), false);
         if ((!stream.open()))
         {
             return false;
@@ -1140,7 +998,7 @@ namespace eokas_rt {
     }
 
     bool fileWriteText(std::string path, std::string content) {
-        FileStream stream = FileStream(0LL, path, std::string("w"), false);
+        FileStream stream = FileStream(0LL, path, std::string("w", 1), false);
         if ((!stream.open()))
         {
             return false;
@@ -1151,7 +1009,7 @@ namespace eokas_rt {
     }
 
     bool fileWriteData(std::string path, std::vector<std::uint8_t> data, std::int32_t size) {
-        FileStream stream = FileStream(0LL, path, std::string("wb"), false);
+        FileStream stream = FileStream(0LL, path, std::string("wb", 2), false);
         if ((!stream.open()))
         {
             return false;
@@ -1187,7 +1045,7 @@ namespace eokas_rt {
     }
 
     struct FileInfo {
-        std::string name = std::string("");
+        std::string name = std::string("", 0);
         std::uint64_t size = 0LL;
         bool isFile = false;
         bool isHidden = false;
@@ -1205,7 +1063,7 @@ namespace eokas_rt {
         std::int32_t i = 0LL;
         while ((i < n))
         {
-            FileInfo info = FileInfo(ioInfoListName(list, i), ioInfoListSize(list, i), (ioInfoListIsFile(list, i) != 0LL), (ioInfoListIsHidden(list, i) != 0LL), ioInfoListAtime(list, i), ioInfoListMtime(list, i), ioInfoListCtime(list, i));
+            FileInfo info = FileInfo(eokas_string_from_cstr(ioInfoListName(list, i)), ioInfoListSize(list, i), (ioInfoListIsFile(list, i) != 0LL), (ioInfoListIsHidden(list, i) != 0LL), ioInfoListAtime(list, i), ioInfoListMtime(list, i), ioInfoListCtime(list, i));
             if (pred(info))
             {
                 out.push_back(info);
@@ -1228,7 +1086,7 @@ namespace eokas_rt {
         std::int32_t i = 0LL;
         while ((i < n))
         {
-            const std::string name = ioNameListAt(list, i);
+            const std::string name = eokas_string_from_cstr(ioNameListAt(list, i));
             if (pred(name))
             {
                 out.push_back(name);
@@ -1311,7 +1169,7 @@ namespace eokas_rt {
         std::int32_t i = 0LL;
         while ((i < n))
         {
-            FileInfo info = FileInfo(ioInfoListName(list, i), ioInfoListSize(list, i), (ioInfoListIsFile(list, i) != 0LL), (ioInfoListIsHidden(list, i) != 0LL), ioInfoListAtime(list, i), ioInfoListMtime(list, i), ioInfoListCtime(list, i));
+            FileInfo info = FileInfo(eokas_string_from_cstr(ioInfoListName(list, i)), ioInfoListSize(list, i), (ioInfoListIsFile(list, i) != 0LL), (ioInfoListIsHidden(list, i) != 0LL), ioInfoListAtime(list, i), ioInfoListMtime(list, i), ioInfoListCtime(list, i));
             if (globMatchAt(info.name, 0LL, pattern, 0LL))
             {
                 out.push_back(info);
@@ -1339,14 +1197,14 @@ namespace eokas_rt {
     }
 
     std::string fileAbsolutePath(std::string path) {
-        return ioFileAbsolutePath(path.c_str());
+        return eokas_string_from_cstr(ioFileAbsolutePath(path.c_str()));
     }
 
     std::string fileBasePath(std::string path) {
         const std::int32_t index = lastPathSeparator(path);
         if ((index < 0LL))
         {
-            return std::string("./");
+            return std::string("./", 2);
         }
         return eokas_string_slice(path, 0LL, index);
     }
@@ -1395,7 +1253,7 @@ namespace eokas_rt {
         }
         if ((dot < 0LL))
         {
-            return std::string("");
+            return std::string("", 0);
         }
         return eokas_string_slice(name, dot, (n - dot));
     }
@@ -1414,7 +1272,7 @@ namespace eokas_rt {
         {
             return (path1 + path2);
         }
-        return ((path1 + std::string("/")) + path2);
+        return ((path1 + std::string("/", 1)) + path2);
     }
 
     bool fileEnsureDir(std::string path) {
@@ -1449,11 +1307,11 @@ namespace eokas_rt {
     }
 
     std::string processExecutingPath() {
-        return ioProcessExecutingPath();
+        return eokas_string_from_cstr(ioProcessExecutingPath());
     }
 
     std::string processWorkingPath() {
-        return ioProcessWorkingPath();
+        return eokas_string_from_cstr(ioProcessWorkingPath());
     }
 
     std::int32_t processRun(std::string command) {
@@ -1465,7 +1323,7 @@ namespace eokas_rt {
     }
 
     std::string processQuote(std::string value) {
-        std::string escaped = std::string("\"");
+        std::string escaped = std::string("\"", 1);
         std::int32_t i = 0LL;
         const std::int32_t n = static_cast<std::int32_t>(value.size());
         while ((i < n))
@@ -1473,7 +1331,7 @@ namespace eokas_rt {
             const std::uint8_t c = eokas_string_at(value, i);
             if ((c == 34LL))
             {
-                escaped = (escaped + std::string("\\\""));
+                escaped = (escaped + std::string("\\\"", 2));
             }
             else
             {
@@ -1481,7 +1339,7 @@ namespace eokas_rt {
             }
             i = (i + 1LL);
         }
-        return (escaped + std::string("\""));
+        return (escaped + std::string("\"", 1));
     }
 
     std::int32_t processRunFile(std::string file, std::vector<std::string> args) {
@@ -1494,7 +1352,7 @@ namespace eokas_rt {
         const std::int32_t n = static_cast<std::int32_t>(args.size());
         while ((i < n))
         {
-            cmd = ((cmd + std::string(" ")) + processQuote(args[i]));
+            cmd = ((cmd + std::string(" ", 1)) + processQuote(args[i]));
             i = (i + 1LL);
         }
         return ioProcessRunFile(file.c_str(), cmd.c_str());

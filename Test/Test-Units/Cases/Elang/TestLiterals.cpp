@@ -107,6 +107,37 @@ EOKAS_TEST_CASE(specLiteralsString) {
     return 0;
 }
 
+EOKAS_TEST_CASE(specLiteralsChar) {
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var a: Char = 'A';\n"
+        "    var b = 'B';\n"
+        "    var hex: Char = '\\xEE';\n"
+        "    var z: Char = '\\x00';\n"
+        "    var q: Char = '\\'';\n"
+        "    var ok: Bool = a == 'A' && a != b && a < b;\n"
+        "    return ok ? 1 : 0;\n"
+        "  }\n"
+        "};\n"));
+    EOKAS_EXPECT(semaFail(
+        "module demo { func f() -> I32 { var c: Char = 65; return 0; } };"));
+    EOKAS_EXPECT(semaFail(
+        "module demo { func f() -> I32 { var c: Char = 'A'; var n: U8 = c; return 0; } };"));
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var a: Char = 'A';\n"
+        "    var ok: Bool = a.isAscii() && a.isAlpha() && a.isUpper() && !a.isNumber();\n"
+        "    ok = ok && '0'.isNumber() && 'f'.isHex() && '_'.isAlpha_();\n"
+        "    ok = ok && ' '.isSpace() && !'\\t'.isSpace();\n"
+        "    ok = ok && '5'.inRange('0', '9');\n"
+        "    return ok ? a.toString().count() : 0;\n"
+        "  }\n"
+        "};\n"));
+    return 0;
+}
+
 // Spec: 字面量 / 布尔字面量 — true / false，类型 Bool。
 EOKAS_TEST_CASE(specLiteralsBool) {
     {

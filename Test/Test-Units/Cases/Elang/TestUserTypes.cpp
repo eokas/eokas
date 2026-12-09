@@ -1,4 +1,5 @@
 #include "ElangTestUtil.h"
+#include "Elang/Source/sema/SemaTypeBuiltin.h"
 
 using namespace eokas;
 using namespace eokas::elang_test;
@@ -228,7 +229,7 @@ EOKAS_TEST_CASE(specUserSchema) {
         EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeString(), &compare));
         EOKAS_EXPECT(!run.satisfies("I32", "S"));
 
-        SemaTypeHandle arrayI32(SemaTypeKind::ARRAY, "Array", reg.typeI32());
+        SemaTypeArray arrayI32(reg.typeI32());
         EOKAS_EXPECT(SemaSatisfaction::satisfies(&arrayI32, &indexOp));
         EOKAS_EXPECT(!SemaTypeRegistry::couldCastTo(&arrayI32, &indexOp));
     }

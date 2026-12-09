@@ -1,0 +1,269 @@
+module eokas.utests.matrix {
+    import eokas.test;
+    import eokas.math;
+    import eokas.math.vector;
+    import eokas.math.matrix;
+
+    func matAlmost(val a: F32, val b: F32) -> Bool {
+        val d = a - b;
+        return abs(d) <= 0.001f;
+    }
+
+    export func runMatrix() -> void {
+        describe("matrix", func() -> void {
+            test("matrix2 at setAt arithmetic", func() -> void {
+                var m = Matrix2 { m00 = 1.0f, m01 = 2.0f, m10 = 3.0f, m11 = 4.0f };
+                assert(matAlmost(m.at(0, 0), 1.0f), "at00");
+                assert(matAlmost(m.at(0, 1), 2.0f), "at01");
+                assert(matAlmost(m.at(1, 0), 3.0f), "at10");
+                assert(matAlmost(m.at(1, 2), 4.0f), "at11");
+                m.setAt(0, 0, 9.0f);
+                m.setAt(0, 1, 8.0f);
+                m.setAt(1, 0, 7.0f);
+                m.setAt(1, 1, 6.0f);
+                expect(m.equals(Matrix2 { m00 = 9.0f, m01 = 8.0f, m10 = 7.0f, m11 = 6.0f })).toBe(true);
+                var a = Matrix2 { m00 = 1.0f, m01 = 2.0f, m10 = 3.0f, m11 = 4.0f };
+                var b = Matrix2 { m00 = 5.0f, m01 = 6.0f, m10 = 7.0f, m11 = 8.0f };
+                expect(a.add(b).equals(Matrix2 { m00 = 6.0f, m01 = 8.0f, m10 = 10.0f, m11 = 12.0f })).toBe(true);
+                expect(b.sub(a).equals(Matrix2 { m00 = 4.0f, m01 = 4.0f, m10 = 4.0f, m11 = 4.0f })).toBe(true);
+                expect(a.mul(b).equals(Matrix2 { m00 = 19.0f, m01 = 22.0f, m10 = 43.0f, m11 = 50.0f })).toBe(true);
+                expect(a.neg().equals(Matrix2 { m00 = -1.0f, m01 = -2.0f, m10 = -3.0f, m11 = -4.0f })).toBe(true);
+                expect(a.scale(2.0f).equals(Matrix2 { m00 = 2.0f, m01 = 4.0f, m10 = 6.0f, m11 = 8.0f })).toBe(true);
+                expect(a.equals(a)).toBe(true);
+                expect(a.equals(b)).toBe(false);
+                expect(Matrix2 { }.equals(MATRIX2_ZERO)).toBe(true);
+                expect(Matrix2 { m00 = 1.0f, m01 = 0.0f, m10 = 0.0f, m11 = 1.0f }.equals(MATRIX2_IDENTITY)).toBe(true);
+            });
+
+            test("matrix2 transpose det inverse adjoint confactor", func() -> void {
+                var a = Matrix2 { m00 = 1.0f, m01 = 2.0f, m10 = 3.0f, m11 = 4.0f };
+                expect(a.transposed().equals(Matrix2 { m00 = 1.0f, m01 = 3.0f, m10 = 2.0f, m11 = 4.0f })).toBe(true);
+                a.transpose();
+                expect(a.equals(Matrix2 { m00 = 1.0f, m01 = 3.0f, m10 = 2.0f, m11 = 4.0f })).toBe(true);
+                var d = Matrix2 { m00 = 4.0f, m01 = 0.0f, m10 = 0.0f, m11 = 2.0f };
+                assert(matAlmost(d.determinant(), 8.0f), "det");
+                expect(d.inverse().equals(Matrix2 { m00 = 0.25f, m01 = 0.0f, m10 = 0.0f, m11 = 0.5f })).toBe(true);
+                expect(d.mul(d.inverse()).equals(MATRIX2_IDENTITY)).toBe(true);
+                expect(d.adjoint().equals(Matrix2 { m00 = 2.0f, m01 = 0.0f, m10 = 0.0f, m11 = 4.0f })).toBe(true);
+                var singular = Matrix2 { };
+                expect(singular.inverse().equals(MATRIX2_ZERO)).toBe(true);
+                var c = Matrix2 { m00 = 1.0f, m01 = 2.0f, m10 = 3.0f, m11 = 4.0f };
+                assert(matAlmost(c.confactor(0, 0), 4.0f), "cof even");
+                assert(matAlmost(c.confactor(0, 1), -4.0f), "cof odd");
+            });
+
+            test("matrix3 at setAt arithmetic", func() -> void {
+                var m = Matrix3 {
+                    m00 = 1.0f, m01 = 2.0f, m02 = 3.0f,
+                    m10 = 4.0f, m11 = 5.0f, m12 = 6.0f,
+                    m20 = 7.0f, m21 = 8.0f, m22 = 9.0f
+                };
+                assert(matAlmost(m.at(0, 0), 1.0f), "00");
+                assert(matAlmost(m.at(0, 1), 2.0f), "01");
+                assert(matAlmost(m.at(0, 2), 3.0f), "02");
+                assert(matAlmost(m.at(1, 0), 4.0f), "10");
+                assert(matAlmost(m.at(1, 1), 5.0f), "11");
+                assert(matAlmost(m.at(1, 2), 6.0f), "12");
+                assert(matAlmost(m.at(2, 0), 7.0f), "20");
+                assert(matAlmost(m.at(2, 1), 8.0f), "21");
+                assert(matAlmost(m.at(2, 2), 9.0f), "22");
+                m.setAt(0, 0, 9.0f);
+                m.setAt(0, 1, 8.0f);
+                m.setAt(0, 2, 7.0f);
+                m.setAt(1, 0, 6.0f);
+                m.setAt(1, 1, 5.0f);
+                m.setAt(1, 2, 4.0f);
+                m.setAt(2, 0, 3.0f);
+                m.setAt(2, 1, 2.0f);
+                m.setAt(2, 2, 1.0f);
+                assert(matAlmost(m.at(0, 0), 9.0f), "set00");
+                assert(matAlmost(m.at(1, 1), 5.0f), "set11");
+                assert(matAlmost(m.at(2, 2), 1.0f), "set22");
+                var a = Matrix3 {
+                    m00 = 1.0f, m01 = 2.0f, m02 = 0.0f,
+                    m10 = 0.0f, m11 = 1.0f, m12 = 0.0f,
+                    m20 = 0.0f, m21 = 0.0f, m22 = 1.0f
+                };
+                var ones = Matrix3 {
+                    m00 = 1.0f, m01 = 1.0f, m02 = 1.0f,
+                    m10 = 1.0f, m11 = 1.0f, m12 = 1.0f,
+                    m20 = 1.0f, m21 = 1.0f, m22 = 1.0f
+                };
+                expect(a.mul(ones).equals(a)).toBe(true);
+                expect(a.add(MATRIX3_ZERO).equals(a)).toBe(true);
+                expect(a.sub(a).equals(MATRIX3_ZERO)).toBe(true);
+                expect(a.neg().add(a).equals(MATRIX3_ZERO)).toBe(true);
+                var id3 = MATRIX3_IDENTITY;
+                expect(id3.scale(2.0f).equals(Matrix3 {
+                    m00 = 2.0f, m01 = 0.0f, m02 = 0.0f,
+                    m10 = 0.0f, m11 = 2.0f, m12 = 0.0f,
+                    m20 = 0.0f, m21 = 0.0f, m22 = 2.0f
+                })).toBe(true);
+                expect(Matrix3 { }.equals(MATRIX3_ZERO)).toBe(true);
+                expect(a.equals(a)).toBe(true);
+                expect(a.equals(ones)).toBe(false);
+            });
+
+            test("matrix3 transpose det inverse adjoint", func() -> void {
+                var a = Matrix3 {
+                    m00 = 1.0f, m01 = 2.0f, m02 = 0.0f,
+                    m10 = 0.0f, m11 = 1.0f, m12 = 0.0f,
+                    m20 = 0.0f, m21 = 0.0f, m22 = 1.0f
+                };
+                var t = a.transposed();
+                assert(matAlmost(t.m01, 0.0f), "t01");
+                assert(matAlmost(t.m10, 2.0f), "t10");
+                a.transpose();
+                assert(matAlmost(a.m10, 2.0f), "inplace");
+                a.transpose();
+                var inv = a.inverse();
+                expect(matrix3Transform(a, inv).equals(MATRIX3_IDENTITY)).toBe(true);
+                assert(matAlmost(a.determinant(), 1.0f), "det3");
+                var adj = a.adjoint();
+                expect(adj.equals(a.inverse())).toBe(true);
+                var singular = MATRIX3_ZERO;
+                expect(singular.inverse().equals(MATRIX3_ZERO)).toBe(true);
+                var c = a.confactor(1, 0);
+                expect(c != 0.0f).toBe(true);
+            });
+
+            test("matrix3 translation rotation scaling transform", func() -> void {
+                var tr = matrix3Translation(Vector2 { x = 10.0f, y = 20.0f });
+                var p = matrix3TransformVec(Vector3 { x = 1.0f, y = 2.0f, z = 1.0f }, tr);
+                assert(matAlmost(p.x, 11.0f), "tx");
+                assert(matAlmost(p.y, 22.0f), "ty");
+                var sc = matrix3Scaling(Vector2 { x = 2.0f, y = 3.0f });
+                var sp = matrix3TransformVec(Vector3 { x = 1.0f, y = 1.0f, z = 1.0f }, sc);
+                assert(matAlmost(sp.x, 2.0f), "sx");
+                assert(matAlmost(sp.y, 3.0f), "sy");
+                var rot = matrix3Rotation(VECTOR2_RIGHT, 0.0f);
+                var rp = matrix3TransformVec(Vector3 { x = 1.0f, y = 0.0f, z = 1.0f }, rot);
+                assert(matAlmost(rp.x, 1.0f), "rx");
+                var idp = matrix3TransformVec(Vector3 { x = 1.0f, y = 2.0f, z = 3.0f }, MATRIX3_IDENTITY);
+                expect(idp.equals(Vector3 { x = 1.0f, y = 2.0f, z = 3.0f })).toBe(true);
+                expect(matrix3Transform(MATRIX3_IDENTITY, MATRIX3_IDENTITY).equals(MATRIX3_IDENTITY)).toBe(true);
+            });
+
+            test("matrix4 at setAt arithmetic", func() -> void {
+                var m = MATRIX4_IDENTITY;
+                assert(matAlmost(m.at(0, 0), 1.0f), "00");
+                assert(matAlmost(m.at(0, 1), 0.0f), "01");
+                assert(matAlmost(m.at(0, 2), 0.0f), "02");
+                assert(matAlmost(m.at(0, 3), 0.0f), "03");
+                assert(matAlmost(m.at(1, 0), 0.0f), "10");
+                assert(matAlmost(m.at(1, 1), 1.0f), "11");
+                assert(matAlmost(m.at(1, 2), 0.0f), "12");
+                assert(matAlmost(m.at(1, 3), 0.0f), "13");
+                assert(matAlmost(m.at(2, 0), 0.0f), "20");
+                assert(matAlmost(m.at(2, 1), 0.0f), "21");
+                assert(matAlmost(m.at(2, 2), 1.0f), "22");
+                assert(matAlmost(m.at(2, 3), 0.0f), "23");
+                assert(matAlmost(m.at(3, 0), 0.0f), "30");
+                assert(matAlmost(m.at(3, 1), 0.0f), "31");
+                assert(matAlmost(m.at(3, 2), 0.0f), "32");
+                assert(matAlmost(m.at(3, 3), 1.0f), "33");
+                m.setAt(0, 0, 2.0f);
+                m.setAt(0, 1, 3.0f);
+                m.setAt(0, 2, 4.0f);
+                m.setAt(0, 3, 5.0f);
+                m.setAt(1, 0, 6.0f);
+                m.setAt(1, 1, 7.0f);
+                m.setAt(1, 2, 8.0f);
+                m.setAt(1, 3, 9.0f);
+                m.setAt(2, 0, 10.0f);
+                m.setAt(2, 1, 11.0f);
+                m.setAt(2, 2, 12.0f);
+                m.setAt(2, 3, 13.0f);
+                m.setAt(3, 0, 14.0f);
+                m.setAt(3, 1, 15.0f);
+                m.setAt(3, 2, 16.0f);
+                m.setAt(3, 3, 17.0f);
+                assert(matAlmost(m.at(0, 3), 5.0f), "set03");
+                assert(matAlmost(m.at(2, 2), 12.0f), "set22");
+                assert(matAlmost(m.at(3, 3), 17.0f), "set33");
+                expect(Matrix4 { }.equals(MATRIX4_ZERO)).toBe(true);
+                var id4 = MATRIX4_IDENTITY;
+                var z4 = MATRIX4_ZERO;
+                expect(id4.add(z4).equals(MATRIX4_IDENTITY)).toBe(true);
+                expect(id4.sub(id4).equals(MATRIX4_ZERO)).toBe(true);
+                expect(id4.neg().add(id4).equals(MATRIX4_ZERO)).toBe(true);
+                expect(id4.mul(id4).equals(MATRIX4_IDENTITY)).toBe(true);
+                expect(id4.scale(2.0f).at(0, 0) == 2.0f).toBe(true);
+                expect(id4.equals(MATRIX4_IDENTITY)).toBe(true);
+                expect(id4.equals(MATRIX4_ZERO)).toBe(false);
+            });
+
+            test("matrix4 transpose det inverse transform", func() -> void {
+                var id = MATRIX4_IDENTITY;
+                expect(id.transposed().equals(MATRIX4_IDENTITY)).toBe(true);
+                var m = matrix4Translate(Vector3 { x = 1.0f, y = 2.0f, z = 3.0f });
+                m.transpose();
+                assert(matAlmost(m.m03, 1.0f), "t03");
+                var d = MATRIX4_IDENTITY;
+                assert(matAlmost(d.determinant(), 1.0f), "det4");
+                expect(d.inverse().equals(MATRIX4_IDENTITY)).toBe(true);
+                var zinv = MATRIX4_ZERO;
+                expect(zinv.inverse().equals(MATRIX4_ZERO)).toBe(true);
+                var adjSrc = MATRIX4_IDENTITY;
+                var adj = adjSrc.adjoint();
+                expect(adj.equals(MATRIX4_IDENTITY)).toBe(true);
+                val cof = adjSrc.confactor(0, 1);
+                expect(cof == 0.0f).toBe(true);
+                var p = Vector4 { x = 1.0f, y = 2.0f, z = 3.0f, w = 1.0f };
+                expect(matrix4TransformVec(p, MATRIX4_IDENTITY).equals(p)).toBe(true);
+                var tr = matrix4Translate(Vector3 { x = 10.0f, y = 20.0f, z = 30.0f });
+                var tp = matrix4TransformVec(p, tr);
+                assert(matAlmost(tp.x, 11.0f), "tx");
+                assert(matAlmost(tp.y, 22.0f), "ty");
+                assert(matAlmost(tp.z, 33.0f), "tz");
+                assert(matAlmost(tp.w, 1.0f), "tw");
+                var sc = matrix4Scale(Vector3 { x = 2.0f, y = 3.0f, z = 4.0f });
+                var sp = matrix4TransformVec(VECTOR4_ONE, sc);
+                assert(matAlmost(sp.x, 2.0f), "sx");
+                assert(matAlmost(sp.y, 3.0f), "sy");
+                assert(matAlmost(sp.z, 4.0f), "sz");
+                expect(matrix4Transform(MATRIX4_IDENTITY, tr).equals(tr)).toBe(true);
+                var from3 = matrix4FromMatrix3(MATRIX3_IDENTITY);
+                expect(from3.equals(MATRIX4_IDENTITY)).toBe(true);
+            });
+
+            test("matrix4 rotate and look", func() -> void {
+                var rot0 = matrix4Rotate(VECTOR3_UP, 0.0f);
+                var p = matrix4TransformVec(Vector4 { x = 1.0f, y = 0.0f, z = 0.0f, w = 1.0f }, rot0);
+                assert(matAlmost(p.x, 1.0f), "rot0");
+                var look = matrix4LookToLH(VECTOR3_ZERO, VECTOR3_FORWARD, VECTOR3_UP);
+                expect(look.equals(MATRIX4_ZERO)).toBe(false);
+                var at = matrix4LookAtLH(VECTOR3_ZERO, VECTOR3_FORWARD, VECTOR3_UP);
+                expect(at.equals(look)).toBe(true);
+                var rh = matrix4LookToRH(VECTOR3_ZERO, VECTOR3_FORWARD, VECTOR3_UP);
+                expect(rh.equals(MATRIX4_ZERO)).toBe(false);
+                var atrh = matrix4LookAtRH(VECTOR3_ZERO, VECTOR3_FORWARD, VECTOR3_UP);
+                expect(atrh.equals(MATRIX4_ZERO)).toBe(false);
+            });
+
+            test("matrix4 projection factories", func() -> void {
+                var olh = matrix4OrthographicLH(2.0f, 4.0f, 1.0f, 3.0f);
+                assert(matAlmost(olh.m00, 1.0f), "olh00");
+                assert(matAlmost(olh.m11, 0.5f), "olh11");
+                var orh = matrix4OrthographicRH(2.0f, 4.0f, 1.0f, 3.0f);
+                assert(matAlmost(orh.m00, 1.0f), "orh00");
+                var oclh = matrix4OrthographicOffCenterLH(-1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 3.0f);
+                expect(oclh.equals(MATRIX4_ZERO)).toBe(false);
+                var ocrh = matrix4OrthographicOffCenterRH(-1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 3.0f);
+                expect(ocrh.equals(MATRIX4_ZERO)).toBe(false);
+                var plh = matrix4PerspectiveLH(2.0f, 2.0f, 1.0f, 3.0f);
+                assert(matAlmost(plh.m23, 1.0f), "plh23");
+                var prh = matrix4PerspectiveRH(2.0f, 2.0f, 1.0f, 3.0f);
+                assert(matAlmost(prh.m23, -1.0f), "prh23");
+                var fovlh = matrix4PerspectiveFovLH(PI_DIV_2, 1.0f, 1.0f, 3.0f);
+                expect(fovlh.equals(MATRIX4_ZERO)).toBe(false);
+                var fovrh = matrix4PerspectiveFovRH(PI_DIV_2, 1.0f, 1.0f, 3.0f);
+                expect(fovrh.equals(MATRIX4_ZERO)).toBe(false);
+                var poclh = matrix4PerspectiveOffCenterLH(-1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 3.0f);
+                expect(poclh.equals(MATRIX4_ZERO)).toBe(false);
+                var pocrh = matrix4PerspectiveOffCenterRH(-1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 3.0f);
+                expect(pocrh.equals(MATRIX4_ZERO)).toBe(false);
+            });
+        });
+    }
+};

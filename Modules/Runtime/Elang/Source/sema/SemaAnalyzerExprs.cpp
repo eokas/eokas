@@ -3,70 +3,6 @@
 
 namespace eokas
 {
-    namespace
-    {
-        SemaType* numericCombineLiterals(SemaTypeRegistry* reg,
-                                              SemaExpr* l, SemaExpr* r,
-                                              SemaType* lt, SemaType* rt,
-                                              bool ll, bool rl)
-        {
-            if (ll && rl)
-            {
-                bool anyFloat = (l->kind == SemaExprKind::LITERAL_FLOAT) || (r->kind == SemaExprKind::LITERAL_FLOAT);
-                return anyFloat ? (SemaType*) reg->typeF64() : (SemaType*) reg->typeI32();
-            }
-            if (ll && !rl)
-                return rt;
-            if (!ll && rl)
-                return lt;
-            return nullptr;
-        }
-
-        SemaType* numericCombineWiden(SemaTypeRegistry* reg,
-                                             SemaExpr* l, SemaExpr* r)
-        {
-            SemaType* lt = l->type;
-            SemaType* rt = r->type;
-            bool ll = (l->kind == SemaExprKind::LITERAL_INT) || (l->kind == SemaExprKind::LITERAL_FLOAT);
-            bool rl = (r->kind == SemaExprKind::LITERAL_INT) || (r->kind == SemaExprKind::LITERAL_FLOAT);
-
-            if (lt == nullptr || rt == nullptr)
-                return nullptr;
-            if (!lt->isNumeric() || !rt->isNumeric())
-                return nullptr;
-
-            if (ll || rl)
-            {
-                SemaType* lit = numericCombineLiterals(reg, l, r, lt, rt, ll, rl);
-                if (lit != nullptr)
-                    return lit;
-            }
-            return SemaTypeRegistry::commonNumericType(lt, rt);
-        }
-
-        SemaType* numericCombineExactInteger(SemaTypeRegistry* reg,
-                                                    SemaExpr* l, SemaExpr* r)
-        {
-            SemaType* lt = l->type;
-            SemaType* rt = r->type;
-            bool ll = l->kind == SemaExprKind::LITERAL_INT;
-            bool rl = r->kind == SemaExprKind::LITERAL_INT;
-
-            if (lt == nullptr || rt == nullptr)
-                return nullptr;
-            if (!lt->isInteger() || !rt->isInteger())
-                return nullptr;
-
-            if (ll && rl)
-                return (SemaType*) reg->typeI32();
-            if (ll && !rl)
-                return rt;
-            if (!ll && rl)
-                return lt;
-            return SemaTypeRegistry::equals(lt, rt) ? lt : nullptr;
-        }
-    }
-
     /*
     ============================================================================
     ==== expression dispatch
@@ -105,6 +41,13 @@ namespace eokas
                 auto* lit = module->newExpr<SemaExprLiteralBool>();
                 lit->value = static_cast<AstNodeLiteralBool*>(node)->value;
                 lit->type = registry->typeBool();
+                return lit;
+            }
+            case AstCategory::LITERAL_CHAR:
+            {
+                auto* lit = module->newExpr<SemaExprLiteralChar>();
+                lit->value = static_cast<AstNodeLiteralChar*>(node)->value;
+                lit->type = registry->typeChar();
                 return lit;
             }
             case AstCategory::LITERAL_STRING:
@@ -310,14 +253,7 @@ namespace eokas
         out->key = this->analyzeExpr(node->key, scope);
 
         SemaType* objType = out->obj->type;
-        if (objType->isArray())
-        {
-            if (!this->couldCastTo(out->key, registry->typeI32()))
-                module->diagnostics().error("[]", "array index must be of type 'I32', got '%s'.",
-                    SemaTypeRegistry::describe(out->key->type).cstr());
-            out->type = static_cast<SemaTypeHandle*>(objType)->element;
-        }
-        else if (objType->isStruct())
+        if (objType->isStruct())
         {
             SemaTypeSchema* indexOp = builtins->getSchema("IndexOp");
             if (indexOp == nullptr || !SemaSatisfaction::satisfies(objType, indexOp))
@@ -325,15 +261,22 @@ namespace eokas
                     SemaTypeRegistry::describe(objType).cstr());
             out->type = registry->typeError();
         }
-        else if (!objType->isError())
-        {
-            module->diagnostics().error("[]", "type '%s' is not indexable.",
-                SemaTypeRegistry::describe(objType).cstr());
-            out->type = registry->typeError();
-        }
         else
         {
-            out->type = registry->typeError();
+            SemaTypeOpsContext ctx = this->opsContext();
+            SemaType* indexed = objType->checkIndex(out->key, ctx);
+            if (indexed != nullptr)
+                out->type = indexed;
+            else if (!objType->isError())
+            {
+                module->diagnostics().error("[]", "type '%s' is not indexable.",
+                    SemaTypeRegistry::describe(objType).cstr());
+                out->type = registry->typeError();
+            }
+            else
+            {
+                out->type = registry->typeError();
+            }
         }
         return out;
     }
@@ -542,52 +485,22 @@ namespace eokas
                 }
             }
         }
-        else if (objType->isArray() || objType->isHeap() || objType->isRef())
+        else
         {
-            auto* handle = static_cast<SemaTypeHandle*>(objType);
-            SemaType* api = this->builtinMemberType(handle, node->key);
+            SemaTypeOpsContext ctx = this->opsContext();
+            SemaType* api = objType->lookupMember(node->key, ctx);
             if (api != nullptr)
                 out->type = api;
-            else
-            {
-                module->diagnostics().error(node->key, "%s has no member '%s'.",
-                    handle->getName().cstr(), node->key.cstr());
-                out->type = registry->typeError();
-            }
-        }
-        else if (objType->isString())
-        {
-            SemaType* api = this->stringMemberType(node->key);
-            if (api != nullptr)
-                out->type = api;
-            else
-            {
-                module->diagnostics().error(node->key, "type 'String' has no member '%s'.",
-                    node->key.cstr());
-                out->type = registry->typeError();
-            }
-        }
-        else if (objType->isInteger() || objType->isFloat())
-        {
-            SemaType* api = this->primitiveMemberType(objType, node->key);
-            if (api != nullptr)
-                out->type = api;
-            else
+            else if (!objType->isError())
             {
                 module->diagnostics().error(node->key, "type '%s' has no member '%s'.",
                     SemaTypeRegistry::describe(objType).cstr(), node->key.cstr());
                 out->type = registry->typeError();
             }
-        }
-        else if (!objType->isError())
-        {
-            module->diagnostics().error(node->key, "type '%s' has no member '%s'.",
-                SemaTypeRegistry::describe(objType).cstr(), node->key.cstr());
-            out->type = registry->typeError();
-        }
-        else
-        {
-            out->type = registry->typeError();
+            else
+            {
+                out->type = registry->typeError();
+            }
         }
         return out;
     }
@@ -634,90 +547,15 @@ namespace eokas
             return registry->typeError();
         }
 
-        switch (op)
+        SemaTypeOpsContext ctx = this->opsContext();
+        SemaType* t = l->type->checkBinary(op, l, r, out, ctx);
+        if (t == nullptr)
         {
-            case AstBinaryOper::ADD:
-            case AstBinaryOper::SUB:
-            case AstBinaryOper::MUL:
-            case AstBinaryOper::DIV:
-            {
-                SemaType* t = numericCombineWiden(registry, l, r);
-                if (t == nullptr)
-                {
-                    module->diagnostics().error("operator", "arithmetic operands have incompatible types '%s' and '%s'.",
-                        SemaTypeRegistry::describe(l->type).cstr(),
-                        SemaTypeRegistry::describe(r->type).cstr());
-                    return registry->typeError();
-                }
-                return t;
-            }
-            case AstBinaryOper::MOD:
-            {
-                SemaType* t = numericCombineExactInteger(registry, l, r);
-                if (t == nullptr || !t->isInteger())
-                {
-                    module->diagnostics().error("operator", "'%%' requires matching integer operands.");
-                    return registry->typeError();
-                }
-                return t;
-            }
-            case AstBinaryOper::EQ:
-            case AstBinaryOper::NE:
-            {
-                bool ok = this->operandsMutuallyCastable(l, r);
-                if (!ok)
-                    module->diagnostics().error("operator", "cannot compare '%s' with '%s'.",
-                        SemaTypeRegistry::describe(l->type).cstr(),
-                        SemaTypeRegistry::describe(r->type).cstr());
-                return registry->typeBool();
-            }
-            case AstBinaryOper::LT:
-            case AstBinaryOper::GT:
-            case AstBinaryOper::LE:
-            case AstBinaryOper::GE:
-            {
-                bool ok = (l->type->isNumeric() || l->type->isString()) &&
-                          this->operandsMutuallyCastable(l, r);
-                if (!ok)
-                    module->diagnostics().error("operator", "cannot order '%s' with '%s'.",
-                        SemaTypeRegistry::describe(l->type).cstr(),
-                        SemaTypeRegistry::describe(r->type).cstr());
-                return registry->typeBool();
-            }
-            case AstBinaryOper::AND:
-            case AstBinaryOper::OR:
-            {
-                if (!l->type->isBool() || !r->type->isBool())
-                    module->diagnostics().error("operator", "logical operands must both be 'bool'.");
-                return registry->typeBool();
-            }
-            case AstBinaryOper::BIT_AND:
-            case AstBinaryOper::BIT_OR:
-            case AstBinaryOper::BIT_XOR:
-            {
-                SemaType* t = numericCombineExactInteger(registry, l, r);
-                if (t == nullptr || !t->isInteger())
-                {
-                    module->diagnostics().error("operator", "bitwise operands must be matching integers.");
-                    return registry->typeError();
-                }
-                return t;
-            }
-            case AstBinaryOper::SHIFT_L:
-            case AstBinaryOper::SHIFT_R:
-            {
-                SemaType* t = numericCombineExactInteger(registry, l, r);
-                if (t == nullptr)
-                {
-                    module->diagnostics().error("operator", "shift operands must be matching integers.");
-                    return registry->typeError();
-                }
-                return t;
-            }
-            default:
-                module->diagnostics().error("operator", "unknown binary operator.");
-                return registry->typeError();
+            module->diagnostics().error("operator", "type '%s' does not support this operator.",
+                SemaTypeRegistry::describe(l->type).cstr());
+            return registry->typeError();
         }
+        return t;
     }
 
     SemaType* SemaAnalyzer::checkUnaryOp(AstNodeExprUnary* ast, SemaExprUnary* out)
@@ -744,24 +582,14 @@ namespace eokas
             return registry->typeError();
         }
 
-        switch (op)
+        SemaTypeOpsContext ctx = this->opsContext();
+        SemaType* t = v->type->checkUnary(op, v, out, ctx);
+        if (t == nullptr)
         {
-            case AstUnaryOper::POS:
-            case AstUnaryOper::NEG:
-                if (!v->type->isNumeric())
-                    module->diagnostics().error("operator", "unary +/- requires a numeric operand.");
-                return v->type;
-            case AstUnaryOper::NOT:
-                if (!v->type->isBool())
-                    module->diagnostics().error("operator", "'!' requires a 'bool' operand.");
-                return registry->typeBool();
-            case AstUnaryOper::FLIP:
-                if (!v->type->isInteger())
-                    module->diagnostics().error("operator", "'~' requires an integer operand.");
-                return v->type;
-            default:
-                module->diagnostics().error("operator", "unknown unary operator.");
-                return registry->typeError();
+            module->diagnostics().error("operator", "type '%s' does not support this unary operator.",
+                SemaTypeRegistry::describe(v->type).cstr());
+            return registry->typeError();
         }
+        return t;
     }
 }

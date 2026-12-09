@@ -57,4 +57,52 @@ module eokas.kernel {
     export schema Enumerable<T, C> {
         func count() -> I32;
     }
+
+    export schema ToI8 {
+        func toI8() -> I8;
+    }
+
+    export schema ToI16 {
+        func toI16() -> I16;
+    }
+
+    export schema ToI32 {
+        func toI32() -> I32;
+    }
+
+    export schema ToI64 {
+        func toI64() -> I64;
+    }
+
+    export schema ToU8 {
+        func toU8() -> U8;
+    }
+
+    export schema ToU16 {
+        func toU16() -> U16;
+    }
+
+    export schema ToU32 {
+        func toU32() -> U32;
+    }
+
+    export schema ToU64 {
+        func toU64() -> U64;
+    }
+
+    export schema ToF32 {
+        func toF32() -> F32;
+    }
+
+    export schema ToF64 {
+        func toF64() -> F64;
+    }
+
+    export schema ToBool {
+        func toBool() -> Bool;
+    }
+
+    export schema ToString {
+        func toString() -> String;
+    }
 };

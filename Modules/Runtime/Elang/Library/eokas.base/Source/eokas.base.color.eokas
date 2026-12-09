@@ -1,0 +1,399 @@
+module eokas.base.color {
+    val COLOR_EPSILON: F32 = 0.000001f;
+
+    func colorEq(val a: F32, val b: F32) -> Bool {
+        return a >= b ? (a - b <= COLOR_EPSILON) : (b - a <= COLOR_EPSILON);
+    }
+
+    export struct Color : Add<Color>, Sub<Color>, Mul<Color>, Neg<Color>, Equals<Color> {
+        var r: F32 = 0.0f;
+        var g: F32 = 0.0f;
+        var b: F32 = 0.0f;
+        var a: F32 = 0.0f;
+
+        func neg() -> Color {
+            return Color { r = 1.0f - this.r, g = 1.0f - this.g, b = 1.0f - this.b, a = 1.0f - this.a };
+        }
+
+        func add(val rhs: Color) -> Color {
+            return Color { r = this.r + rhs.r, g = this.g + rhs.g, b = this.b + rhs.b, a = this.a + rhs.a };
+        }
+
+        func sub(val rhs: Color) -> Color {
+            return Color { r = this.r - rhs.r, g = this.g - rhs.g, b = this.b - rhs.b, a = this.a - rhs.a };
+        }
+
+        func mul(val rhs: Color) -> Color {
+            return Color { r = this.r * rhs.r, g = this.g * rhs.g, b = this.b * rhs.b, a = this.a * rhs.a };
+        }
+
+        func equals(val rhs: Color) -> Bool {
+            return colorEq(this.r, rhs.r) && colorEq(this.g, rhs.g) && colorEq(this.b, rhs.b) && colorEq(this.a, rhs.a);
+        }
+
+        func clamp() -> Color {
+            return this.clampRange(0.0f, 1.0f);
+        }
+
+        func clampRange(val min: F32, val max: F32) -> Color {
+            this.r = this.r < min ? min : this.r;
+            this.r = this.r > max ? max : this.r;
+            this.g = this.g < min ? min : this.g;
+            this.g = this.g > max ? max : this.g;
+            this.b = this.b < min ? min : this.b;
+            this.b = this.b > max ? max : this.b;
+            this.a = this.a < min ? min : this.a;
+            this.a = this.a > max ? max : this.a;
+            return this;
+        }
+    }
+
+    func minU32(val a: U32, val b: U32) -> U32 {
+        return a < b ? a : b;
+    }
+
+    func allocZeros(val count: I32) -> Array<U8> {
+        var out: Array<U8> = Array<U8>{ };
+        var i: I32 = 0;
+        while (i < count) {
+            out.push(0);
+            i = i + 1;
+        }
+        return out;
+    }
+
+    export enum ColorFormat {
+        Unknown,
+        A8_UNORM,
+        R8_TYPELESS,
+        R8_UINT,
+        R8_SINT,
+        R8_UNORM,
+        R8_SNORM,
+        R16_TYPELESS,
+        R16_FLOAT,
+        R16_UINT,
+        R16_SINT,
+        R16_UNORM,
+        R16_SNORM,
+        D16_UNORM,
+        R8G8_TYPELESS,
+        R8G8_UINT,
+        R8G8_SINT,
+        R8G8_UNORM,
+        R8G8_SNORM,
+        B5G6R5_UNORM,
+        B5G5R5A1_UNORM,
+        R4G4B4A4_UNORM,
+        B4G4R4A4_UNORM,
+        R8G8B8_UNORM,
+        B8G8R8_UNORM,
+        R32_TYPELESS,
+        R32_FLOAT,
+        R32_UINT,
+        R32_SINT,
+        D32_FLOAT,
+        R24G8_TYPELESS,
+        R16G16_TYPELESS,
+        R16G16_FLOAT,
+        R16G16_UINT,
+        R16G16_SINT,
+        R16G16_UNORM,
+        R16G16_SNORM,
+        R11G11B10_FLOAT,
+        R10G10B10A2_TYPELESS,
+        R10G10B10A2_UINT,
+        R10G10B10A2_UNORM,
+        R8G8B8A8_TYPELESS,
+        R8G8B8A8_UINT,
+        R8G8B8A8_SINT,
+        R8G8B8A8_UNORM,
+        R8G8B8A8_UNORM_SRGB,
+        R8G8B8A8_SNORM,
+        B8G8R8A8_TYPELESS,
+        B8G8R8A8_UNORM,
+        B8G8R8A8_UNORM_SRGB,
+        B8G8R8X8_TYPELESS,
+        B8G8R8X8_UNORM,
+        B8G8R8X8_UNORM_SRGB,
+        D24_UNORM_S8_UINT,
+        R24_UNORM_X8_TYPELESS,
+        X24_TYPELESS_G8_UINT,
+        R16G16B16_TYPELESS,
+        R16G16B16_FLOAT,
+        R16G16B16_UINT,
+        R16G16B16_SINT,
+        R16G16B16_UNORM,
+        R16G16B16_SNORM,
+        R64_TYPELESS,
+        R64_FLOAT,
+        R64_UINT,
+        R64_SINT,
+        R32G32_TYPELESS,
+        R32G32_FLOAT,
+        R32G32_UINT,
+        R32G32_SINT,
+        R32G8X24_TYPELESS,
+        R16G16B16A16_TYPELESS,
+        R16G16B16A16_FLOAT,
+        R16G16B16A16_UINT,
+        R16G16B16A16_SINT,
+        R16G16B16A16_UNORM,
+        R16G16B16A16_SNORM,
+        D32_FLOAT_S8X24_UINT,
+        R32_FLOAT_X8X24_TYPELESS,
+        X32_TYPELESS_G8X24_UINT,
+        R32G32B32_TYPELESS,
+        R32G32B32_FLOAT,
+        R32G32B32_UINT,
+        R32G32B32_SINT,
+        R64B64_TYPELESS,
+        R64B64_FLOAT,
+        R64B64_UINT,
+        R64B64_SINT,
+        R32G32B32A32_TYPELESS,
+        R32G32B32A32_FLOAT,
+        R32G32B32A32_UINT,
+        R32G32B32A32_SINT
+    }
+
+    export func colorFormatSize(val format: ColorFormat) -> U32 {
+        switch (format) {
+            case ColorFormat.Unknown:
+                return 0;
+            case ColorFormat.A8_UNORM:
+            case ColorFormat.R8_TYPELESS:
+            case ColorFormat.R8_UINT:
+            case ColorFormat.R8_SINT:
+            case ColorFormat.R8_UNORM:
+            case ColorFormat.R8_SNORM:
+                return 1;
+            case ColorFormat.R16_TYPELESS:
+            case ColorFormat.R16_FLOAT:
+            case ColorFormat.R16_UINT:
+            case ColorFormat.R16_SINT:
+            case ColorFormat.R16_UNORM:
+            case ColorFormat.R16_SNORM:
+            case ColorFormat.D16_UNORM:
+            case ColorFormat.R8G8_TYPELESS:
+            case ColorFormat.R8G8_UINT:
+            case ColorFormat.R8G8_SINT:
+            case ColorFormat.R8G8_UNORM:
+            case ColorFormat.R8G8_SNORM:
+            case ColorFormat.B5G6R5_UNORM:
+            case ColorFormat.B5G5R5A1_UNORM:
+            case ColorFormat.R4G4B4A4_UNORM:
+            case ColorFormat.B4G4R4A4_UNORM:
+                return 2;
+            case ColorFormat.R8G8B8_UNORM:
+            case ColorFormat.B8G8R8_UNORM:
+                return 3;
+            case ColorFormat.R32_TYPELESS:
+            case ColorFormat.R32_FLOAT:
+            case ColorFormat.R32_UINT:
+            case ColorFormat.R32_SINT:
+            case ColorFormat.D32_FLOAT:
+            case ColorFormat.R24G8_TYPELESS:
+            case ColorFormat.R16G16_TYPELESS:
+            case ColorFormat.R16G16_FLOAT:
+            case ColorFormat.R16G16_UINT:
+            case ColorFormat.R16G16_SINT:
+            case ColorFormat.R16G16_UNORM:
+            case ColorFormat.R16G16_SNORM:
+            case ColorFormat.R11G11B10_FLOAT:
+            case ColorFormat.R10G10B10A2_TYPELESS:
+            case ColorFormat.R10G10B10A2_UINT:
+            case ColorFormat.R10G10B10A2_UNORM:
+            case ColorFormat.R8G8B8A8_TYPELESS:
+            case ColorFormat.R8G8B8A8_UINT:
+            case ColorFormat.R8G8B8A8_SINT:
+            case ColorFormat.R8G8B8A8_UNORM:
+            case ColorFormat.R8G8B8A8_UNORM_SRGB:
+            case ColorFormat.R8G8B8A8_SNORM:
+            case ColorFormat.B8G8R8A8_TYPELESS:
+            case ColorFormat.B8G8R8A8_UNORM:
+            case ColorFormat.B8G8R8A8_UNORM_SRGB:
+            case ColorFormat.B8G8R8X8_TYPELESS:
+            case ColorFormat.B8G8R8X8_UNORM:
+            case ColorFormat.B8G8R8X8_UNORM_SRGB:
+            case ColorFormat.D24_UNORM_S8_UINT:
+            case ColorFormat.R24_UNORM_X8_TYPELESS:
+            case ColorFormat.X24_TYPELESS_G8_UINT:
+                return 4;
+            case ColorFormat.R16G16B16_TYPELESS:
+            case ColorFormat.R16G16B16_FLOAT:
+            case ColorFormat.R16G16B16_UINT:
+            case ColorFormat.R16G16B16_SINT:
+            case ColorFormat.R16G16B16_UNORM:
+            case ColorFormat.R16G16B16_SNORM:
+                return 6;
+            case ColorFormat.R64_TYPELESS:
+            case ColorFormat.R64_FLOAT:
+            case ColorFormat.R64_UINT:
+            case ColorFormat.R64_SINT:
+            case ColorFormat.R32G32_TYPELESS:
+            case ColorFormat.R32G32_FLOAT:
+            case ColorFormat.R32G32_UINT:
+            case ColorFormat.R32G32_SINT:
+            case ColorFormat.R32G8X24_TYPELESS:
+            case ColorFormat.R16G16B16A16_TYPELESS:
+            case ColorFormat.R16G16B16A16_FLOAT:
+            case ColorFormat.R16G16B16A16_UINT:
+            case ColorFormat.R16G16B16A16_SINT:
+            case ColorFormat.R16G16B16A16_UNORM:
+            case ColorFormat.R16G16B16A16_SNORM:
+            case ColorFormat.D32_FLOAT_S8X24_UINT:
+            case ColorFormat.R32_FLOAT_X8X24_TYPELESS:
+            case ColorFormat.X32_TYPELESS_G8X24_UINT:
+                return 8;
+            case ColorFormat.R32G32B32_TYPELESS:
+            case ColorFormat.R32G32B32_FLOAT:
+            case ColorFormat.R32G32B32_UINT:
+            case ColorFormat.R32G32B32_SINT:
+                return 12;
+            case ColorFormat.R64B64_TYPELESS:
+            case ColorFormat.R64B64_FLOAT:
+            case ColorFormat.R64B64_UINT:
+            case ColorFormat.R64B64_SINT:
+            case ColorFormat.R32G32B32A32_TYPELESS:
+            case ColorFormat.R32G32B32A32_FLOAT:
+            case ColorFormat.R32G32B32A32_UINT:
+            case ColorFormat.R32G32B32A32_SINT:
+                return 16;
+            default:
+                return 0;
+        }
+    }
+
+    export func R4G4B4A4(val r: U32, val g: U32, val b: U32, val a: U32) -> U32 {
+        return ((r & 0x0F) |< 12) | ((g & 0x0F) |< 8) | ((b & 0x0F) |< 4) | (a & 0x0F);
+    }
+    export func R4G4B4A4_R(val color: U32) -> U32 { return (color |> 12) & 0x0F; }
+    export func R4G4B4A4_G(val color: U32) -> U32 { return (color |> 8) & 0x0F; }
+    export func R4G4B4A4_B(val color: U32) -> U32 { return (color |> 4) & 0x0F; }
+    export func R4G4B4A4_A(val color: U32) -> U32 { return color & 0x0F; }
+
+    export func R5G5B5A1(val r: U32, val g: U32, val b: U32, val a: U32) -> U32 {
+        return ((r & 0x1F) |< 11) | ((g & 0x1F) |< 6) | ((b & 0x1F) |< 1) | (a & 0x01);
+    }
+    export func R5G5B5A1_R(val color: U32) -> U32 { return (color |> 11) & 0x1F; }
+    export func R5G5B5A1_G(val color: U32) -> U32 { return (color |> 6) & 0x1F; }
+    export func R5G5B5A1_B(val color: U32) -> U32 { return (color |> 1) & 0x1F; }
+    export func R5G5B5A1_A(val color: U32) -> U32 { return color & 0x1; }
+
+    export func R5G5B5X1(val r: U32, val g: U32, val b: U32) -> U32 {
+        return R5G5B5A1(r, g, b, 1);
+    }
+    export func R5G5B5X1_R(val color: U32) -> U32 { return R5G5B5A1_R(color); }
+    export func R5G5B5X1_G(val color: U32) -> U32 { return R5G5B5A1_G(color); }
+    export func R5G5B5X1_B(val color: U32) -> U32 { return R5G5B5A1_B(color); }
+
+    export func R5G6B5(val r: U32, val g: U32, val b: U32) -> U32 {
+        return ((r & 0x1F) |< 11) | ((g & 0x3F) |< 5) | (b & 0x1F);
+    }
+    export func R5G6B5_R(val color: U32) -> U32 { return (color |> 11) & 0x1F; }
+    export func R5G6B5_G(val color: U32) -> U32 { return (color |> 5) & 0x3F; }
+    export func R5G6B5_B(val color: U32) -> U32 { return color & 0x1F; }
+
+    export func R8G8B8A8(val r: U32, val g: U32, val b: U32, val a: U32) -> U32 {
+        return ((r & 0xFF) |< 24) | ((g & 0xFF) |< 16) | ((b & 0xFF) |< 8) | (a & 0xFF);
+    }
+    export func R8G8B8A8_R(val color: U32) -> U32 { return (color |> 24) & 0xFF; }
+    export func R8G8B8A8_G(val color: U32) -> U32 { return (color |> 16) & 0xFF; }
+    export func R8G8B8A8_B(val color: U32) -> U32 { return (color |> 8) & 0xFF; }
+    export func R8G8B8A8_A(val color: U32) -> U32 { return color & 0xFF; }
+
+    export func R8G8B8X8(val r: U32, val g: U32, val b: U32) -> U32 {
+        return R8G8B8A8(r, g, b, 0xFF);
+    }
+    export func R8G8B8X8_R(val color: U32) -> U32 { return R8G8B8A8_R(color); }
+    export func R8G8B8X8_G(val color: U32) -> U32 { return R8G8B8A8_G(color); }
+    export func R8G8B8X8_B(val color: U32) -> U32 { return R8G8B8A8_B(color); }
+
+    export func R16G16B16A16(val r: U64, val g: U64, val b: U64, val a: U64) -> U64 {
+        return ((r & 0xFFFF) |< 48) | ((g & 0xFFFF) |< 32) | ((b & 0xFFFF) |< 16) | (a & 0xFFFF);
+    }
+    export func R16G16B16A16_R(val color: U64) -> U64 { return (color |> 48) & 0xFFFF; }
+    export func R16G16B16A16_G(val color: U64) -> U64 { return (color |> 32) & 0xFFFF; }
+    export func R16G16B16A16_B(val color: U64) -> U64 { return (color |> 16) & 0xFFFF; }
+    export func R16G16B16A16_A(val color: U64) -> U64 { return color & 0xFFFF; }
+
+    export struct ColorMap {
+        var width: U32 = 0;
+        var height: U32 = 0;
+        var format: ColorFormat = ColorFormat.Unknown;
+        var data: Array<U8> = Array<U8>{ };
+
+        func getArea(val x: U32, val y: U32, val w: U32, val h: U32) -> ColorMap {
+            var out = colorMapFromFormat(w, h, this.format);
+            if (x < this.width && y < this.height) {
+                val bpp = colorFormatSize(this.format);
+                val cw = minU32(this.width - x, w);
+                val ch = minU32(this.height - y, h);
+                val row = (cw * bpp).toI32();
+                var i: U32 = 0;
+                while (i < ch) {
+                    val srcStart = (((y + i) * this.width + x) * bpp).toI32();
+                    val dstStart = (i * w * bpp).toI32();
+                    var b: I32 = 0;
+                    while (b < row) {
+                        out.data[dstStart + b] = this.data[srcStart + b];
+                        b = b + 1;
+                    }
+                    i = i + 1;
+                }
+            }
+            return out;
+        }
+
+        func setArea(val x: U32, val y: U32, val src: ColorMap) -> void {
+            if (x >= this.width || y >= this.height || src.format != this.format) {
+                return;
+            }
+            val bpp = colorFormatSize(this.format);
+            val cw = minU32(this.width - x, src.width);
+            val ch = minU32(this.height - y, src.height);
+            val row = (cw * bpp).toI32();
+            var i: U32 = 0;
+            while (i < ch) {
+                val dstStart = (((y + i) * this.width + x) * bpp).toI32();
+                val srcStart = (i * src.width * bpp).toI32();
+                var b: I32 = 0;
+                while (b < row) {
+                    this.data[dstStart + b] = src.data[srcStart + b];
+                    b = b + 1;
+                }
+                i = i + 1;
+            }
+        }
+
+        func clear() -> void {
+            this.data.clear();
+            this.width = 0;
+            this.height = 0;
+            this.format = ColorFormat.Unknown;
+        }
+    }
+
+    export func colorMapFromFormat(val width: U32, val height: U32, val format: ColorFormat) -> ColorMap {
+        val bytes = width * height * colorFormatSize(format);
+        return ColorMap {
+            width = width,
+            height = height,
+            format = format,
+            data = allocZeros(bytes.toI32())
+        };
+    }
+
+    export func colorMapFromData(val width: U32, val height: U32, val format: ColorFormat, val data: Array<U8>) -> ColorMap {
+        var out = colorMapFromFormat(width, height, format);
+        val n = out.data.count();
+        val m = data.count() < n ? data.count() : n;
+        var i: I32 = 0;
+        while (i < m) {
+            out.data[i] = data[i];
+            i = i + 1;
+        }
+        return out;
+    }
+};

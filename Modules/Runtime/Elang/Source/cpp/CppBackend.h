@@ -77,6 +77,7 @@ namespace eokas
         String genPrimitiveMemberCall(SemaExprObjectRef* callee, SemaExprFuncRef* expr);
         String genHandleMemberCall(SemaExprObjectRef* callee, SemaExprFuncRef* expr);
         String genObjectValue(SemaExprObjectValue* expr);
+        String genLiteralChar(u8_t c);
         String genLiteralString(const String& raw);
 
         // ---- operators ----

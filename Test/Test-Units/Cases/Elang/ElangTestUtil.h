@@ -25,8 +25,18 @@ inline const char* KERNEL_SRC =
     "    func not() -> T;\n"
     "  }\n"
     "  export schema IndexOp<Index, Item> { func index(val i: Index) -> Item; }\n"
-    "  export func make<T>(val count: U64) -> Heap<T> { }\n"
-    "  export func drop<T>(val heap: Heap<T>) -> void { }\n"
+    "  export schema ToI8 { func toI8() -> I8; }\n"
+    "  export schema ToI16 { func toI16() -> I16; }\n"
+    "  export schema ToI32 { func toI32() -> I32; }\n"
+    "  export schema ToI64 { func toI64() -> I64; }\n"
+    "  export schema ToU8 { func toU8() -> U8; }\n"
+    "  export schema ToU16 { func toU16() -> U16; }\n"
+    "  export schema ToU32 { func toU32() -> U32; }\n"
+    "  export schema ToU64 { func toU64() -> U64; }\n"
+    "  export schema ToF32 { func toF32() -> F32; }\n"
+    "  export schema ToF64 { func toF64() -> F64; }\n"
+    "  export schema ToBool { func toBool() -> Bool; }\n"
+    "  export schema ToString { func toString() -> String; }\n"
     "};\n";
 
 inline String srcModule(const char* items, const char* name = "demo")

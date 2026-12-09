@@ -34,11 +34,13 @@ namespace eokas
 		AstNodeExpr* parseExprTrinary(AstNode* p);
 		AstNodeExpr* parseExprBinary(AstNode* p, int priority = 1);
 		AstNodeExpr* parseExprUnary(AstNode* p);
+		AstNodeExpr* parseExprSuffixes(AstNode* p, AstNodeExpr* primary);
 		AstNodeExpr* parseExprSuffixed(AstNode* p);
 		AstNodeExpr* parseExprPrimary(AstNode* p);
 		AstNodeExpr* parseLiteralInt(AstNode* p);
 		AstNodeExpr* parseLiteralFloat(AstNode* p);
 		AstNodeExpr* parseLiteralBool(AstNode* p);
+		AstNodeExpr* parseLiteralChar(AstNode* p);
 		AstNodeExpr* parseLiteralString(AstNode* p);
 		AstNodeProcDef* parseProcDef(AstNode* p);
 		AstNodeExpr* parseFuncDef(AstNode* p, bool requireBody = true);

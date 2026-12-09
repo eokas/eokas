@@ -1,0 +1,25 @@
+{
+  "lockVersion": 1,
+  "packages": [
+    {
+      "name": "eokas.base",
+      "version": "1.0.0",
+      "source": { "path": "../../Library/eokas.base" }
+    },
+    {
+      "name": "eokas.io",
+      "version": "1.0.0",
+      "source": { "path": "../../Library/eokas.io" }
+    },
+    {
+      "name": "eokas.math",
+      "version": "1.0.0",
+      "source": { "path": "../../Library/eokas.math" }
+    },
+    {
+      "name": "eokas.test",
+      "version": "1.0.0",
+      "source": { "path": "../../Library/eokas.test" }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "eokas.test",
+  "version": "1.0.0",
+  "description": "Language-level unit test engine",
+  "eokas": {
+    "engine": "eokas@01",
+    "modules": ["eokas.test"]
+  },
+  "dependencies": {
+    "eokas.io": { "path": "../eokas.io" }
+  },
+  "target": { "kind": "static" }
+}

@@ -31,11 +31,11 @@ module eokas.io.process {
         var i: I32 = 0;
         val n = value.count();
         while (i < n) {
-            val c = value.at(i);
-            if (c == 34) {
+            val c = value.at(i.toU32());
+            if (c == '"') {
                 escaped = escaped.concat("\\\"");
             } else {
-                escaped = escaped.concat(c.toChar());
+                escaped = escaped.concat(c.toString());
             }
             i = i + 1;
         }

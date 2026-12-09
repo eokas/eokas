@@ -76,6 +76,12 @@ namespace eokas
         SemaExprLiteralBool() : SemaExpr(SemaExprKind::LITERAL_BOOL) {}
     };
 
+    struct SemaExprLiteralChar : public SemaExpr
+    {
+        u8_t value = 0;
+        SemaExprLiteralChar() : SemaExpr(SemaExprKind::LITERAL_CHAR) {}
+    };
+
     struct SemaExprLiteralString : public SemaExpr
     {
         String value = "";

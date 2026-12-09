@@ -2,13 +2,36 @@
 #define _EOKAS_SEMA_TYPE_H_
 
 #include "SemaHeader.h"
+#include <initializer_list>
+#include <map>
+#include <vector>
 
 namespace eokas
 {
     /**
+     * Services builtin type operations need from the analyzer (module factory,
+     * canonical primitives, kernel schemas, diagnostics).
+     */
+    struct SemaTypeOpsContext
+    {
+        SemaModule* module = nullptr;
+        SemaTypeRegistry* registry = nullptr;
+        SemaBuiltins* builtins = nullptr;
+
+        SemaDiagnostics& diagnostics() const;
+        SemaTypeFunc* makeFuncType(SemaType* ret, const std::vector<SemaType*>& params) const;
+        SemaTypeHandle* makeHandle(SemaTypeKind kind, SemaType* element) const;
+        bool couldCastExpr(SemaExpr* from, SemaType* to) const;
+        bool mutuallyCastable(SemaExpr* left, SemaExpr* right) const;
+    };
+
+    /**
      * Base of the semantic type model. Value positions resolve to a `SemaType`.
      * User `schema` (契约) is a value type whose static type is the schema and
      * whose payload is a struct that Satisfies it (spec: 契约值类型).
+     *
+     * Builtin types override the virtual operations so the analyzer can ask
+     * the type instead of switching on kind / primitive.
      */
     class SemaType
     {
@@ -33,13 +56,22 @@ namespace eokas
         bool isGenericParam() const { return kind == SemaTypeKind::GENERIC_PARAM; }
         bool isError() const { return kind == SemaTypeKind::ERROR_TYPE; }
 
-        // primitive helpers (return false for non-primitive types)
-        bool isVoid() const;
-        bool isBool() const;
-        bool isString() const;
-        bool isNumeric() const;
-        bool isInteger() const;
-        bool isFloat() const;
+        virtual bool isVoid() const { return false; }
+        virtual bool isBool() const { return false; }
+        virtual bool isChar() const { return false; }
+        virtual bool isString() const { return false; }
+        virtual bool isInteger() const { return false; }
+        virtual bool isFloat() const { return false; }
+        bool isNumeric() const { return this->isInteger() || this->isFloat(); }
+
+        virtual SemaType* lookupMember(const String& name, SemaTypeOpsContext& ctx) const;
+        virtual bool satisfiesKernel(SemaTypeSchema* schema) const;
+        virtual bool hasDefaultValue() const;
+        virtual SemaType* checkBinary(AstBinaryOper op, SemaExpr* lhs, SemaExpr* rhs,
+            SemaExprBinary* out, SemaTypeOpsContext& ctx) const;
+        virtual SemaType* checkUnary(AstUnaryOper op, SemaExpr* operand,
+            SemaExprUnary* out, SemaTypeOpsContext& ctx) const;
+        virtual SemaType* checkIndex(SemaExpr* index, SemaTypeOpsContext& ctx) const;
 
     protected:
         SemaTypeKind kind;
@@ -213,6 +245,7 @@ namespace eokas
 
         SemaTypePrimitive* typeVoid() const { return primVoid; }
         SemaTypePrimitive* typeBool() const { return primBool; }
+        SemaTypePrimitive* typeChar() const { return primChar; }
         SemaTypePrimitive* typeString() const { return primString; }
         SemaTypePrimitive* typeI8() const { return primI8; }
         SemaTypePrimitive* typeI16() const { return primI16; }
@@ -228,6 +261,9 @@ namespace eokas
 
         // Returns the primitive whose name matches, or nullptr.
         SemaTypePrimitive* getPrimitive(const String& name) const;
+
+        // Canonical primitive types in inject order (void, Bool, Char, ...).
+        const std::vector<SemaTypePrimitive*>& primitives() const { return primList; }
 
         // Structural / nominal type equality (ignores generic template names).
         // Spec: 类型相同（签名、相同整数运算等）；不是值相容。
@@ -250,6 +286,7 @@ namespace eokas
     private:
         SemaTypePrimitive* primVoid;
         SemaTypePrimitive* primBool;
+        SemaTypePrimitive* primChar;
         SemaTypePrimitive* primString;
         SemaTypePrimitive* primI8;
         SemaTypePrimitive* primI16;
@@ -264,6 +301,10 @@ namespace eokas
         SemaType* errorType;
 
         std::vector<SemaType*> owned = {};
+        std::vector<SemaTypePrimitive*> primList = {};
+        std::map<String, SemaTypePrimitive*> primByName = {};
+
+        void addPrimitive(SemaTypePrimitive* type, std::initializer_list<const char*> aliases);
     };
 }
 

@@ -167,9 +167,12 @@ namespace eokas
         {
             if (schema == nullptr)
                 return false;
-            if (schema->isKernel)
-                return true;
-            return schema->origin != nullptr && schema->origin->isKernel;
+            bool kernel = schema->isKernel
+                || (schema->origin != nullptr && schema->origin->isKernel);
+            if (!kernel)
+                return false;
+            const SemaTypeSchema* root = schema->origin != nullptr ? schema->origin : schema;
+            return !root->typeParams.empty();
         }
 
         bool structSatisfies(SemaTypeStruct* st, SemaTypeSchema* schema)
@@ -220,29 +223,6 @@ namespace eokas
             return true;
         }
 
-        bool builtinSatisfies(SemaType* type, SemaTypeSchema* schema)
-        {
-            if (type == nullptr || schema == nullptr)
-                return false;
-            // User schemas: payload is a struct; primitives never Satisfies them.
-            if (!isKernelOperatorSchema(schema))
-                return false;
-
-            const String& name = schema->getName();
-            if (name == "Add" || name == "Sub" || name == "Mul" || name == "Div" || name == "Neg")
-                return type->isNumeric();
-            if (name == "Mod" || name == "BitOp")
-                return type->isInteger();
-            if (name == "Equals")
-                return type->isNumeric() || type->isBool() || type->isString();
-            if (name == "Compare")
-                return type->isNumeric() || type->isString();
-            if (name == "Predicate")
-                return type->isBool();
-            if (name == "IndexOp" || name == "Enumerable")
-                return type->isArray();
-            return false;
-        }
     }
 
     const SemaTypeSchema::Method* SemaSatisfaction::findEffective(SemaTypeSchema* s, const String& name)
@@ -265,6 +245,6 @@ namespace eokas
             return schemaSatisfies(static_cast<SemaTypeSchema*>(type), schema);
         if (type->isStruct())
             return structSatisfies(static_cast<SemaTypeStruct*>(type), schema);
-        return builtinSatisfies(type, schema);
+        return type->satisfiesKernel(schema);
     }
 }

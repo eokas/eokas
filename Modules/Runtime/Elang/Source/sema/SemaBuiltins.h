@@ -26,6 +26,10 @@ namespace eokas
         // Schema type objects stay owned by that module.
         bool bindFromKernel(SemaModule* kernel, String& error);
 
+        // Compiler-provided Heap factory/release. Called only when creating
+        // the eokas.kernel SemaModule; writes make/drop into that module's exports.
+        void installKernelHeapExports(SemaModule* kernel);
+
         // Injects builtin type names into the given module root scope.
         void inject(SemaModule* module);
 

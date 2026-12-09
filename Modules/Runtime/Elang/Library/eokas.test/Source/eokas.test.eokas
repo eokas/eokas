@@ -1,0 +1,201 @@
+module eokas.test {
+    import eokas.io.console;
+
+    export proc SuiteFn() -> void;
+
+    struct CaseState {
+        var name: String = "";
+        var active: Bool = false;
+        var failed: Bool = false;
+        var skipped: Bool = false;
+        var checks: I32 = 0;
+        var fails: I32 = 0;
+    }
+
+    var gPrefix: String = "";
+    var gFilter: String = "";
+    var gCurrent: CaseState = CaseState { };
+    var gMessages: Array<String> = Array<String>{ };
+    var gMatched: I32 = 0;
+    var gPassed: I32 = 0;
+    var gFailed: I32 = 0;
+    var gSkipped: I32 = 0;
+
+    func join2(val a: String, val b: String) -> String {
+        return a.concat(b);
+    }
+
+    func join3(val a: String, val b: String, val c: String) -> String {
+        return a.concat(b).concat(c);
+    }
+
+    func nameHasFilter(val full: String, val filter: String) -> Bool {
+        if (filter.count() == 0) {
+            return true;
+        }
+        val fcount = filter.count();
+        val n = full.count() - fcount;
+        if (n < 0) {
+            return false;
+        }
+        var i: I32 = 0;
+        while (i <= n) {
+            if (full.slice(i, fcount) == filter) {
+                return true;
+            }
+            i = i + 1;
+        }
+        return false;
+    }
+
+    func caseName(val leaf: String) -> String {
+        if (gPrefix.count() == 0) {
+            return leaf;
+        }
+        return join3(gPrefix, "/", leaf);
+    }
+
+    func recordFail(val msg: String) -> void {
+        if (!gCurrent.active) {
+            writeLine(join2("eokas.test: assertion outside test: ", msg));
+            gFailed = gFailed + 1;
+            return;
+        }
+        gCurrent.failed = true;
+        gCurrent.fails = gCurrent.fails + 1;
+        gMessages.push(msg);
+    }
+
+    func recordPass() -> void {
+        if (!gCurrent.active) {
+            return;
+        }
+        gCurrent.checks = gCurrent.checks + 1;
+    }
+
+    export struct Expect<T> {
+        var actual: T;
+
+        func toBe(val expected: T) -> Bool {
+            recordPass();
+            if (this.actual == expected) {
+                return true;
+            }
+            recordFail("expect.toBe failed");
+            return false;
+        }
+
+        func notToBe(val expected: T) -> Bool {
+            recordPass();
+            if (this.actual != expected) {
+                return true;
+            }
+            recordFail("expect.notToBe failed");
+            return false;
+        }
+    }
+
+    export func expect<T>(val actual: T) -> Expect<T> {
+        return Expect<T> { actual = actual };
+    }
+
+    export func assert(val cond: Bool, val msg: String) -> Bool {
+        recordPass();
+        if (cond) {
+            return true;
+        }
+        recordFail(join2("assert failed: ", msg));
+        return false;
+    }
+
+    export func fail(val msg: String) -> void {
+        recordFail(msg);
+    }
+
+    export func skip(val msg: String) -> void {
+        if (!gCurrent.active) {
+            writeLine(join2("eokas.test: skip outside test: ", msg));
+            return;
+        }
+        gCurrent.skipped = true;
+        if (msg.count() > 0) {
+            gMessages.push(join2("skipped: ", msg));
+        }
+    }
+
+    export func describe(val name: String, val body: SuiteFn) -> void {
+        val saved = gPrefix;
+        if (gPrefix.count() == 0) {
+            gPrefix = name;
+        } else {
+            gPrefix = join3(gPrefix, "/", name);
+        }
+        body();
+        gPrefix = saved;
+    }
+
+    export func test(val name: String, val body: SuiteFn) -> void {
+        val full = caseName(name);
+        if (!nameHasFilter(full, gFilter)) {
+            return;
+        }
+        gMatched = gMatched + 1;
+        gCurrent.name = full;
+        gCurrent.active = true;
+        gCurrent.failed = false;
+        gCurrent.skipped = false;
+        gCurrent.checks = 0;
+        gCurrent.fails = 0;
+        gMessages.clear();
+        body();
+        gCurrent.active = false;
+        if (gCurrent.skipped) {
+            gSkipped = gSkipped + 1;
+            writeLine(join3("  ", full, " ... skipped"));
+        } else {
+            if (gCurrent.failed) {
+                gFailed = gFailed + 1;
+                writeLine(join3("  ", full, " ... failed"));
+            } else {
+                gPassed = gPassed + 1;
+                writeLine(join3("  ", full, " ... ok"));
+            }
+        }
+        var i: I32 = 0;
+        while (i < gMessages.count()) {
+            writeLine(join2("    ", gMessages[i]));
+            i = i + 1;
+        }
+        gMessages.clear();
+    }
+
+    export func suite(val args: Array<String>, val body: SuiteFn) -> I32 {
+        gFilter = "";
+        if (args.count() > 0) {
+            gFilter = args[0];
+        }
+        gPrefix = "";
+        gMatched = 0;
+        gPassed = 0;
+        gFailed = 0;
+        gSkipped = 0;
+        gCurrent = CaseState { };
+        gMessages.clear();
+        writeLine("eokas.test");
+        body();
+        if (gFilter.count() > 0 && gMatched == 0) {
+            writeLine(join2("unknown unit case: ", gFilter));
+            return 2;
+        }
+        val summary = join2("eokas.test: ", gFailed.toString());
+        val summary2 = join2(summary, " failed, ");
+        val summary3 = join2(summary2, gSkipped.toString());
+        val summary4 = join2(summary3, " skipped, ");
+        val summary5 = join2(summary4, gPassed.toString());
+        writeLine(join2(summary5, " passed"));
+        if (gFailed == 0) {
+            return 0;
+        }
+        return 1;
+    }
+};

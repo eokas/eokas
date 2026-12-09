@@ -229,7 +229,6 @@ namespace eokas
             const String& name = pf.second;
             SemaFunc* func = this->analyzeFuncSignature(fd, name, module->getRoot());
             this->applyEntryFunction(func);
-            this->markKernelIntrinsic(func);
             funcByNode[fd] = func;
 
             auto* sym = module->getRoot()->getValue(name, false);
@@ -671,15 +670,5 @@ namespace eokas
 
         module->diagnostics().error(func->name,
             "entry function must be 'func main(val args: Array<String>) -> I32'.");
-    }
-
-    void SemaAnalyzer::markKernelIntrinsic(SemaFunc* func)
-    {
-        if (func == nullptr || module == nullptr)
-            return;
-        if (module->getName() != "eokas.kernel")
-            return;
-        if (func->name == "make" || func->name == "drop")
-            func->isIntrinsic = true;
     }
 }

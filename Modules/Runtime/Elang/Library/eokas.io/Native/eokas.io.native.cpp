@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cerrno>
+#include <iostream>
 #include <map>
 #include <string>
 #include <vector>
@@ -13,10 +14,12 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <Windows.h>
+#include <conio.h>
 #include <direct.h>
 #include <io.h>
 #else
 #include <dirent.h>
+#include <termios.h>
 #include <unistd.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -66,6 +69,171 @@ namespace {
         uln.LowPart = ft->dwLowDateTime;
         uln.HighPart = ft->dwHighDateTime;
         *out = (int64_t)((uln.QuadPart - 116444736000000000ULL) / 10000000ULL);
+    }
+#else
+    uint32_t consoleExtended(uint32_t scan) {
+        return 0xE000u | scan;
+    }
+
+    uint32_t mapPosixEscape(const unsigned char* seq, int len) {
+        if (seq == nullptr || len <= 0)
+            return 0;
+
+        if (seq[0] == 'O' && len >= 2) {
+            switch (seq[1]) {
+                case 'P': return consoleExtended(0x3B);
+                case 'Q': return consoleExtended(0x3C);
+                case 'R': return consoleExtended(0x3D);
+                case 'S': return consoleExtended(0x3E);
+                case 'H': return consoleExtended(0x47);
+                case 'F': return consoleExtended(0x4F);
+                default: return 0;
+            }
+        }
+
+        if (seq[0] != '[')
+            return 0;
+
+        if (len == 2) {
+            switch (seq[1]) {
+                case 'A': return consoleExtended(0x48);
+                case 'B': return consoleExtended(0x50);
+                case 'C': return consoleExtended(0x4D);
+                case 'D': return consoleExtended(0x4B);
+                case 'H': return consoleExtended(0x47);
+                case 'F': return consoleExtended(0x4F);
+                default: break;
+            }
+        }
+
+        int num = 0;
+        bool gotNum = false;
+        bool inModifier = false;
+        unsigned char last = 0;
+        for (int i = 1; i < len; i++) {
+            if (seq[i] == ';') {
+                inModifier = true;
+                continue;
+            }
+            if (seq[i] >= '0' && seq[i] <= '9') {
+                if (!inModifier) {
+                    num = num * 10 + (seq[i] - '0');
+                    gotNum = true;
+                }
+            } else {
+                last = seq[i];
+            }
+        }
+
+        if (last == '~' && gotNum) {
+            switch (num) {
+                case 1: return consoleExtended(0x47);
+                case 2: return consoleExtended(0x52);
+                case 3: return consoleExtended(0x53);
+                case 4: return consoleExtended(0x4F);
+                case 5: return consoleExtended(0x49);
+                case 6: return consoleExtended(0x51);
+                case 11: return consoleExtended(0x3B);
+                case 12: return consoleExtended(0x3C);
+                case 13: return consoleExtended(0x3D);
+                case 14: return consoleExtended(0x3E);
+                case 15: return consoleExtended(0x3F);
+                case 17: return consoleExtended(0x40);
+                case 18: return consoleExtended(0x41);
+                case 19: return consoleExtended(0x42);
+                case 20: return consoleExtended(0x43);
+                case 21: return consoleExtended(0x44);
+                case 23: return consoleExtended(0x85);
+                case 24: return consoleExtended(0x86);
+                default: return 0;
+            }
+        }
+
+        if (last >= 'A' && last <= 'Z') {
+            switch (last) {
+                case 'A': return consoleExtended(0x48);
+                case 'B': return consoleExtended(0x50);
+                case 'C': return consoleExtended(0x4D);
+                case 'D': return consoleExtended(0x4B);
+                case 'H': return consoleExtended(0x47);
+                case 'F': return consoleExtended(0x4F);
+                default: break;
+            }
+        }
+        return 0;
+    }
+
+    uint32_t posixReadKey() {
+        const int fd = STDIN_FILENO;
+        auto readByte = [fd](unsigned char* out) -> ssize_t {
+            return read(fd, out, 1);
+        };
+
+        if (!isatty(fd)) {
+            unsigned char ch = 0;
+            ssize_t n = readByte(&ch);
+            if (n <= 0)
+                return 0;
+            return (uint32_t)ch;
+        }
+
+        termios oldt;
+        if (tcgetattr(fd, &oldt) != 0) {
+            unsigned char ch = 0;
+            ssize_t n = readByte(&ch);
+            if (n <= 0)
+                return 0;
+            return (uint32_t)ch;
+        }
+
+        termios raw = oldt;
+        raw.c_lflag &= ~(ICANON | ECHO);
+        raw.c_cc[VMIN] = 1;
+        raw.c_cc[VTIME] = 0;
+        if (tcsetattr(fd, TCSANOW, &raw) != 0)
+            return 0;
+
+        unsigned char ch = 0;
+        ssize_t n = readByte(&ch);
+        if (n <= 0) {
+            tcsetattr(fd, TCSANOW, &oldt);
+            return 0;
+        }
+
+        if (ch != 0x1B) {
+            tcsetattr(fd, TCSANOW, &oldt);
+            return (uint32_t)ch;
+        }
+
+        termios timed = raw;
+        timed.c_cc[VMIN] = 0;
+        timed.c_cc[VTIME] = 1;
+        tcsetattr(fd, TCSANOW, &timed);
+
+        unsigned char seq[8] = { 0 };
+        int len = 0;
+        unsigned char next = 0;
+        if (readByte(&next) > 0) {
+            seq[len++] = next;
+            if (next == 'O') {
+                if (readByte(&next) > 0 && len < 8)
+                    seq[len++] = next;
+            } else if (next == '[') {
+                while (len < 8) {
+                    if (readByte(&next) <= 0)
+                        break;
+                    seq[len++] = next;
+                    if (next >= 0x40 && next <= 0x7E)
+                        break;
+                }
+            }
+        }
+
+        tcsetattr(fd, TCSANOW, &oldt);
+        if (len == 0)
+            return 27;
+        uint32_t mapped = mapPosixEscape(seq, len);
+        return mapped != 0 ? mapped : 27;
     }
 #endif
 }
@@ -532,6 +700,48 @@ int32_t ioProcessRunFile(const char* file, const char* cmdline) {
     if (WIFEXITED(status))
         return WEXITSTATUS(status);
     return -1;
+#endif
+}
+
+void ioConsoleWrite(const char* str) {
+    if (str == nullptr)
+        str = "";
+    fputs(str, stdout);
+    fflush(stdout);
+}
+
+void ioConsoleWriteLine(const char* str) {
+    if (str == nullptr)
+        str = "";
+    fputs(str, stdout);
+    fputc('\n', stdout);
+    fflush(stdout);
+}
+
+const char* ioConsoleReadLine() {
+    std::string line;
+    if (!std::getline(std::cin, line))
+        return intern("");
+    if (!line.empty() && line.back() == '\r')
+        line.pop_back();
+    return intern(line);
+}
+
+uint32_t ioConsoleReadKey() {
+#ifdef _WIN32
+    int c = _getch();
+    if (c == EOF)
+        return 0;
+    unsigned int first = (unsigned int)(c & 0xFF);
+    if (first == 0 || first == 0xE0) {
+        int s = _getch();
+        if (s == EOF)
+            return 0;
+        return 0xE000u | (uint32_t)(s & 0xFF);
+    }
+    return (uint32_t)first;
+#else
+    return posixReadKey();
 #endif
 }
 

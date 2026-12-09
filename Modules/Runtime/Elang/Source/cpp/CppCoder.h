@@ -66,6 +66,7 @@ namespace eokas
         // ---- helpers ----
         String genFuncSignature(const String& name, AstNodeFuncDef* fn);
         bool genFuncBody(AstNodeFuncDef* fn);
+        String genLiteralChar(u8_t c);
         String genLiteralString(const String& raw);
         void line(const String& s);
         void raw(const String& s);

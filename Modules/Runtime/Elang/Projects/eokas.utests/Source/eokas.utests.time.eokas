@@ -1,0 +1,135 @@
+module eokas.utests.time {
+    import eokas.test;
+    import eokas.base.time;
+
+    func almostEq64(val a: F64, val b: F64) -> Bool {
+        val d = a - b;
+        val x = d < 0.0 ? (0.0 - d) : d;
+        return x <= 0.000001;
+    }
+
+    export func runTime() -> void {
+        describe("time", func() -> void {
+            test("span constants and factories", func() -> void {
+                expect(US_COUNT_PER_MS == 1000).toBe(true);
+                expect(US_COUNT_PER_SECOND == 1000000).toBe(true);
+                expect(US_COUNT_PER_MINUTE == 60000000).toBe(true);
+                expect(US_COUNT_PER_HOUR == 3600000000).toBe(true);
+                expect(US_COUNT_PER_DAY == 86400000000).toBe(true);
+                expect(timeSpanMaxValue().equals(TIME_SPAN_MAX)).toBe(true);
+                expect(timeSpanMinValue().equals(TIME_SPAN_MIN)).toBe(true);
+                var span = timeSpanFromMicroseconds(1000);
+                expect(span.equals(TimeSpan { usecs = 1000 })).toBe(true);
+                var of = timeSpanOf(1, 2, 3, 4, 5, 6);
+                expect(of.usecs == US_COUNT_PER_DAY + US_COUNT_PER_HOUR * 2 + US_COUNT_PER_MINUTE * 3 + US_COUNT_PER_SECOND * 4 + US_COUNT_PER_MS * 5 + 6).toBe(true);
+            });
+
+            test("span add sub equals compare", func() -> void {
+                var a = timeSpanFromMicroseconds(10);
+                var b = timeSpanFromMicroseconds(3);
+                expect(a.add(b).equals(timeSpanFromMicroseconds(13))).toBe(true);
+                expect(a.sub(b).equals(timeSpanFromMicroseconds(7))).toBe(true);
+                expect(a.equals(a)).toBe(true);
+                expect(a.equals(b)).toBe(false);
+                expect(a.compare(b) == 1).toBe(true);
+                expect(b.compare(a) == (0 - 1)).toBe(true);
+                expect(a.compare(a) == 0).toBe(true);
+            });
+
+            test("span parts totals and exact", func() -> void {
+                var span = timeSpanOf(1, 2, 3, 4, 5, 6);
+                expect(span.dayPart() == 1).toBe(true);
+                expect(span.hourPart() == 2).toBe(true);
+                expect(span.minutePart() == 3).toBe(true);
+                expect(span.secondPart() == 4).toBe(true);
+                expect(span.millisecondPart() == 5).toBe(true);
+                expect(span.microsecondPart() == 6).toBe(true);
+                expect(timeSpanFromMicroseconds(US_COUNT_PER_DAY).totalDays() == 1).toBe(true);
+                expect(timeSpanFromMicroseconds(US_COUNT_PER_DAY + 1).totalDays() == 2).toBe(true);
+                expect(timeSpanFromMicroseconds(US_COUNT_PER_HOUR).totalHours() == 1).toBe(true);
+                expect(timeSpanFromMicroseconds(US_COUNT_PER_HOUR + 1).totalHours() == 2).toBe(true);
+                expect(timeSpanFromMicroseconds(US_COUNT_PER_MINUTE).totalMinutes() == 1).toBe(true);
+                expect(timeSpanFromMicroseconds(US_COUNT_PER_MINUTE + 1).totalMinutes() == 2).toBe(true);
+                expect(timeSpanFromMicroseconds(US_COUNT_PER_SECOND).totalSeconds() == 1).toBe(true);
+                expect(timeSpanFromMicroseconds(US_COUNT_PER_SECOND + 1).totalSeconds() == 2).toBe(true);
+                expect(timeSpanFromMicroseconds(US_COUNT_PER_MS).totalMilliseconds() == 1).toBe(true);
+                expect(timeSpanFromMicroseconds(US_COUNT_PER_MS + 1).totalMilliseconds() == 2).toBe(true);
+                expect(almostEq64(timeSpanFromMicroseconds(US_COUNT_PER_DAY).exactDays(), 1.0)).toBe(true);
+                expect(almostEq64(timeSpanFromMicroseconds(US_COUNT_PER_HOUR).exactHours(), 1.0)).toBe(true);
+                expect(almostEq64(timeSpanFromMicroseconds(US_COUNT_PER_MINUTE).exactMinutes(), 1.0)).toBe(true);
+                expect(almostEq64(timeSpanFromMicroseconds(US_COUNT_PER_SECOND).exactSeconds(), 1.0)).toBe(true);
+                expect(almostEq64(timeSpanFromMicroseconds(US_COUNT_PER_MS).exactMilliseconds(), 1.0)).toBe(true);
+            });
+
+            test("point epoch civil fields", func() -> void {
+                var point = timePointFromTimestamp(0);
+                expect(point.timestamp() == 0).toBe(true);
+                expect(point.year() == 1970).toBe(true);
+                expect(point.month() == 1).toBe(true);
+                expect(point.date() == 1).toBe(true);
+                expect(point.hour() == 0).toBe(true);
+                expect(point.minute() == 0).toBe(true);
+                expect(point.second() == 0).toBe(true);
+                expect(point.dayOfWeek() == 4).toBe(true);
+                expect(point.dayOfYear() == 0).toBe(true);
+                expect(point.toString()).toBe("1970-01-01 00:00:00");
+                expect(point.equals(timePointFromTimestamp(0))).toBe(true);
+                expect(point.equals(timePointFromTimestamp(1))).toBe(false);
+                expect(point.compare(timePointFromTimestamp(1)) == (0 - 1)).toBe(true);
+                expect(timePointFromTimestamp(1).compare(point) == 1).toBe(true);
+                expect(point.compare(point) == 0).toBe(true);
+            });
+
+            test("point of leap year and formats", func() -> void {
+                var leap1900 = timePointOf(1900, 1, 1, 0, 0, 0);
+                expect(leap1900.isLeapYear()).toBe(true);
+                var notLeap = timePointOf(1971, 1, 1, 0, 0, 0);
+                expect(notLeap.isLeapYear()).toBe(false);
+                var y2000 = timePointOf(2000, 1, 1, 0, 0, 0);
+                expect(y2000.isLeapYear()).toBe(true);
+                var march = timePointOf(1970, 3, 1, 12, 30, 45);
+                expect(march.month() == 3).toBe(true);
+                expect(march.date() == 1).toBe(true);
+                expect(march.hour() == 12).toBe(true);
+                expect(march.minute() == 30).toBe(true);
+                expect(march.second() == 45).toBe(true);
+                var jan = timePointOf(1970, 1, 15, 7, 8, 9);
+                expect(jan.toStringWithFormat("YYYY")).toBe("1970");
+                expect(jan.toStringWithFormat("YYY")).toBe("970");
+                expect(jan.toStringWithFormat("YY")).toBe("70");
+                expect(jan.toStringWithFormat("Y")).toBe("1970");
+                expect(jan.toStringWithFormat("MM")).toBe("01");
+                expect(jan.toStringWithFormat("M")).toBe("1");
+                expect(jan.toStringWithFormat("DD")).toBe("15");
+                expect(jan.toStringWithFormat("D")).toBe("15");
+                expect(jan.toStringWithFormat("hh")).toBe("07");
+                expect(jan.toStringWithFormat("h")).toBe("7");
+                expect(jan.toStringWithFormat("mm")).toBe("08");
+                expect(jan.toStringWithFormat("m")).toBe("8");
+                expect(jan.toStringWithFormat("ss")).toBe("09");
+                expect(jan.toStringWithFormat("s")).toBe("9");
+            });
+
+            test("point add subtract delta now and negative unix", func() -> void {
+                var point = timePointFromTimestamp(0);
+                var shifted = point.addTimeSpan(timeSpanFromMicroseconds(1500000));
+                expect(shifted.timestamp() == 2).toBe(true);
+                var back = shifted.subtractTimeSpan(timeSpanFromMicroseconds(1500000));
+                expect(back.timestamp() == 0).toBe(true);
+                var later = timePointFromTimestamp(10);
+                expect(later.delta(point).equals(timeSpanFromMicroseconds(US_COUNT_PER_SECOND * 10))).toBe(true);
+                var now = timePointNow();
+                expect(now.year() >= 1970).toBe(true);
+                var before = timePointFromTimestamp(0 - 1);
+                expect(before.year() == 1969).toBe(true);
+                expect(before.month() == 12).toBe(true);
+                expect(before.date() == 31).toBe(true);
+                expect(before.hour() == 23).toBe(true);
+                expect(before.minute() == 59).toBe(true);
+                expect(before.second() == 59).toBe(true);
+                expect(before.dayOfWeek() >= 0).toBe(true);
+                expect(before.dayOfWeek() <= 6).toBe(true);
+            });
+        });
+    }
+};

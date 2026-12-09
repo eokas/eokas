@@ -260,11 +260,36 @@ module eokas.io.files {
         return fileListFolderNamesWhere(path, func(val name: String) -> Bool { return true; });
     }
 
-    func asciiLower(val c: U8) -> U8 {
-        if (c >= 65 && c <= 90) {
-            return c + 32;
+    func asciiLower(val c: Char) -> Char {
+        switch (c) {
+            case 'A': return 'a';
+            case 'B': return 'b';
+            case 'C': return 'c';
+            case 'D': return 'd';
+            case 'E': return 'e';
+            case 'F': return 'f';
+            case 'G': return 'g';
+            case 'H': return 'h';
+            case 'I': return 'i';
+            case 'J': return 'j';
+            case 'K': return 'k';
+            case 'L': return 'l';
+            case 'M': return 'm';
+            case 'N': return 'n';
+            case 'O': return 'o';
+            case 'P': return 'p';
+            case 'Q': return 'q';
+            case 'R': return 'r';
+            case 'S': return 's';
+            case 'T': return 't';
+            case 'U': return 'u';
+            case 'V': return 'v';
+            case 'W': return 'w';
+            case 'X': return 'x';
+            case 'Y': return 'y';
+            case 'Z': return 'z';
+            default: return c;
         }
-        return c;
     }
 
     func globMatchAt(val name: String, val ni: I32, val pat: String, val pi: I32) -> Bool {
@@ -273,8 +298,8 @@ module eokas.io.files {
         if (pi >= pn) {
             return ni >= nn;
         }
-        val pc = pat.at(pi);
-        if (pc == 42) {
+        val pc = pat.at(pi.toU32());
+        if (pc == '*') {
             var k = ni;
             while (k <= nn) {
                 if (globMatchAt(name, k, pat, pi + 1)) {
@@ -287,8 +312,8 @@ module eokas.io.files {
         if (ni >= nn) {
             return false;
         }
-        val nc = name.at(ni);
-        if (pc == 63) {
+        val nc = name.at(ni.toU32());
+        if (pc == '?') {
             return globMatchAt(name, ni + 1, pat, pi + 1);
         }
         if (asciiLower(pc) == asciiLower(nc)) {
@@ -326,8 +351,8 @@ module eokas.io.files {
         var i: I32 = 0;
         val n = path.count();
         while (i < n) {
-            val c = path.at(i);
-            if (c == 47 || c == 92) {
+            val c = path.at(i.toU32());
+            if (c == '/' || c == '\\') {
                 last = i;
             }
             i = i + 1;
@@ -361,7 +386,7 @@ module eokas.io.files {
         var i: I32 = 0;
         val n = name.count();
         while (i < n) {
-            if (name.at(i) == 46) {
+            if (name.at(i.toU32()) == '.') {
                 dot = i;
             }
             i = i + 1;
@@ -378,7 +403,7 @@ module eokas.io.files {
         var i: I32 = 0;
         val n = name.count();
         while (i < n) {
-            if (name.at(i) == 46) {
+            if (name.at(i.toU32()) == '.') {
                 dot = i;
             }
             i = i + 1;
@@ -392,8 +417,8 @@ module eokas.io.files {
     export func fileCombinePath(val path1: String, val path2: String) -> String {
         if (path1.count() == 0) { return path2; }
         if (path2.count() == 0) { return path1; }
-        val end = path1.at(path1.count() - 1);
-        if (end == 47 || end == 92) {
+        val end = path1.at((path1.count() - 1).toU32());
+        if (end == '/' || end == '\\') {
             return path1.concat(path2);
         }
         return path1.concat("/").concat(path2);

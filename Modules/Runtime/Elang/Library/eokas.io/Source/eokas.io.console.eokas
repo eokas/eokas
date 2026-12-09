@@ -1,0 +1,19 @@
+module eokas.io.console {
+    import eokas.io.native;
+
+    export func write(val str: String) -> void {
+        ioConsoleWrite(str);
+    }
+
+    export func writeLine(val str: String) -> void {
+        ioConsoleWriteLine(str);
+    }
+
+    export func readLine() -> String {
+        return ioConsoleReadLine();
+    }
+
+    export func readKey() -> U32 {
+        return ioConsoleReadKey();
+    }
+};

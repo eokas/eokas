@@ -1,0 +1,580 @@
+#include "SemaTypeBuiltin.h"
+#include "SemaSatisfaction.h"
+#include "SemaModule.h"
+#include "SemaBuiltins.h"
+#include "SemaExpr.h"
+
+namespace eokas
+{
+    namespace
+    {
+        bool isKernelSchema(SemaTypeSchema* schema)
+        {
+            if (schema == nullptr)
+                return false;
+            return schema->isKernel || (schema->origin != nullptr && schema->origin->isKernel);
+        }
+
+        bool toStarExceptSelf(const SemaType* self, const String& schemaName)
+        {
+            static const char* kPairs[][2] = {
+                {"ToI8", "I8"}, {"ToI16", "I16"}, {"ToI32", "I32"}, {"ToI64", "I64"},
+                {"ToU8", "U8"}, {"ToU16", "U16"}, {"ToU32", "U32"}, {"ToU64", "U64"},
+            };
+            for (auto& pair : kPairs)
+            {
+                if (schemaName == pair[0])
+                    return self->getName() != pair[1];
+            }
+            return false;
+        }
+
+        SemaType* lookupToStar(const SemaType* self, const String& key, SemaTypeOpsContext& ctx)
+        {
+            static const char* kToSchema[] = {
+                "ToI8", "ToI16", "ToI32", "ToI64", "ToU8", "ToU16", "ToU32", "ToU64",
+                "ToF32", "ToF64", "ToBool", "ToString",
+            };
+            if (ctx.builtins == nullptr)
+                return nullptr;
+            for (const char* name : kToSchema)
+            {
+                SemaTypeSchema* sc = ctx.builtins->getSchema(name);
+                if (sc == nullptr)
+                    continue;
+                const SemaTypeSchema::Method* m = SemaSatisfaction::findEffective(sc, key);
+                if (m == nullptr || m->type == nullptr)
+                    continue;
+                if (!self->satisfiesKernel(sc))
+                    continue;
+                return m->type;
+            }
+            return nullptr;
+        }
+
+        bool isIntLiteral(SemaExpr* expr)
+        {
+            return expr != nullptr && expr->kind == SemaExprKind::LITERAL_INT;
+        }
+
+        bool isFloatLiteral(SemaExpr* expr)
+        {
+            return expr != nullptr && expr->kind == SemaExprKind::LITERAL_FLOAT;
+        }
+
+        bool isNumericLiteral(SemaExpr* expr)
+        {
+            return isIntLiteral(expr) || isFloatLiteral(expr);
+        }
+
+        SemaType* numericCombineWiden(SemaTypeOpsContext& ctx, SemaExpr* l, SemaExpr* r)
+        {
+            SemaType* lt = l->type;
+            SemaType* rt = r->type;
+            if (lt == nullptr || rt == nullptr)
+                return nullptr;
+            if (!lt->isNumeric() || !rt->isNumeric())
+                return nullptr;
+
+            bool ll = isNumericLiteral(l);
+            bool rl = isNumericLiteral(r);
+            if (ll && rl)
+            {
+                bool anyFloat = (l->kind == SemaExprKind::LITERAL_FLOAT) || (r->kind == SemaExprKind::LITERAL_FLOAT);
+                return anyFloat ? (SemaType*) ctx.registry->typeF64() : (SemaType*) ctx.registry->typeI32();
+            }
+            if (ll && !rl)
+                return rt;
+            if (!ll && rl)
+                return lt;
+            return SemaTypeRegistry::commonNumericType(lt, rt);
+        }
+
+        SemaType* numericCombineExactInteger(SemaTypeOpsContext& ctx, SemaExpr* l, SemaExpr* r)
+        {
+            SemaType* lt = l->type;
+            SemaType* rt = r->type;
+            if (lt == nullptr || rt == nullptr)
+                return nullptr;
+            if (!lt->isInteger() || !rt->isInteger())
+                return nullptr;
+
+            if (isIntLiteral(l) && isIntLiteral(r))
+                return ctx.registry->typeI32();
+            if (isIntLiteral(l) && !isIntLiteral(r))
+                return rt;
+            if (!isIntLiteral(l) && isIntLiteral(r))
+                return lt;
+            return SemaTypeRegistry::equals(lt, rt) ? lt : nullptr;
+        }
+
+        SemaType* checkEquality(SemaExpr* l, SemaExpr* r, SemaTypeOpsContext& ctx)
+        {
+            if (!ctx.mutuallyCastable(l, r))
+                ctx.diagnostics().error("operator", "cannot compare '%s' with '%s'.",
+                    SemaTypeRegistry::describe(l->type).cstr(),
+                    SemaTypeRegistry::describe(r->type).cstr());
+            return ctx.registry->typeBool();
+        }
+
+        SemaType* checkOrdering(SemaExpr* l, SemaExpr* r, SemaTypeOpsContext& ctx)
+        {
+            if (!ctx.mutuallyCastable(l, r))
+                ctx.diagnostics().error("operator", "cannot order '%s' with '%s'.",
+                    SemaTypeRegistry::describe(l->type).cstr(),
+                    SemaTypeRegistry::describe(r->type).cstr());
+            return ctx.registry->typeBool();
+        }
+    }
+
+    SemaTypeHandle* SemaNewHandle(SemaModule* module, SemaTypeKind kind, SemaType* element)
+    {
+        if (module == nullptr)
+            return nullptr;
+        switch (kind)
+        {
+            case SemaTypeKind::ARRAY:
+                return module->newType<SemaTypeArray>(element);
+            case SemaTypeKind::HEAP:
+                return module->newType<SemaTypeHeap>(element);
+            case SemaTypeKind::REF:
+                return module->newType<SemaTypeRef>(element);
+            default:
+                return module->newType<SemaTypeHandle>(kind, "Handle", element);
+        }
+    }
+
+    /*
+    ============================================================================
+    ==== integer
+    ============================================================================
+    */
+    SemaType* SemaTypeInteger::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
+    {
+        if (SemaType* to = lookupToStar(this, name, ctx))
+            return to;
+        if (name == "format")
+            return ctx.makeFuncType(ctx.registry->typeString(), {ctx.registry->typeI32()});
+        if (name == "toChar")
+            return ctx.makeFuncType(ctx.registry->typeString(), {});
+        if (name == "bitsToF32")
+            return ctx.makeFuncType(ctx.registry->typeF32(), {});
+        if (name == "bitsToF64")
+            return ctx.makeFuncType(ctx.registry->typeF64(), {});
+        return nullptr;
+    }
+
+    bool SemaTypeInteger::satisfiesKernel(SemaTypeSchema* schema) const
+    {
+        if (!isKernelSchema(schema))
+            return false;
+        const String& name = schema->getName();
+        if (name == "ToString" || name == "ToBool" || name == "ToF32" || name == "ToF64")
+            return true;
+        if (toStarExceptSelf(this, name))
+            return true;
+        if (name == "Add" || name == "Sub" || name == "Mul" || name == "Div" || name == "Neg")
+            return true;
+        if (name == "Mod" || name == "BitOp")
+            return true;
+        if (name == "Equals" || name == "Compare")
+            return true;
+        return false;
+    }
+
+    SemaType* SemaTypeInteger::checkBinary(AstBinaryOper op, SemaExpr* lhs, SemaExpr* rhs,
+        SemaExprBinary* out, SemaTypeOpsContext& ctx) const
+    {
+        (void) out;
+        switch (op)
+        {
+            case AstBinaryOper::ADD:
+            case AstBinaryOper::SUB:
+            case AstBinaryOper::MUL:
+            case AstBinaryOper::DIV:
+            {
+                SemaType* t = numericCombineWiden(ctx, lhs, rhs);
+                if (t == nullptr)
+                {
+                    ctx.diagnostics().error("operator", "arithmetic operands have incompatible types '%s' and '%s'.",
+                        SemaTypeRegistry::describe(lhs->type).cstr(),
+                        SemaTypeRegistry::describe(rhs->type).cstr());
+                    return ctx.registry->typeError();
+                }
+                return t;
+            }
+            case AstBinaryOper::MOD:
+            {
+                SemaType* t = numericCombineExactInteger(ctx, lhs, rhs);
+                if (t == nullptr || !t->isInteger())
+                {
+                    ctx.diagnostics().error("operator", "'%%' requires matching integer operands.");
+                    return ctx.registry->typeError();
+                }
+                return t;
+            }
+            case AstBinaryOper::EQ:
+            case AstBinaryOper::NE:
+                return checkEquality(lhs, rhs, ctx);
+            case AstBinaryOper::LT:
+            case AstBinaryOper::GT:
+            case AstBinaryOper::LE:
+            case AstBinaryOper::GE:
+                return checkOrdering(lhs, rhs, ctx);
+            case AstBinaryOper::BIT_AND:
+            case AstBinaryOper::BIT_OR:
+            case AstBinaryOper::BIT_XOR:
+            {
+                SemaType* t = numericCombineExactInteger(ctx, lhs, rhs);
+                if (t == nullptr || !t->isInteger())
+                {
+                    ctx.diagnostics().error("operator", "bitwise operands must be matching integers.");
+                    return ctx.registry->typeError();
+                }
+                return t;
+            }
+            case AstBinaryOper::SHIFT_L:
+            case AstBinaryOper::SHIFT_R:
+            {
+                SemaType* t = numericCombineExactInteger(ctx, lhs, rhs);
+                if (t == nullptr)
+                {
+                    ctx.diagnostics().error("operator", "shift operands must be matching integers.");
+                    return ctx.registry->typeError();
+                }
+                return t;
+            }
+            default:
+                return SemaType::checkBinary(op, lhs, rhs, out, ctx);
+        }
+    }
+
+    SemaType* SemaTypeInteger::checkUnary(AstUnaryOper op, SemaExpr* operand,
+        SemaExprUnary* out, SemaTypeOpsContext& ctx) const
+    {
+        (void) ctx;
+        (void) out;
+        switch (op)
+        {
+            case AstUnaryOper::POS:
+            case AstUnaryOper::NEG:
+            case AstUnaryOper::FLIP:
+                return operand->type;
+            default:
+                return nullptr;
+        }
+    }
+
+    /*
+    ============================================================================
+    ==== float
+    ============================================================================
+    */
+    SemaType* SemaTypeFloat::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
+    {
+        if (SemaType* to = lookupToStar(this, name, ctx))
+            return to;
+        if (name == "toBits")
+        {
+            if (prim == SemaPrimitiveKind::PRIM_F32)
+                return ctx.makeFuncType(ctx.registry->typeU32(), {});
+            return ctx.makeFuncType(ctx.registry->typeU64(), {});
+        }
+        return nullptr;
+    }
+
+    bool SemaTypeFloat::satisfiesKernel(SemaTypeSchema* schema) const
+    {
+        if (!isKernelSchema(schema))
+            return false;
+        const String& name = schema->getName();
+        if (name == "ToString")
+            return true;
+        if (name == "ToF32")
+            return getName() == "F64";
+        if (name == "ToF64")
+            return getName() == "F32";
+        if (toStarExceptSelf(this, name))
+            return true;
+        if (name == "Add" || name == "Sub" || name == "Mul" || name == "Div" || name == "Neg")
+            return true;
+        if (name == "Equals" || name == "Compare")
+            return true;
+        return false;
+    }
+
+    SemaType* SemaTypeFloat::checkBinary(AstBinaryOper op, SemaExpr* lhs, SemaExpr* rhs,
+        SemaExprBinary* out, SemaTypeOpsContext& ctx) const
+    {
+        switch (op)
+        {
+            case AstBinaryOper::ADD:
+            case AstBinaryOper::SUB:
+            case AstBinaryOper::MUL:
+            case AstBinaryOper::DIV:
+            {
+                SemaType* t = numericCombineWiden(ctx, lhs, rhs);
+                if (t == nullptr)
+                {
+                    ctx.diagnostics().error("operator", "arithmetic operands have incompatible types '%s' and '%s'.",
+                        SemaTypeRegistry::describe(lhs->type).cstr(),
+                        SemaTypeRegistry::describe(rhs->type).cstr());
+                    return ctx.registry->typeError();
+                }
+                return t;
+            }
+            case AstBinaryOper::EQ:
+            case AstBinaryOper::NE:
+                return checkEquality(lhs, rhs, ctx);
+            case AstBinaryOper::LT:
+            case AstBinaryOper::GT:
+            case AstBinaryOper::LE:
+            case AstBinaryOper::GE:
+                return checkOrdering(lhs, rhs, ctx);
+            default:
+                return SemaType::checkBinary(op, lhs, rhs, out, ctx);
+        }
+    }
+
+    SemaType* SemaTypeFloat::checkUnary(AstUnaryOper op, SemaExpr* operand,
+        SemaExprUnary* out, SemaTypeOpsContext& ctx) const
+    {
+        (void) ctx;
+        (void) out;
+        switch (op)
+        {
+            case AstUnaryOper::POS:
+            case AstUnaryOper::NEG:
+                return operand->type;
+            default:
+                return nullptr;
+        }
+    }
+
+    /*
+    ============================================================================
+    ==== bool
+    ============================================================================
+    */
+    SemaType* SemaTypeBool::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
+    {
+        return lookupToStar(this, name, ctx);
+    }
+
+    bool SemaTypeBool::satisfiesKernel(SemaTypeSchema* schema) const
+    {
+        if (!isKernelSchema(schema))
+            return false;
+        const String& name = schema->getName();
+        if (name == "ToString")
+            return true;
+        if (toStarExceptSelf(this, name))
+            return true;
+        if (name == "Equals" || name == "Predicate")
+            return true;
+        return false;
+    }
+
+    SemaType* SemaTypeBool::checkBinary(AstBinaryOper op, SemaExpr* lhs, SemaExpr* rhs,
+        SemaExprBinary* out, SemaTypeOpsContext& ctx) const
+    {
+        switch (op)
+        {
+            case AstBinaryOper::AND:
+            case AstBinaryOper::OR:
+                if (!lhs->type->isBool() || !rhs->type->isBool())
+                    ctx.diagnostics().error("operator", "logical operands must both be 'bool'.");
+                return ctx.registry->typeBool();
+            case AstBinaryOper::EQ:
+            case AstBinaryOper::NE:
+                return checkEquality(lhs, rhs, ctx);
+            default:
+                return SemaType::checkBinary(op, lhs, rhs, out, ctx);
+        }
+    }
+
+    SemaType* SemaTypeBool::checkUnary(AstUnaryOper op, SemaExpr* operand,
+        SemaExprUnary* out, SemaTypeOpsContext& ctx) const
+    {
+        (void) operand;
+        (void) out;
+        if (op == AstUnaryOper::NOT)
+            return ctx.registry->typeBool();
+        return nullptr;
+    }
+
+    /*
+    ============================================================================
+    ==== char
+    ============================================================================
+    */
+    SemaType* SemaTypeChar::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
+    {
+        if (SemaType* to = lookupToStar(this, name, ctx))
+            return to;
+        if (name == "toString")
+            return ctx.makeFuncType(ctx.registry->typeString(), {});
+        if (name == "inRange")
+            return ctx.makeFuncType(ctx.registry->typeBool(), {ctx.registry->typeChar(), ctx.registry->typeChar()});
+        if (name == "isAscii" || name == "isControl" || name == "isSpace"
+            || name == "isNumber" || name == "isUpper" || name == "isLower"
+            || name == "isPunct" || name == "isAlpha" || name == "isHex"
+            || name == "isAlphaNumber" || name == "isAlpha_" || name == "isAlphaNumber_")
+            return ctx.makeFuncType(ctx.registry->typeBool(), {});
+        return nullptr;
+    }
+
+    bool SemaTypeChar::satisfiesKernel(SemaTypeSchema* schema) const
+    {
+        if (!isKernelSchema(schema))
+            return false;
+        const String& name = schema->getName();
+        return name == "ToString" || name == "Equals" || name == "Compare";
+    }
+
+    SemaType* SemaTypeChar::checkBinary(AstBinaryOper op, SemaExpr* lhs, SemaExpr* rhs,
+        SemaExprBinary* out, SemaTypeOpsContext& ctx) const
+    {
+        switch (op)
+        {
+            case AstBinaryOper::EQ:
+            case AstBinaryOper::NE:
+                return checkEquality(lhs, rhs, ctx);
+            case AstBinaryOper::LT:
+            case AstBinaryOper::GT:
+            case AstBinaryOper::LE:
+            case AstBinaryOper::GE:
+                return checkOrdering(lhs, rhs, ctx);
+            default:
+                return SemaType::checkBinary(op, lhs, rhs, out, ctx);
+        }
+    }
+
+    /*
+    ============================================================================
+    ==== string
+    ============================================================================
+    */
+    SemaType* SemaTypeString::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
+    {
+        if (name == "count")
+            return ctx.makeFuncType(ctx.registry->typeI32(), {});
+        if (name == "at")
+            return ctx.makeFuncType(ctx.registry->typeChar(), {ctx.registry->typeU32()});
+        if (name == "concat")
+            return ctx.makeFuncType(ctx.registry->typeString(), {ctx.registry->typeString()});
+        if (name == "slice")
+            return ctx.makeFuncType(ctx.registry->typeString(), {ctx.registry->typeI32(), ctx.registry->typeI32()});
+        if (name == "replace")
+            return ctx.makeFuncType(ctx.registry->typeString(), {ctx.registry->typeString(), ctx.registry->typeString()});
+        if (name == "startsWith")
+            return ctx.makeFuncType(ctx.registry->typeBool(), {ctx.registry->typeString()});
+        return nullptr;
+    }
+
+    bool SemaTypeString::satisfiesKernel(SemaTypeSchema* schema) const
+    {
+        if (!isKernelSchema(schema))
+            return false;
+        const String& name = schema->getName();
+        return name == "Equals" || name == "Compare";
+    }
+
+    SemaType* SemaTypeString::checkBinary(AstBinaryOper op, SemaExpr* lhs, SemaExpr* rhs,
+        SemaExprBinary* out, SemaTypeOpsContext& ctx) const
+    {
+        switch (op)
+        {
+            case AstBinaryOper::EQ:
+            case AstBinaryOper::NE:
+                return checkEquality(lhs, rhs, ctx);
+            case AstBinaryOper::LT:
+            case AstBinaryOper::GT:
+            case AstBinaryOper::LE:
+            case AstBinaryOper::GE:
+                return checkOrdering(lhs, rhs, ctx);
+            default:
+                return SemaType::checkBinary(op, lhs, rhs, out, ctx);
+        }
+    }
+
+    /*
+    ============================================================================
+    ==== Array / Heap / Ref
+    ============================================================================
+    */
+    SemaType* SemaTypeArray::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
+    {
+        SemaType* elem = element;
+        if (name == "count")
+            return ctx.makeFuncType(ctx.registry->typeI32(), {});
+        if (name == "push")
+            return ctx.makeFuncType(ctx.registry->typeVoid(), {elem});
+        if (name == "pop")
+            return ctx.makeFuncType(elem, {});
+        if (name == "insert")
+            return ctx.makeFuncType(ctx.registry->typeVoid(), {ctx.registry->typeI32(), elem});
+        if (name == "remove")
+            return ctx.makeFuncType(ctx.registry->typeVoid(), {ctx.registry->typeI32()});
+        if (name == "clear")
+            return ctx.makeFuncType(ctx.registry->typeVoid(), {});
+        return nullptr;
+    }
+
+    bool SemaTypeArray::satisfiesKernel(SemaTypeSchema* schema) const
+    {
+        if (!isKernelSchema(schema))
+            return false;
+        const String& name = schema->getName();
+        return name == "IndexOp" || name == "Enumerable";
+    }
+
+    SemaType* SemaTypeArray::checkIndex(SemaExpr* index, SemaTypeOpsContext& ctx) const
+    {
+        if (index != nullptr && !ctx.couldCastExpr(index, ctx.registry->typeI32()))
+            ctx.diagnostics().error("[]", "array index must be of type 'I32', got '%s'.",
+                SemaTypeRegistry::describe(index->type).cstr());
+        return element;
+    }
+
+    SemaType* SemaTypeHeap::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
+    {
+        SemaType* elem = element;
+        SemaType* refT = ctx.makeHandle(SemaTypeKind::REF, elem);
+        if (name == "count")
+            return ctx.makeFuncType(ctx.registry->typeU64(), {});
+        if (name == "at")
+            return ctx.makeFuncType(refT, {ctx.registry->typeU64()});
+        if (name == "get")
+            return ctx.makeFuncType(elem, {ctx.registry->typeU64()});
+        if (name == "push")
+            return ctx.makeFuncType(ctx.registry->typeVoid(), {elem});
+        if (name == "pop")
+            return ctx.makeFuncType(elem, {});
+        if (name == "insert")
+            return ctx.makeFuncType(ctx.registry->typeVoid(), {ctx.registry->typeU64(), elem});
+        if (name == "remove")
+            return ctx.makeFuncType(ctx.registry->typeBool(), {ctx.registry->typeU64()});
+        if (name == "removeAll")
+        {
+            auto* pred = ctx.makeFuncType(ctx.registry->typeBool(), {elem});
+            pred->paramVariable.push_back(false);
+            return ctx.makeFuncType(ctx.registry->typeVoid(), {pred});
+        }
+        return nullptr;
+    }
+
+    SemaType* SemaTypeRef::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
+    {
+        SemaType* elem = element;
+        if (name == "get")
+            return ctx.makeFuncType(elem, {});
+        if (name == "set")
+            return ctx.makeFuncType(ctx.registry->typeVoid(), {elem});
+        if (name == "valid")
+            return ctx.makeFuncType(ctx.registry->typeBool(), {});
+        if (name == "reset")
+            return ctx.makeFuncType(ctx.registry->typeVoid(), {});
+        return nullptr;
+    }
+}

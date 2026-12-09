@@ -18,7 +18,7 @@ namespace eokas
         SYMBOL_DEF, SYMBOL_REF,
 
         EXPR_TRINARY, EXPR_BINARY, EXPR_UNARY,
-        LITERAL_INT, LITERAL_FLOAT, LITERAL_BOOL, LITERAL_STRING,
+        LITERAL_INT, LITERAL_FLOAT, LITERAL_BOOL, LITERAL_CHAR, LITERAL_STRING,
         ARRAY_VALUE,
         ARRAY_REF,
 		OBJECT_VALUE, OBJECT_REF,
@@ -91,6 +91,7 @@ namespace eokas
 	struct AstNodeLiteralInt;
 	struct AstNodeLiteralFloat;
 	struct AstNodeLiteralBool;
+	struct AstNodeLiteralChar;
 	struct AstNodeLiteralString;
 
 	struct AstNodeArrayValue;

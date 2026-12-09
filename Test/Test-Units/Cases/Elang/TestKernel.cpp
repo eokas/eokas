@@ -54,3 +54,24 @@ EOKAS_TEST_CASE(specKernelNotImplicit) {
         "};\n"));
     return 0;
 }
+
+EOKAS_TEST_CASE(specKernelInjectsMakeDrop) {
+    WithKernel run;
+    EOKAS_EXPECT(run.loadKernel());
+    EOKAS_EXPECT(run.kernel != nullptr);
+    EOKAS_EXPECT(run.kernel->exportedValues.find("make") != run.kernel->exportedValues.end());
+    EOKAS_EXPECT(run.kernel->exportedValues.find("drop") != run.kernel->exportedValues.end());
+    return 0;
+}
+
+EOKAS_TEST_CASE(specKernelDoesNotInjectIntoOtherModules) {
+    Analyze a;
+    EOKAS_EXPECT(a.load(
+        "module demo {\n"
+        "  func f() -> I32 { return 0; }\n"
+        "};\n"));
+    EOKAS_EXPECT(a.ok());
+    EOKAS_EXPECT(a.module->exportedValues.find("make") == a.module->exportedValues.end());
+    EOKAS_EXPECT(a.module->getRoot()->getValue("make", false) == nullptr);
+    return 0;
+}

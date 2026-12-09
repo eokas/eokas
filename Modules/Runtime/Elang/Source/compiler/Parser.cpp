@@ -496,7 +496,8 @@ namespace eokas {
 
 		AstNodeExpr* right = nullptr;
 		Token& token = this->token();
-		switch(token.type) {
+		const Token::TokenType startType = token.type;
+		switch(startType) {
 			case Token::INT_B:
 			case Token::INT_X:
 			case Token::INT_D:
@@ -504,6 +505,9 @@ namespace eokas {
 			break;
 			case Token::FLOAT:
 				right = this->parseLiteralFloat(p);
+			break;
+			case Token::CHAR:
+				right = this->parseLiteralChar(p);
 			break;
 			case Token::STRING:
 				right = this->parseLiteralString(p);
@@ -526,11 +530,24 @@ namespace eokas {
 			return nullptr;
 		}
 
-		return right;
+		if(right == nullptr)
+			return nullptr;
+		switch(startType) {
+			case Token::INT_B:
+			case Token::INT_X:
+			case Token::INT_D:
+			case Token::FLOAT:
+			case Token::CHAR:
+			case Token::STRING:
+			case Token::TRUE:
+			case Token::FALSE:
+				return this->parseExprSuffixes(p, right);
+			default:
+				return right;
+		}
 	}
 
-	AstNodeExpr* Parser::parseExprSuffixed(AstNode* p) {
-		AstNodeExpr* primary = this->parseExprPrimary(p);
+	AstNodeExpr* Parser::parseExprSuffixes(AstNode* p, AstNodeExpr* primary) {
 		if(primary == nullptr)
 			return nullptr;
 
@@ -557,6 +574,11 @@ namespace eokas {
 
 			primary = suffixed;
 		}
+	}
+
+	AstNodeExpr* Parser::parseExprSuffixed(AstNode* p) {
+		AstNodeExpr* primary = this->parseExprPrimary(p);
+		return this->parseExprSuffixes(p, primary);
 	}
 
 	AstNodeExpr* Parser::parseExprPrimary(AstNode* p) {
@@ -673,6 +695,33 @@ namespace eokas {
 		}
 		auto* node = factory->create<AstNodeLiteralBool>(p);
 		node->value = String::stringToValue<bool>(this->token().value);
+		this->nextToken();
+		return node;
+	}
+
+	AstNodeExpr* Parser::parseLiteralChar(AstNode* p) {
+		if(this->token().type != Token::CHAR) {
+			this->errorTokenUnexpected();
+			return nullptr;
+		}
+		const String& raw = this->token().value;
+		u8_t value = 0;
+		if(raw.length() == 4 && raw.at(0) == '\\' && raw.at(1) == 'x') {
+			const int hi = hexNibble(raw.at(2));
+			const int lo = hexNibble(raw.at(3));
+			if(hi < 0 || lo < 0) {
+				this->error("character literal must contain exactly one character.");
+				return nullptr;
+			}
+			value = static_cast<u8_t>((hi << 4) | lo);
+		} else if(raw.length() == 1) {
+			value = static_cast<u8_t>(static_cast<unsigned char>(raw.at(0)));
+		} else {
+			this->error("character literal must contain exactly one character.");
+			return nullptr;
+		}
+		auto* node = factory->create<AstNodeLiteralChar>(p);
+		node->value = value;
 		this->nextToken();
 		return node;
 	}

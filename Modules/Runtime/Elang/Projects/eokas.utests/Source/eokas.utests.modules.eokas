@@ -1,0 +1,22 @@
+module eokas.utests.modules {
+    import eokas.test;
+    import eokas.utests.support;
+
+    export func runModules() -> void {
+        describe("modules", func() -> void {
+            test("default import uses exported symbols without prefix", func() -> void {
+                expect(supportAnswer).toBe(42);
+                expect(supportTwice(3)).toBe(6);
+                var box = SupportBox { n = 8 };
+                expect(box.n).toBe(8);
+                var tag: SupportTag = SupportTag.Two;
+                var n: I32 = 0;
+                switch (tag) {
+                    case SupportTag.Two: n = 2; break;
+                    default: n = 0; break;
+                }
+                expect(n).toBe(2);
+            });
+        });
+    }
+};

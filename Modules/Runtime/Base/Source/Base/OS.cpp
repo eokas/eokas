@@ -59,10 +59,12 @@
     #include <net/if_types.h>
     #include <mach/mach.h>
     #include <mach/mach_host.h>
+    #include <mach/processor_info.h>
+    #include <crt_externs.h>
     #include <time.h>
 #endif
 
-#if _EOKAS_OS != _EOKAS_OS_WIN64 && _EOKAS_OS != _EOKAS_OS_WIN32
+#if _EOKAS_OS == _EOKAS_OS_LINUX || _EOKAS_OS == _EOKAS_OS_ANDROID
 extern char** environ;
 #endif
 
@@ -89,6 +91,54 @@ namespace eokas {
             return mac;
         }
 
+        String stripTrailingSep(String path) {
+            while (path.length() > 1 && path.endsWith(OS::pathSep)) {
+#if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
+                if (path.length() == 3 && path.at(1) == ':')
+                    break;
+#endif
+                path.remove(path.length() - 1, 1);
+            }
+            return path;
+        }
+
+#if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
+        String wideToUtf8(LPCWSTR w) {
+            if (w == nullptr || w[0] == L'\0')
+                return "";
+            int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+            if (n <= 1)
+                return "";
+            std::vector<char> buf((size_t)n);
+            WideCharToMultiByte(CP_UTF8, 0, w, -1, buf.data(), n, nullptr, nullptr);
+            return buf.data();
+        }
+
+        String prefixToNetmask(int family, UINT8 prefix) {
+            char buf[128] = {0};
+            if (family == AF_INET) {
+                in_addr mask{};
+                u32_t bits = prefix >= 32 ? 0xFFFFFFFFu : (prefix == 0 ? 0u : (0xFFFFFFFFu << (32 - prefix)));
+                mask.s_addr = htonl(bits);
+                InetNtopA(AF_INET, &mask, buf, (DWORD)sizeof(buf));
+            } else {
+                in6_addr mask6{};
+                UINT8 full = prefix / 8;
+                for (UINT8 i = 0; i < full && i < 16; ++i)
+                    mask6.s6_addr[i] = 0xFF;
+                if (full < 16 && (prefix % 8) != 0)
+                    mask6.s6_addr[full] = (UCHAR)(0xFF << (8 - (prefix % 8)));
+                InetNtopA(AF_INET6, &mask6, buf, (DWORD)sizeof(buf));
+            }
+            return buf;
+        }
+
+        String adapterName(IP_ADAPTER_ADDRESSES* a) {
+            String name = wideToUtf8(a->FriendlyName);
+            return name.isEmpty() ? String(a->AdapterName) : name;
+        }
+#endif
+
 #if _EOKAS_OS == _EOKAS_OS_ANDROID
         String androidProp(const char* key) {
             char value[PROP_VALUE_MAX] = {0};
@@ -100,11 +150,13 @@ namespace eokas {
 
 #if _EOKAS_OS == _EOKAS_OS_MACOS || _EOKAS_OS == _EOKAS_OS_IOS
         String sysctlString(const char* name) {
-            char buf[256] = {0};
-            size_t len = sizeof(buf);
-            if (sysctlbyname(name, buf, &len, nullptr, 0) != 0 || buf[0] == '\0')
+            size_t len = 0;
+            if (sysctlbyname(name, nullptr, &len, nullptr, 0) != 0 || len == 0)
                 return "";
-            return buf;
+            std::vector<char> buf(len);
+            if (sysctlbyname(name, buf.data(), &len, nullptr, 0) != 0 || buf[0] == '\0')
+                return "";
+            return buf.data();
         }
 #endif
 
@@ -307,6 +359,25 @@ namespace eokas {
         }
         u32_t ncpu = OS::getCpuCount();
         cpus.assign(ncpu, proto);
+        using NtQueryFn = LONG (WINAPI*)(ULONG, PVOID, ULONG, PULONG);
+        struct CpuPerf {
+            LARGE_INTEGER IdleTime, KernelTime, UserTime, DpcTime, InterruptTime;
+            ULONG InterruptCount;
+        };
+        HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+        auto ntq = ntdll ? (NtQueryFn)GetProcAddress(ntdll, "NtQuerySystemInformation") : nullptr;
+        if (ntq != nullptr && ncpu > 0) {
+            std::vector<CpuPerf> perf(ncpu);
+            ULONG got = 0;
+            if (ntq(8, perf.data(), (ULONG)(perf.size() * sizeof(CpuPerf)), &got) == 0) {
+                for (u32_t i = 0; i < ncpu; ++i) {
+                    cpus[i].times.user = (u64_t)(perf[i].UserTime.QuadPart / 10000);
+                    cpus[i].times.sys = (u64_t)((perf[i].KernelTime.QuadPart - perf[i].IdleTime.QuadPart) / 10000);
+                    cpus[i].times.idle = (u64_t)(perf[i].IdleTime.QuadPart / 10000);
+                    cpus[i].times.irq = (u64_t)(perf[i].InterruptTime.QuadPart / 10000);
+                }
+            }
+        }
 #elif _EOKAS_OS == _EOKAS_OS_MACOS || _EOKAS_OS == _EOKAS_OS_IOS
         CpuInfo proto;
 #if _EOKAS_OS == _EOKAS_OS_MACOS
@@ -320,26 +391,40 @@ namespace eokas {
             proto.speed = (u32_t)(freq / 1000000ull);
         u32_t ncpu = OS::getCpuCount();
         cpus.assign(ncpu == 0 ? 1 : ncpu, proto);
+        natural_t count = 0;
+        processor_info_array_t info = nullptr;
+        mach_msg_type_number_t infoCount = 0;
+        if (host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &count, &info, &infoCount) == KERN_SUCCESS) {
+            auto* load = (processor_cpu_load_info_t)info;
+            for (natural_t i = 0; i < count && i < cpus.size(); ++i) {
+                cpus[i].times.user = load[i].cpu_ticks[CPU_STATE_USER];
+                cpus[i].times.nice = load[i].cpu_ticks[CPU_STATE_NICE];
+                cpus[i].times.sys = load[i].cpu_ticks[CPU_STATE_SYSTEM];
+                cpus[i].times.idle = load[i].cpu_ticks[CPU_STATE_IDLE];
+            }
+            vm_deallocate(mach_task_self(), (vm_address_t)info, infoCount * sizeof(integer_t));
+        }
 #else
         CpuInfo current;
         bool hasCurrent = false;
         std::ifstream cpuinfo("/proc/cpuinfo");
         std::string line;
         while (std::getline(cpuinfo, line)) {
-            if (line.find("processor") == 0) {
+            auto colon = line.find(':');
+            if (colon == std::string::npos)
+                continue;
+            String key = String(line.substr(0, colon).c_str()).trim();
+            String value = String(line.c_str() + colon + 1).trim();
+            if (key == "processor") {
                 if (hasCurrent)
                     cpus.push_back(current);
                 current = CpuInfo();
                 hasCurrent = true;
                 continue;
             }
-            auto colon = line.find(':');
-            if (colon == std::string::npos)
-                continue;
-            String value = String(line.c_str() + colon + 1).trim();
-            if (line.find("model name") == 0 || line.find("Hardware") == 0)
+            if (key == "model name" || key == "Hardware")
                 current.model = value;
-            else if (line.find("cpu MHz") == 0)
+            else if (key == "cpu MHz")
                 current.speed = (u32_t)std::atof(value.cstr());
         }
         if (hasCurrent)
@@ -347,6 +432,26 @@ namespace eokas {
         if (cpus.empty()) {
             u32_t ncpu = OS::getCpuCount();
             cpus.assign(ncpu == 0 ? 1 : ncpu, CpuInfo());
+        }
+        std::ifstream procStat("/proc/stat");
+        std::string statLine;
+        while (std::getline(procStat, statLine)) {
+            if (statLine.compare(0, 3, "cpu") != 0)
+                continue;
+            if (statLine.size() > 3 && statLine[3] == ' ')
+                continue;
+            unsigned idx = 0;
+            unsigned long long user = 0, nice = 0, sys = 0, idle = 0, iowait = 0, irq = 0;
+            if (sscanf(statLine.c_str(), "cpu%u %llu %llu %llu %llu %llu %llu",
+                       &idx, &user, &nice, &sys, &idle, &iowait, &irq) < 5)
+                continue;
+            if (idx >= cpus.size())
+                continue;
+            cpus[idx].times.user = user;
+            cpus[idx].times.nice = nice;
+            cpus[idx].times.sys = sys;
+            cpus[idx].times.idle = idle;
+            cpus[idx].times.irq = irq;
         }
 #endif
         return cpus;
@@ -359,26 +464,24 @@ namespace eokas {
 #if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
         MEMORYSTATUSEX memoryStatus;
         memoryStatus.dwLength = sizeof(MEMORYSTATUSEX);
-        GlobalMemoryStatusEx(&memoryStatus);
-        
-        HANDLE hProcess = GetCurrentProcess();
-        PROCESS_MEMORY_COUNTERS pmc;
-        GetProcessMemoryInfo(hProcess, &pmc, sizeof(pmc));
-        
-        ms.total = memoryStatus.ullTotalPhys;
-        ms.available = memoryStatus.ullAvailPhys;
-        ms.process = pmc.WorkingSetSize;
+        if (GlobalMemoryStatusEx(&memoryStatus)) {
+            ms.total = memoryStatus.ullTotalPhys;
+            ms.available = memoryStatus.ullAvailPhys;
+        }
+        PROCESS_MEMORY_COUNTERS pmc{};
+        if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc)))
+            ms.process = pmc.WorkingSetSize;
 #elif _EOKAS_OS == _EOKAS_OS_LINUX || _EOKAS_OS == _EOKAS_OS_ANDROID
         std::string line;
         std::ifstream meminfo("/proc/meminfo");
         while (std::getline(meminfo, line)) {
             unsigned long long kb = 0;
             if (line.find("MemTotal:") != std::string::npos) {
-                sscanf(line.c_str(), "MemTotal: %llu", &kb);
-                ms.total = kb * 1024ull;
+                if (sscanf(line.c_str(), "MemTotal: %llu", &kb) == 1)
+                    ms.total = kb * 1024ull;
             } else if (line.find("MemAvailable:") != std::string::npos) {
-                sscanf(line.c_str(), "MemAvailable: %llu", &kb);
-                ms.available = kb * 1024ull;
+                if (sscanf(line.c_str(), "MemAvailable: %llu", &kb) == 1)
+                    ms.available = kb * 1024ull;
             }
             if (ms.total > 0 && ms.available > 0)
                 break;
@@ -388,8 +491,8 @@ namespace eokas {
         while (std::getline(status, line)) {
             if (line.find("VmRSS:") != std::string::npos) {
                 unsigned long long kb = 0;
-                sscanf(line.c_str(), "VmRSS: %llu", &kb);
-                ms.process = kb * 1024ull;
+                if (sscanf(line.c_str(), "VmRSS: %llu", &kb) == 1)
+                    ms.process = kb * 1024ull;
                 break;
             }
         }
@@ -482,8 +585,13 @@ namespace eokas {
         }
         FreeEnvironmentStringsA(block);
 #else
-        if (environ != nullptr) {
-            for (char** cur = environ; *cur != nullptr; ++cur) {
+#if _EOKAS_OS == _EOKAS_OS_MACOS || _EOKAS_OS == _EOKAS_OS_IOS
+        char** envp = *_NSGetEnviron();
+#else
+        char** envp = environ;
+#endif
+        if (envp != nullptr) {
+            for (char** cur = envp; *cur != nullptr; ++cur) {
                 const char* eq = std::strchr(*cur, '=');
                 if (eq == nullptr)
                     continue;
@@ -516,19 +624,25 @@ namespace eokas {
 #if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
         String home = OS::getEnv("USERPROFILE");
         if (!home.isEmpty())
-            return home;
+            return stripTrailingSep(home);
         HANDLE token = nullptr;
         if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
             return "";
         char buf[MAX_PATH] = {0};
         DWORD size = MAX_PATH;
         BOOL ok = GetUserProfileDirectoryA(token, buf, &size);
+        if (!ok && GetLastError() == ERROR_INSUFFICIENT_BUFFER && size > 0) {
+            std::vector<char> big(size);
+            ok = GetUserProfileDirectoryA(token, big.data(), &size);
+            CloseHandle(token);
+            return ok ? stripTrailingSep(String(big.data())) : String();
+        }
         CloseHandle(token);
-        return ok ? String(buf) : String();
+        return ok ? stripTrailingSep(String(buf)) : String();
 #else
         String home = OS::getEnv("HOME");
         if (!home.isEmpty())
-            return home;
+            return stripTrailingSep(home);
 #if _EOKAS_OS != _EOKAS_OS_ANDROID
         struct passwd* pw = getpwuid(geteuid());
         if (pw != nullptr && pw->pw_dir != nullptr)
@@ -542,11 +656,19 @@ namespace eokas {
 #if _EOKAS_OS == _EOKAS_OS_WIN64 || _EOKAS_OS == _EOKAS_OS_WIN32
         char buf[MAX_PATH] = {0};
         DWORD n = GetTempPathA(MAX_PATH, buf);
-        return n > 0 ? String(buf, n) : String();
+        if (n == 0)
+            return "";
+        if (n < MAX_PATH)
+            return stripTrailingSep(String(buf, n));
+        std::vector<char> big(n);
+        n = GetTempPathA((DWORD)big.size(), big.data());
+        if (n == 0 || n >= big.size())
+            return "";
+        return stripTrailingSep(String(big.data(), n));
 #else
         String tmp = OS::getEnv("TMPDIR");
         if (!tmp.isEmpty())
-            return tmp;
+            return stripTrailingSep(tmp);
 #if _EOKAS_OS == _EOKAS_OS_IOS
         return "";
 #elif _EOKAS_OS == _EOKAS_OS_ANDROID
@@ -594,9 +716,10 @@ namespace eokas {
         for (auto* a = addrs; a != nullptr; a = a->Next) {
             String mac = formatMac(a->PhysicalAddress, a->PhysicalAddressLength);
             bool internal = (a->IfType == IF_TYPE_SOFTWARE_LOOPBACK);
+            String name = adapterName(a);
             if (a->FirstUnicastAddress == nullptr) {
                 NetInterface nic;
-                nic.name = a->AdapterName;
+                nic.name = name;
                 nic.mac = mac;
                 nic.internal = internal;
                 list.push_back(nic);
@@ -609,7 +732,7 @@ namespace eokas {
                 if (family != AF_INET && family != AF_INET6)
                     continue;
                 NetInterface nic;
-                nic.name = a->AdapterName;
+                nic.name = name;
                 nic.mac = mac;
                 nic.internal = internal;
                 nic.family = family == AF_INET6 ? "IPv6" : "IPv4";
@@ -619,6 +742,7 @@ namespace eokas {
                     : (const void*)&((sockaddr_in6*)u->Address.lpSockaddr)->sin6_addr;
                 InetNtopA(family, addrPtr, ip, (DWORD)sizeof(ip));
                 nic.address = ip;
+                nic.netmask = prefixToNetmask(family, u->OnLinkPrefixLength);
                 list.push_back(nic);
             }
         }

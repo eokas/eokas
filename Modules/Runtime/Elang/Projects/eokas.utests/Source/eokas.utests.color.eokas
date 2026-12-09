@@ -1,0 +1,83 @@
+module eokas.utests.color {
+    import eokas.test;
+    import eokas.base.color;
+
+    export func runColor() -> void {
+        describe("color", func() -> void {
+            test("add sub invert clamp and equals", func() -> void {
+                var c = Color { r = 0.2f, g = 0.4f, b = 0.6f, a = 1.0f };
+                var d = Color { r = 0.2f, g = 0.1f, b = 0.1f, a = 0.0f };
+                expect(c.add(d).equals(Color { r = 0.4f, g = 0.5f, b = 0.7f, a = 1.0f })).toBe(true);
+                expect(c.sub(d).equals(Color { r = 0.0f, g = 0.3f, b = 0.5f, a = 1.0f })).toBe(true);
+                expect(Color { r = 0.0f, g = 0.0f, b = 0.0f, a = 0.0f }.neg().equals(Color { r = 1.0f, g = 1.0f, b = 1.0f, a = 1.0f })).toBe(true);
+                var overflow = Color { r = 1.5f, g = -0.2f, b = 0.5f, a = 2.0f };
+                overflow.clamp();
+                expect(overflow.equals(Color { r = 1.0f, g = 0.0f, b = 0.5f, a = 1.0f })).toBe(true);
+                expect(Color { r = 0.1f, g = 0.2f, b = 0.3f, a = 0.4f }.equals(Color { r = 0.1f, g = 0.2f, b = 0.3f, a = 0.5f })).toBe(false);
+            });
+
+            test("mul and clampRange", func() -> void {
+                var c = Color { r = 0.5f, g = 0.5f, b = 0.5f, a = 1.0f };
+                expect(c.mul(Color { r = 0.5f, g = 1.0f, b = 2.0f, a = 1.0f }).equals(Color { r = 0.25f, g = 0.5f, b = 1.0f, a = 1.0f })).toBe(true);
+                var wide = Color { r = -1.0f, g = 2.0f, b = 0.5f, a = 0.5f };
+                wide.clampRange(0.0f, 1.0f);
+                expect(wide.equals(Color { r = 0.0f, g = 1.0f, b = 0.5f, a = 0.5f })).toBe(true);
+            });
+        });
+
+        describe("pixels", func() -> void {
+            test("format size and pack unpack", func() -> void {
+                expect(colorFormatSize(ColorFormat.A8_UNORM) == 1).toBe(true);
+                expect(colorFormatSize(ColorFormat.R8G8B8A8_UNORM) == 4).toBe(true);
+                expect(colorFormatSize(ColorFormat.R16G16B16A16_FLOAT) == 8).toBe(true);
+                val packed = R8G8B8A8(1, 2, 3, 4);
+                expect(R8G8B8A8_R(packed) == 1).toBe(true);
+                expect(R8G8B8A8_A(packed) == 4).toBe(true);
+            });
+
+            test("colorMap of r8 getArea", func() -> void {
+                var image = colorMapFromFormat(2, 3, ColorFormat.R8_UNORM);
+                expect(image.width == 2).toBe(true);
+                expect(image.height == 3).toBe(true);
+                expect(image.format == ColorFormat.R8_UNORM).toBe(true);
+                expect(image.data.count() == 6).toBe(true);
+                image.data[0] = 9;
+                val filled = colorMapFromData(1, 1, ColorFormat.R8_UNORM, Array<U8>{ 7 });
+                expect(filled.data[0] == 7).toBe(true);
+                val area = image.getArea(0, 0, 1, 1);
+                expect(area.width == 1).toBe(true);
+                expect(area.height == 1).toBe(true);
+                expect(area.data[0] == 9).toBe(true);
+            });
+
+            test("rgba stride getArea setArea and clear", func() -> void {
+                var image = colorMapFromFormat(2, 2, ColorFormat.R8G8B8A8_UNORM);
+                expect(image.data.count() == 16).toBe(true);
+                image.data[4] = 11;
+                image.data[5] = 22;
+                image.data[6] = 33;
+                image.data[7] = 44;
+                val area = image.getArea(1, 0, 1, 1);
+                expect(area.data.count() == 4).toBe(true);
+                expect(area.data[0] == 11).toBe(true);
+                expect(area.data[3] == 44).toBe(true);
+
+                var dest = colorMapFromFormat(2, 2, ColorFormat.R8G8B8A8_UNORM);
+                dest.setArea(0, 1, area);
+                expect(dest.data[8] == 11).toBe(true);
+                expect(dest.data[11] == 44).toBe(true);
+
+                var other = colorMapFromFormat(1, 1, ColorFormat.R8_UNORM);
+                other.data[0] = 99;
+                dest.setArea(0, 0, other);
+                expect(dest.data[0] == 0).toBe(true);
+
+                dest.clear();
+                expect(dest.width == 0).toBe(true);
+                expect(dest.height == 0).toBe(true);
+                expect(dest.format == ColorFormat.Unknown).toBe(true);
+                expect(dest.data.count() == 0).toBe(true);
+            });
+        });
+    }
+};

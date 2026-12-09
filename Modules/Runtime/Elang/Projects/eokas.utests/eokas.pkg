@@ -1,0 +1,40 @@
+{
+  "name": "eokas.utests",
+  "version": "0.1.0",
+  "description": "Pure eokas language unit tests",
+  "eokas": {
+    "engine": "eokas@01",
+    "modules": [
+      "eokas.utests",
+      "eokas.utests.lex",
+      "eokas.utests.literals",
+      "eokas.utests.builtins",
+      "eokas.utests.heap",
+      "eokas.utests.types",
+      "eokas.utests.compat",
+      "eokas.utests.variables",
+      "eokas.utests.functions",
+      "eokas.utests.operators",
+      "eokas.utests.control",
+      "eokas.utests.support",
+      "eokas.utests.modules",
+      "eokas.utests.metadata",
+      "eokas.utests.math",
+      "eokas.utests.vector",
+      "eokas.utests.matrix",
+      "eokas.utests.quat",
+      "eokas.utests.geometry",
+      "eokas.utests.time",
+      "eokas.utests.color",
+      "eokas.utests.json",
+      "eokas.utests.io"
+    ]
+  },
+  "dependencies": {
+    "eokas.test": { "path": "../../Library/eokas.test" },
+    "eokas.math": { "path": "../../Library/eokas.math" },
+    "eokas.base": { "path": "../../Library/eokas.base" },
+    "eokas.io": { "path": "../../Library/eokas.io" }
+  },
+  "target": { "name": "eokas.utests", "kind": "executable" }
+}

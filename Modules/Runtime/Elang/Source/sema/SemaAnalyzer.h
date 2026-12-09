@@ -96,7 +96,6 @@ namespace eokas
         // Match paramType (may contain T) against argType; write T -> concrete into binding.
         bool inferGenericBinding(SemaType* paramType, SemaType* argType, std::map<String, SemaType*>& binding);
         bool hasDefaultValue(SemaType* t);
-        void markKernelIntrinsic(SemaFunc* func);
         // Whether `from` may flow into type `to`, including numeric literal width
         // flexibility (AST literals carry no explicit I/U/F width).
         bool couldCastTo(SemaExpr* from, SemaType* to);
@@ -111,10 +110,7 @@ namespace eokas
         SemaTypeSymbol* addTypeSymbol(SemaScope* scope, const String& name, SemaType* type, const char* noun);
         SemaValueSymbol* addValueSymbol(SemaScope* scope, const String& name, bool mutability, AstNode* decl);
         SemaDecl* pushToplevel(SemaDeclKind kind);
-        SemaTypeFunc* makeFuncType(SemaType* ret, const std::vector<SemaType*>& params);
-        SemaType* builtinMemberType(SemaTypeHandle* handle, const String& key);
-        SemaType* stringMemberType(const String& key);
-        SemaType* primitiveMemberType(SemaType* type, const String& key);
+        SemaTypeOpsContext opsContext() const;
 
     private:
         SemaProgram* program;

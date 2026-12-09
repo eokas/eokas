@@ -1,0 +1,36 @@
+module eokas.samples {
+    import eokas.samples.time;
+    import eokas.samples.math;
+    import eokas.samples.satisfies;
+    import eokas.samples.demo_c;
+    import eokas.samples.demo_cpp;
+    import eokas.samples.test;
+
+    func main(val args: Array<String>) -> I32 {
+        val timeCode = runTime();
+        if (timeCode != 0) {
+            return timeCode;
+        }
+        val mathCode = runMath();
+        if (mathCode != 0) {
+            return mathCode;
+        }
+        val schemaCode = runSchema();
+        if (schemaCode != 0) {
+            return schemaCode;
+        }
+        val demoCCode = runDemoC();
+        if (demoCCode != 0) {
+            return demoCCode;
+        }
+        val demoCppCode = runDemoCpp();
+        if (demoCppCode != 0) {
+            return demoCppCode;
+        }
+        val testCode = runTest(args);
+        if (testCode != 0) {
+            return testCode;
+        }
+        return 0;
+    }
+};

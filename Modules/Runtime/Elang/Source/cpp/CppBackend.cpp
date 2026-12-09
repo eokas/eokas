@@ -63,6 +63,31 @@ namespace eokas
 
     void CppBackend::emitRuntimeHelpers()
     {
+        this->line("inline bool eokas_char_in_range(char c, char lo, char hi) {");
+        this->line("    unsigned char u = static_cast<unsigned char>(c);");
+        this->line("    return u >= static_cast<unsigned char>(lo) && u <= static_cast<unsigned char>(hi);");
+        this->line("}");
+        this->line("inline bool eokas_char_is_ascii(char c) { return eokas_char_in_range(c, 0, 0x7F); }");
+        this->line("inline bool eokas_char_is_control(char c) {");
+        this->line("    unsigned char u = static_cast<unsigned char>(c);");
+        this->line("    return (u >= 0x01 && u <= 0x1F) || u == 0x7F;");
+        this->line("}");
+        this->line("inline bool eokas_char_is_space(char c) { return static_cast<unsigned char>(c) == 0x20; }");
+        this->line("inline bool eokas_char_is_number(char c) { return eokas_char_in_range(c, '0', '9'); }");
+        this->line("inline bool eokas_char_is_upper(char c) { return eokas_char_in_range(c, 'A', 'Z'); }");
+        this->line("inline bool eokas_char_is_lower(char c) { return eokas_char_in_range(c, 'a', 'z'); }");
+        this->line("inline bool eokas_char_is_punct(char c) {");
+        this->line("    return eokas_char_in_range(c, 0x21, 0x2F) || eokas_char_in_range(c, 0x3A, 0x40)");
+        this->line("        || eokas_char_in_range(c, 0x5B, 0x60) || eokas_char_in_range(c, 0x7B, 0x7E);");
+        this->line("}");
+        this->line("inline bool eokas_char_is_alpha(char c) { return eokas_char_is_upper(c) || eokas_char_is_lower(c); }");
+        this->line("inline bool eokas_char_is_hex(char c) {");
+        this->line("    return eokas_char_is_number(c) || eokas_char_in_range(c, 'A', 'F') || eokas_char_in_range(c, 'a', 'f');");
+        this->line("}");
+        this->line("inline bool eokas_char_is_alpha_number(char c) { return eokas_char_is_alpha(c) || eokas_char_is_number(c); }");
+        this->line("inline bool eokas_char_is_alpha_(char c) { return eokas_char_is_alpha(c) || c == '_'; }");
+        this->line("inline bool eokas_char_is_alpha_number_(char c) { return eokas_char_is_alpha_number(c) || c == '_'; }");
+        this->line("");
         this->line("inline std::string eokas_string_replace(std::string s, const std::string& from, const std::string& to) {");
         this->line("    if (from.empty())");
         this->line("        return s;");
@@ -87,10 +112,10 @@ namespace eokas
         this->line("    return p ? std::string(p) : std::string();");
         this->line("}");
         this->line("");
-        this->line("inline std::uint8_t eokas_string_at(const std::string& s, std::int32_t i) {");
-        this->line("    if (i < 0 || i >= static_cast<std::int32_t>(s.size()))");
+        this->line("inline char eokas_string_at(const std::string& s, std::uint32_t i) {");
+        this->line("    if (i >= s.size())");
         this->line("        throw std::out_of_range(\"String.at index out of range\");");
-        this->line("    return static_cast<std::uint8_t>(static_cast<unsigned char>(s[static_cast<std::size_t>(i)]));");
+        this->line("    return s[static_cast<std::size_t>(i)];");
         this->line("}");
         this->line("");
         this->line("inline std::string eokas_string_slice(const std::string& s, std::int32_t start, std::int32_t n) {");
@@ -735,6 +760,7 @@ namespace eokas
                 {
                     case SemaPrimitiveKind::PRIM_VOID: return "void";
                     case SemaPrimitiveKind::PRIM_BOOL: return "bool";
+                    case SemaPrimitiveKind::PRIM_CHAR: return "char";
                     case SemaPrimitiveKind::PRIM_STRING: return "std::string";
                     case SemaPrimitiveKind::PRIM_I8: return "std::int8_t";
                     case SemaPrimitiveKind::PRIM_I16: return "std::int16_t";
@@ -1250,6 +1276,8 @@ namespace eokas
                 return String::valueToString(static_cast<SemaExprLiteralFloat*>(expr)->value);
             case SemaExprKind::LITERAL_BOOL:
                 return static_cast<SemaExprLiteralBool*>(expr)->value ? String("true") : String("false");
+            case SemaExprKind::LITERAL_CHAR:
+                return this->genLiteralChar(static_cast<SemaExprLiteralChar*>(expr)->value);
             case SemaExprKind::LITERAL_STRING:
                 return this->genLiteralString(static_cast<SemaExprLiteralString*>(expr)->value);
             case SemaExprKind::SYMBOL_REF:
@@ -1343,39 +1371,69 @@ namespace eokas
 
         SemaType* ot = callee->obj->type;
         String obj = this->genExpr(callee->obj);
+        if (callee->key == "toI8") return String::format("static_cast<std::int8_t>(%s)", obj.cstr());
+        if (callee->key == "toI16") return String::format("static_cast<std::int16_t>(%s)", obj.cstr());
+        if (callee->key == "toI32") return String::format("static_cast<std::int32_t>(%s)", obj.cstr());
+        if (callee->key == "toI64") return String::format("static_cast<std::int64_t>(%s)", obj.cstr());
+        if (callee->key == "toU8") return String::format("static_cast<std::uint8_t>(%s)", obj.cstr());
+        if (callee->key == "toU16") return String::format("static_cast<std::uint16_t>(%s)", obj.cstr());
+        if (callee->key == "toU32") return String::format("static_cast<std::uint32_t>(%s)", obj.cstr());
+        if (callee->key == "toU64") return String::format("static_cast<std::uint64_t>(%s)", obj.cstr());
+        if (callee->key == "toF32") return String::format("static_cast<float>(%s)", obj.cstr());
+        if (callee->key == "toF64") return String::format("static_cast<double>(%s)", obj.cstr());
+        if (callee->key == "toBool")
+            return String::format("(%s) != 0", obj.cstr());
+        if (callee->key == "toString")
+        {
+            if (ot->isBool())
+                return String::format("std::string((%s) ? \"true\" : \"false\")", obj.cstr());
+            if (ot->isChar())
+                return String::format("std::string(1, %s)", obj.cstr());
+            if (ot->isFloat())
+                return String::format("std::to_string(%s)", obj.cstr());
+            if (ot->isInteger())
+            {
+                auto* p = static_cast<SemaTypePrimitive*>(ot);
+                bool uns = p->prim == SemaPrimitiveKind::PRIM_U8
+                    || p->prim == SemaPrimitiveKind::PRIM_U16
+                    || p->prim == SemaPrimitiveKind::PRIM_U32
+                    || p->prim == SemaPrimitiveKind::PRIM_U64;
+                if (uns)
+                    return String::format("std::to_string(static_cast<unsigned long long>(%s))", obj.cstr());
+                return String::format("std::to_string(static_cast<long long>(%s))", obj.cstr());
+            }
+        }
         if (ot->isInteger())
         {
-            if (callee->key == "toF64")
-                return String::format("static_cast<double>(%s)", obj.cstr());
-            if (callee->key == "toString")
-                return String::format("std::to_string(static_cast<long long>(%s))", obj.cstr());
             if (callee->key == "format")
             {
                 String width = expr->args.empty() ? String("0") : this->genExpr(expr->args[0]);
                 return String::format("eokas_format_i64(%s, %s)", obj.cstr(), width.cstr());
             }
-            if (callee->key == "toI8")
-                return String::format("static_cast<std::int8_t>(%s)", obj.cstr());
-            if (callee->key == "toI16")
-                return String::format("static_cast<std::int16_t>(%s)", obj.cstr());
-            if (callee->key == "toI32")
-                return String::format("static_cast<std::int32_t>(%s)", obj.cstr());
-            if (callee->key == "toI64")
-                return String::format("static_cast<std::int64_t>(%s)", obj.cstr());
-            if (callee->key == "toU8")
-                return String::format("static_cast<std::uint8_t>(%s)", obj.cstr());
-            if (callee->key == "toU16")
-                return String::format("static_cast<std::uint16_t>(%s)", obj.cstr());
-            if (callee->key == "toU32")
-                return String::format("static_cast<std::uint32_t>(%s)", obj.cstr());
-            if (callee->key == "toU64")
-                return String::format("static_cast<std::uint64_t>(%s)", obj.cstr());
             if (callee->key == "toChar")
                 return String::format("std::string(1, static_cast<char>(%s))", obj.cstr());
             if (callee->key == "bitsToF32")
                 return String::format("eokas_bits_to_f32(static_cast<std::uint32_t>(%s))", obj.cstr());
             if (callee->key == "bitsToF64")
                 return String::format("eokas_bits_to_f64(static_cast<std::uint64_t>(%s))", obj.cstr());
+        }
+        else if (ot->isChar())
+        {
+            if (callee->key == "inRange" && expr->args.size() == 2)
+                return String::format("eokas_char_in_range(%s, %s, %s)",
+                    obj.cstr(), this->genExpr(expr->args[0]).cstr(), this->genExpr(expr->args[1]).cstr());
+            if (callee->key == "isAscii") return String::format("eokas_char_is_ascii(%s)", obj.cstr());
+            if (callee->key == "isControl") return String::format("eokas_char_is_control(%s)", obj.cstr());
+            if (callee->key == "isSpace") return String::format("eokas_char_is_space(%s)", obj.cstr());
+            if (callee->key == "isNumber") return String::format("eokas_char_is_number(%s)", obj.cstr());
+            if (callee->key == "isUpper") return String::format("eokas_char_is_upper(%s)", obj.cstr());
+            if (callee->key == "isLower") return String::format("eokas_char_is_lower(%s)", obj.cstr());
+            if (callee->key == "isPunct") return String::format("eokas_char_is_punct(%s)", obj.cstr());
+            if (callee->key == "isAlpha") return String::format("eokas_char_is_alpha(%s)", obj.cstr());
+            if (callee->key == "isHex") return String::format("eokas_char_is_hex(%s)", obj.cstr());
+            if (callee->key == "isAlphaNumber") return String::format("eokas_char_is_alpha_number(%s)", obj.cstr());
+            if (callee->key == "isAlpha_") return String::format("eokas_char_is_alpha_(%s)", obj.cstr());
+            if (callee->key == "isAlphaNumber_") return String::format("eokas_char_is_alpha_number_(%s)", obj.cstr());
         }
         else if (ot->isFloat())
         {
@@ -1568,6 +1626,28 @@ namespace eokas
                 args += "{}";
         }
         return String::format("%s(%s)", typeName.cstr(), args.cstr());
+    }
+
+    String CppBackend::genLiteralChar(u8_t raw)
+    {
+        unsigned char c = static_cast<unsigned char>(raw);
+        switch (c)
+        {
+            case '\'': return "'\\''";
+            case '\\': return "'\\\\'";
+            case '\n': return "'\\n'";
+            case '\r': return "'\\r'";
+            case '\t': return "'\\t'";
+            case '\a': return "'\\a'";
+            case '\b': return "'\\b'";
+            case '\f': return "'\\f'";
+            case '\v': return "'\\v'";
+            case '\0': return "'\\0'";
+            default:
+                if (c >= 32 && c < 127)
+                    return String::format("'%c'", static_cast<char>(c));
+                return String::format("static_cast<char>(0x%02Xu)", (unsigned) c);
+        }
     }
 
     String CppBackend::genLiteralString(const String& raw)

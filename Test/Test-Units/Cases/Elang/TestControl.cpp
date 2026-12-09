@@ -151,5 +151,21 @@ EOKAS_TEST_CASE(specControlSwitchJump) {
         "    switch (true) { default: return 0; }\n"
         "  }\n"
         "};\n"));
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  func f(val c: Char) -> I32 {\n"
+        "    switch (c) {\n"
+        "      case 'A': return 1;\n"
+        "      case '\\n': return 2;\n"
+        "      default: return 0;\n"
+        "    }\n"
+        "  }\n"
+        "};\n"));
+    EOKAS_EXPECT(semaFail(
+        "module demo {\n"
+        "  func f(val c: Char) -> I32 {\n"
+        "    switch (c) { case 65: return 1; default: return 0; }\n"
+        "  }\n"
+        "};\n"));
     return 0;
 }

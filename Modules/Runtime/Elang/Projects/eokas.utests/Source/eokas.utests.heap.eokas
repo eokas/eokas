@@ -1,0 +1,79 @@
+module eokas.utests.heap {
+    import eokas.test;
+    import eokas.kernel;
+
+    export func runHeap() -> void {
+        describe("heap", func() -> void {
+            test("make initializes count elements to default", func() -> void {
+                val h = make<I64>(3);
+                expect(h.count() == 3).toBe(true);
+                expect(h.get(0) == 0).toBe(true);
+                expect(h.get(1) == 0).toBe(true);
+                expect(h.get(2) == 0).toBe(true);
+                drop(h);
+            });
+
+            test("push pop get set via at", func() -> void {
+                val h = make<I64>(0);
+                h.push(10);
+                h.push(20);
+                expect(h.count() == 2).toBe(true);
+                expect(h.get(0) == 10).toBe(true);
+                var r: Ref<I64> = h.at(0);
+                expect(r.valid()).toBe(true);
+                r.set(r.get() + 1);
+                expect(h.get(0) == 11).toBe(true);
+                expect(h.pop() == 20).toBe(true);
+                expect(h.count() == 1).toBe(true);
+                drop(h);
+            });
+
+            test("ref tracks element identity across insert and remove", func() -> void {
+                val h = make<I64>(3);
+                var r0: Ref<I64> = h.at(0);
+                var r1: Ref<I64> = h.at(1);
+                var r2: Ref<I64> = h.at(2);
+                r0.set(1);
+                r1.set(2);
+                r2.set(3);
+                val rb: Ref<I64> = h.at(1);
+                h.insert(0, 9);
+                expect(rb.valid()).toBe(true);
+                expect(rb.get() == 2).toBe(true);
+                expect(h.get(0) == 9).toBe(true);
+                expect(h.remove(3)).toBe(true);
+                expect(rb.valid()).toBe(true);
+                expect(h.remove(2)).toBe(true);
+                expect(rb.valid()).toBe(false);
+                drop(h);
+            });
+
+            test("drop makes remaining refs none", func() -> void {
+                val h = make<I64>(1);
+                var slot: Ref<I64> = h.at(0);
+                slot.set(7);
+                val r: Ref<I64> = h.at(0);
+                expect(r.valid()).toBe(true);
+                drop(h);
+                expect(r.valid()).toBe(false);
+            });
+
+            test("reset only clears the ref", func() -> void {
+                val h = make<I64>(1);
+                var slot: Ref<I64> = h.at(0);
+                slot.set(5);
+                var r: Ref<I64> = h.at(0);
+                r.reset();
+                expect(r.valid()).toBe(false);
+                expect(h.get(0) == 5).toBe(true);
+                drop(h);
+            });
+
+            test("empty make still requires drop", func() -> void {
+                val h = make<I64>(0);
+                expect(h.count() == 0).toBe(true);
+                drop(h);
+            });
+        });
+    }
+};

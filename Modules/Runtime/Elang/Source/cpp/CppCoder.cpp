@@ -740,6 +740,11 @@ namespace eokas
                 auto* n = reinterpret_cast<AstNodeLiteralBool*>(node);
                 return n->value ? String("true") : String("false");
             }
+            case AstCategory::LITERAL_CHAR:
+            {
+                auto* n = reinterpret_cast<AstNodeLiteralChar*>(node);
+                return this->genLiteralChar(n->value);
+            }
             case AstCategory::LITERAL_STRING:
             {
                 auto* n = reinterpret_cast<AstNodeLiteralString*>(node);
@@ -877,6 +882,28 @@ namespace eokas
         }
 
         return String::format("%s{%s}", type.cstr(), fields.cstr());
+    }
+
+    String CppCoder::genLiteralChar(u8_t raw)
+    {
+        unsigned char c = static_cast<unsigned char>(raw);
+        switch (c)
+        {
+            case '\'': return "'\\''";
+            case '\\': return "'\\\\'";
+            case '\n': return "'\\n'";
+            case '\r': return "'\\r'";
+            case '\t': return "'\\t'";
+            case '\a': return "'\\a'";
+            case '\b': return "'\\b'";
+            case '\f': return "'\\f'";
+            case '\v': return "'\\v'";
+            case '\0': return "'\\0'";
+            default:
+                if (c >= 32 && c < 127)
+                    return String::format("'%c'", static_cast<char>(c));
+                return String::format("static_cast<char>(0x%02Xu)", (unsigned) c);
+        }
     }
 
     String CppCoder::genLiteralString(const String& raw)

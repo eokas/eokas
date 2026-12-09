@@ -1,0 +1,16 @@
+{
+  "name": "eokas.base",
+  "version": "1.0.0",
+  "description": "Time, color, pixels, HOM and JSON",
+  "eokas": {
+    "engine": "eokas@01",
+    "modules": ["eokas.base.time", "eokas.base.color", "eokas.base.hom", "eokas.base.json"]
+  },
+  "native": {
+    "engine": "cxx@17",
+    "modules": {
+      "eokas.base.native": "eokas.base.native.hpp"
+    }
+  },
+  "target": { "kind": "static" }
+}

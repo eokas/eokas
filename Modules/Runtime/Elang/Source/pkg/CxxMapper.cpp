@@ -1,6 +1,7 @@
 #include "CxxMapper.h"
 #include "../sema/SemaModule.h"
 #include "../sema/SemaBuiltins.h"
+#include "../sema/SemaTypeBuiltin.h"
 #include "Base/IO.h"
 
 #include <cctype>
@@ -500,7 +501,7 @@ namespace eokas
             if (type.base == "void")
             {
                 origin = SemaCxxOrigin::VOID_PTR;
-                return module->newType<SemaTypeHandle>(SemaTypeKind::REF, "Ref", reg.typeU8());
+                return SemaNewHandle(module, SemaTypeKind::REF, reg.typeU8());
             }
             if (mapped == nullptr)
             {
@@ -508,7 +509,7 @@ namespace eokas
                 return nullptr;
             }
             origin = type.typeConst ? SemaCxxOrigin::C_CONST_PTR : SemaCxxOrigin::C_PTR;
-            return module->newType<SemaTypeHandle>(SemaTypeKind::REF, "Ref", mapped);
+            return SemaNewHandle(module, SemaTypeKind::REF, mapped);
         }
 
         bool mapFuncDecl(

@@ -1,0 +1,58 @@
+module eokas.utests.compat {
+    import eokas.test;
+
+    schema Named {
+        func name() -> String;
+    }
+
+    struct Person : Named {
+        var label: String = "";
+        func name() -> String {
+            return this.label;
+        }
+    }
+
+    export func runCompat() -> void {
+        describe("compat", func() -> void {
+            test("signed integer family widens narrow to wide", func() -> void {
+                var a: I8 = 3;
+                var b: I16 = a;
+                var c: I32 = b;
+                var d: I64 = c;
+                expect(b == 3).toBe(true);
+                expect(c).toBe(3);
+                expect(d == 3).toBe(true);
+            });
+
+            test("unsigned integer family widens narrow to wide", func() -> void {
+                var u: U8 = 3;
+                var v: U16 = u;
+                var w: U32 = v;
+                var x: U64 = w;
+                expect(v == 3).toBe(true);
+                expect(w == 3).toBe(true);
+                expect(x == 3).toBe(true);
+            });
+
+            test("float family widens F32 to F64", func() -> void {
+                var x: F32 = 1.0f;
+                var y: F64 = x;
+                expect(y).toBe(1.0);
+            });
+
+            test("integer literals adapt to annotated integer types", func() -> void {
+                var n: I16 = 3;
+                var u: U32 = 5;
+                expect(n == 3).toBe(true);
+                expect(u == 5).toBe(true);
+            });
+
+            test("struct value is compatible with schema it satisfies", func() -> void {
+                var boxed: Named = Person { label = "ada" };
+                expect(boxed.name()).toBe("ada");
+                boxed = Person { label = "bob" };
+                expect(boxed.name()).toBe("bob");
+            });
+        });
+    }
+};

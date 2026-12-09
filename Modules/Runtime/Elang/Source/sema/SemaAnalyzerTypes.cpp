@@ -1,5 +1,6 @@
 #include "SemaAnalyzer.h"
 #include "SemaSatisfaction.h"
+#include "SemaTypeBuiltin.h"
 
 namespace eokas
 {
@@ -125,7 +126,7 @@ namespace eokas
             module->diagnostics().error(name, "%s element type cannot be 'void'.", name.cstr());
             return registry->typeError();
         }
-        return module->newType<SemaTypeHandle>(kind, name, elem);
+        return SemaNewHandle(module, kind, elem);
     }
 
     SemaTypeStruct* SemaAnalyzer::instantiateStruct(SemaTypeStruct* tpl, const std::vector<SemaType*>& args, SemaScope* scope)
@@ -269,7 +270,7 @@ namespace eokas
                 SemaType* elem = this->substituteType(h->element, binding);
                 if (elem == h->element)
                     return t;
-                return module->newType<SemaTypeHandle>(t->getKind(), t->getName(), elem);
+                return SemaNewHandle(module, t->getKind(), elem);
             }
             case SemaTypeKind::FUNC:
             {
@@ -381,17 +382,7 @@ namespace eokas
 
     bool SemaAnalyzer::hasDefaultValue(SemaType* t)
     {
-        if (t == nullptr || t->isError() || t->isVoid())
-            return false;
-        if (t->isPrimitive())
-            return true;
-        if (t->isArray())
-            return true;
-        if (t->isHeap())
-            return false;
-        if (t->isRef())
-            return true;
-        if (t->isSchema() || t->isEnum() || t->isFunc() || t->isGenericParam())
+        if (t == nullptr || t->isError())
             return false;
         if (t->isStruct())
         {
@@ -405,7 +396,7 @@ namespace eokas
             }
             return !st->fields.empty() || (st->node != nullptr && st->node->members.empty());
         }
-        return false;
+        return t->hasDefaultValue();
     }
 
     /*
@@ -641,135 +632,12 @@ namespace eokas
         return d;
     }
 
-    SemaTypeFunc* SemaAnalyzer::makeFuncType(SemaType* ret, const std::vector<SemaType*>& params)
+    SemaTypeOpsContext SemaAnalyzer::opsContext() const
     {
-        auto* ft = module->newType<SemaTypeFunc>("func");
-        ft->ret = ret != nullptr ? ret : registry->typeVoid();
-        ft->params = params;
-        return ft;
-    }
-
-    SemaType* SemaAnalyzer::builtinMemberType(SemaTypeHandle* handle, const String& key)
-    {
-        SemaType* elem = handle->element;
-        if (handle->isArray())
-        {
-            if (key == "count")
-                return this->makeFuncType(registry->typeI32(), {});
-            if (key == "push")
-                return this->makeFuncType(registry->typeVoid(), {elem});
-            if (key == "pop")
-                return this->makeFuncType(elem, {});
-            if (key == "insert")
-                return this->makeFuncType(registry->typeVoid(), {registry->typeI32(), elem});
-            if (key == "remove")
-                return this->makeFuncType(registry->typeVoid(), {registry->typeI32()});
-            if (key == "clear")
-                return this->makeFuncType(registry->typeVoid(), {});
-            return nullptr;
-        }
-        if (handle->isHeap())
-        {
-            SemaType* refT = module->newType<SemaTypeHandle>(SemaTypeKind::REF, "Ref", elem);
-            if (key == "count")
-                return this->makeFuncType(registry->typeU64(), {});
-            if (key == "at")
-                return this->makeFuncType(refT, {registry->typeU64()});
-            if (key == "get")
-                return this->makeFuncType(elem, {registry->typeU64()});
-            if (key == "push")
-                return this->makeFuncType(registry->typeVoid(), {elem});
-            if (key == "pop")
-                return this->makeFuncType(elem, {});
-            if (key == "insert")
-                return this->makeFuncType(registry->typeVoid(), {registry->typeU64(), elem});
-            if (key == "remove")
-                return this->makeFuncType(registry->typeBool(), {registry->typeU64()});
-            if (key == "removeAll")
-            {
-                auto* pred = this->makeFuncType(registry->typeBool(), {elem});
-                pred->paramVariable.push_back(false);
-                return this->makeFuncType(registry->typeVoid(), {pred});
-            }
-            return nullptr;
-        }
-        if (handle->isRef())
-        {
-            if (key == "get")
-                return this->makeFuncType(elem, {});
-            if (key == "set")
-                return this->makeFuncType(registry->typeVoid(), {elem});
-            if (key == "valid")
-                return this->makeFuncType(registry->typeBool(), {});
-            if (key == "reset")
-                return this->makeFuncType(registry->typeVoid(), {});
-            return nullptr;
-        }
-        return nullptr;
-    }
-
-    SemaType* SemaAnalyzer::stringMemberType(const String& key)
-    {
-        if (key == "count")
-            return this->makeFuncType(registry->typeI32(), {});
-        if (key == "at")
-            return this->makeFuncType(registry->typeU8(), {registry->typeI32()});
-        if (key == "concat")
-            return this->makeFuncType(registry->typeString(), {registry->typeString()});
-        if (key == "slice")
-            return this->makeFuncType(registry->typeString(), {registry->typeI32(), registry->typeI32()});
-        if (key == "replace")
-            return this->makeFuncType(registry->typeString(), {registry->typeString(), registry->typeString()});
-        if (key == "startsWith")
-            return this->makeFuncType(registry->typeBool(), {registry->typeString()});
-        return nullptr;
-    }
-
-    SemaType* SemaAnalyzer::primitiveMemberType(SemaType* type, const String& key)
-    {
-        if (type != nullptr && type->isInteger())
-        {
-            if (key == "toF64")
-                return this->makeFuncType(registry->typeF64(), {});
-            if (key == "toString")
-                return this->makeFuncType(registry->typeString(), {});
-            if (key == "format")
-                return this->makeFuncType(registry->typeString(), {registry->typeI32()});
-            if (key == "toI8")
-                return this->makeFuncType(registry->typeI8(), {});
-            if (key == "toI16")
-                return this->makeFuncType(registry->typeI16(), {});
-            if (key == "toI32")
-                return this->makeFuncType(registry->typeI32(), {});
-            if (key == "toI64")
-                return this->makeFuncType(registry->typeI64(), {});
-            if (key == "toU8")
-                return this->makeFuncType(registry->typeU8(), {});
-            if (key == "toU16")
-                return this->makeFuncType(registry->typeU16(), {});
-            if (key == "toU32")
-                return this->makeFuncType(registry->typeU32(), {});
-            if (key == "toU64")
-                return this->makeFuncType(registry->typeU64(), {});
-            if (key == "toChar")
-                return this->makeFuncType(registry->typeString(), {});
-            if (key == "bitsToF32")
-                return this->makeFuncType(registry->typeF32(), {});
-            if (key == "bitsToF64")
-                return this->makeFuncType(registry->typeF64(), {});
-            return nullptr;
-        }
-        if (type != nullptr && type->isFloat())
-        {
-            if (key == "toBits")
-            {
-                auto* p = static_cast<SemaTypePrimitive*>(type);
-                if (p->prim == SemaPrimitiveKind::PRIM_F32)
-                    return this->makeFuncType(registry->typeU32(), {});
-                return this->makeFuncType(registry->typeU64(), {});
-            }
-            return nullptr;
-        }
-        return nullptr;
+        SemaTypeOpsContext ctx;
+        ctx.module = module;
+        ctx.registry = registry;
+        ctx.builtins = builtins;
+        return ctx;
     }
 }

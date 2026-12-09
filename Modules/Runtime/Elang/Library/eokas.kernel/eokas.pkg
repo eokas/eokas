@@ -1,7 +1,7 @@
 {
   "name": "eokas.kernel",
   "version": "1.0.0",
-  "description": "Language kernel: operator capability schemas and Heap make/drop",
+  "description": "Language kernel: operator/conversion schemas; Heap make/drop are compiler exports of this module",
   "eokas": {
     "engine": "eokas@01",
     "modules": ["eokas.kernel"]

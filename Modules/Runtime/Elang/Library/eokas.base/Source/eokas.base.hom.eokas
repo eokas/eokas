@@ -1,0 +1,142 @@
+module eokas.base.hom {
+    export enum HomType { Null, Number, Boolean, String, Array, Object }
+
+    export struct HomNode {
+        var kind: HomType = HomType.Null;
+        var number: F64 = 0.0;
+        var boolean: Bool = false;
+        var text: String = "";
+        var items: Array<HomNode> = Array<HomNode>{ };
+        var memberKeys: Array<String> = Array<String>{ };
+        var memberValues: Array<HomNode> = Array<HomNode>{ };
+
+        func type() -> HomType {
+            return this.kind;
+        }
+
+        func isNull() -> Bool {
+            return this.kind == HomType.Null;
+        }
+
+        func isNumber() -> Bool {
+            return this.kind == HomType.Number;
+        }
+
+        func isBoolean() -> Bool {
+            return this.kind == HomType.Boolean;
+        }
+
+        func isString() -> Bool {
+            return this.kind == HomType.String;
+        }
+
+        func isArray() -> Bool {
+            return this.kind == HomType.Array;
+        }
+
+        func isObject() -> Bool {
+            return this.kind == HomType.Object;
+        }
+
+        func asNumber() -> F64 {
+            if (this.kind != HomType.Number) {
+                return 0.0;
+            }
+            return this.number;
+        }
+
+        func asBoolean() -> Bool {
+            return this.kind == HomType.Boolean && this.boolean;
+        }
+
+        func asString() -> String {
+            if (this.kind != HomType.String) {
+                return "";
+            }
+            return this.text;
+        }
+
+        func getAt(val index: I32) -> HomNode {
+            if (this.kind != HomType.Array) {
+                return HomNode { };
+            }
+            if (index < 0 || index >= this.items.count()) {
+                return HomNode { };
+            }
+            return this.items[index];
+        }
+
+        func setAt(val index: I32, val item: HomNode) -> void {
+            if (this.kind != HomType.Array) {
+                return;
+            }
+            if (index < 0 || index >= this.items.count()) {
+                return;
+            }
+            this.items[index] = item;
+        }
+
+        func add(val item: HomNode) -> void {
+            if (this.kind != HomType.Array) {
+                return;
+            }
+            this.items.push(item);
+        }
+
+        func get(val key: String) -> HomNode {
+            if (this.kind != HomType.Object) {
+                return HomNode { };
+            }
+            var i: I32 = 0;
+            val n = this.memberKeys.count();
+            while (i < n) {
+                if (this.memberKeys[i] == key) {
+                    return this.memberValues[i];
+                }
+                i = i + 1;
+            }
+            return HomNode { };
+        }
+
+        func set(val key: String, val item: HomNode) -> void {
+            if (this.kind != HomType.Object) {
+                return;
+            }
+            var i: I32 = 0;
+            val n = this.memberKeys.count();
+            while (i < n) {
+                if (this.memberKeys[i] == key) {
+                    this.memberValues[i] = item;
+                    return;
+                }
+                i = i + 1;
+            }
+            this.memberKeys.push(key);
+            this.memberValues.push(item);
+        }
+    }
+
+    export func homNull() -> HomNode {
+        return HomNode { };
+    }
+
+    export func homNumber(val n: F64) -> HomNode {
+        return HomNode { kind = HomType.Number, number = n };
+    }
+
+    export func homBoolean(val flag: Bool) -> HomNode {
+        return HomNode { kind = HomType.Boolean, boolean = flag };
+    }
+
+    export func homString(val s: String) -> HomNode {
+        return HomNode { kind = HomType.String, text = s };
+    }
+
+    export func homArray() -> HomNode {
+        return HomNode { kind = HomType.Array };
+    }
+
+    export func homObject() -> HomNode {
+        return HomNode { kind = HomType.Object };
+    }
+};

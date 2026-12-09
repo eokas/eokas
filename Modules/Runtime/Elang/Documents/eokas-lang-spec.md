@@ -44,7 +44,7 @@ Eokas 是一种更现代的 C 语言：在保留 C 语言核心语义与习惯�
 | 签名专用 | `void` |
 | 字面量 / 隐式绑定 | `true`、`false`、`this`、`self` |
 
-**非保留字说明**：内置类型名（`I8`…`U64`、`F32`、`F64`、`Bool`、`String`、`Array`、`Heap`、`Ref`）以及 `eokas.pkg` 中的工程字段名（如 `name`、`eokas`、`native`）**不是** Eokas 源码保留字；用户标识符与内置类型名同名时是否允许、如何解析，不在本节规定。
+**非保留字说明**：内置类型名（`I8`…`U64`、`F32`、`F64`、`Bool`、`Char`、`String`、`Array`、`Heap`、`Ref`）以及 `eokas.pkg` 中的工程字段名（如 `name`、`eokas`、`native`）**不是** Eokas 源码保留字；用户标识符与内置类型名同名时是否允许、如何解析，不在本节规定。
 
 下列记号除不得作普通标识符外，另有**专用语法位置**限制：
 
@@ -102,6 +102,7 @@ if (ok) { /* 行内块注释 */ }
 ```
 
 **字符串字面量**内的 `//` 与 `/*`、`*/` 按普通字符处理，**不**视为注释（见「字面量」之「字符串字面量」）。
+**字符字面量**内的 `//` 与 `/*`、`*/` 同样按普通字符处理，**不**视为注释（见「字面量」之「字符字面量」）。
 
 ## 内置数据类型
 
@@ -120,16 +121,19 @@ Eokas 提供下列内置类型，名称即类型名，在类型注解与上下�
 | `F32`    | 32 位浮点数    |
 | `F64`    | 64 位浮点数    |
 | `Bool`   | 布尔值         |
+| `Char`   | 一个字符（一字节） |
 | `String` | 字符串         |
 | `Array<T>` | 变长、元素在连续存储中存放的数组（见下文） |
 | `Heap<T>` | 显式分配的连续动态元素区句柄（见下文） |
 | `Ref<T>` | 对单个 `T` 的引用；可由 `Heap.at` 取得或与 C 指针对齐（见下文） |
 
+内置整数、浮点与 `Bool` 的**显式转换**方法由 `eokas.kernel` 的 `To*` 契约给出，见「类型相容」之「显式转换（To* 契约）」。`String` **不**遵循这些契约。
+
 ### 参数化内置类型
 
 除上表所列标量内置类型外，语言提供下列 **参数化** 内置类型：`Array<T>`、`Heap<T>`、`Ref<T>`。书写形式为内置类型名、尖括号、**一个**类型实参 `T`、闭尖括号，例如 `Array<I32>`、`Heap<I64>`、`Ref<String>`。
 
-- **类型实参**须为**闭合类型**：任意内置数值类型、`Bool`、`String`、用户定义的 `struct` / `enum`、用户 `schema` 的闭合形式 `Schema<…>`（若有形参），以及（在互不作为实参产生歧义时）其它本规范已定义的类型。
+- **类型实参**须为**闭合类型**：任意内置数值类型、`Bool`、`Char`、`String`、用户定义的 `struct` / `enum`、用户 `schema` 的闭合形式 `Schema<…>`（若有形参），以及（在互不作为实参产生歧义时）其它本规范已定义的类型。
 - **尖括号** `<` `>` 在 **类型位置** 中出现（变量与字段的类型注解、类型定义处的形参列表、`func` / `proc` 签名中的类型等），亦可在**调用位置**出现：被调表达式与值实参列表的 `(` 之间可写**类型实参**列表（见「函数」之「调用函数」）。其它上下文中 `<`、`>` 仍为关系运算符（见「运算符」）；解析器在须解析为类型实参列表的语法位置与比较表达式之间消歧。
 - **内置**参数化类型本版本**仅** `Array`、`Heap`、`Ref`。用户 `schema`、`struct`、**`proc`** 亦可声明**类型形参**并以尖括号提供类型实参；各类 **`func` 签名**（顶层、方法、匿名）亦可声明类型形参（见「用户定义类型」之「泛型与类型形参」及「函数」之「函数泛型与类型形参」）。用户 `enum` 本版本**非**泛型。
 
@@ -229,11 +233,11 @@ var mixed: Array<I32> = Array<I32>{0, 1 + 2, 3};
 创建与释放**仅**通过模块 `eokas.kernel` 导出的下列泛型顶层函数（使用方须 `import eokas.kernel;`，见「标准库模块 `eokas.kernel`」）：
 
 ```eokas
-func make<T>(val count: U64) -> Heap<T> { /* 由实现提供 */ }
-func drop<T>(val heap: Heap<T>) -> void { /* 由实现提供 */ }
+func make<T>(val count: U64) -> Heap<T>
+func drop<T>(val heap: Heap<T>) -> void
 ```
 
-- `make<T>(count)`：分配含 `count` 个元素的区；每个元素初始化为 `T` 的**默认初值**。`T` 无默认初值 → **编译错误**。标量默认 `0` / `false`；`String` 为 `""`；`Ref<U>` 为 None（无效引用）；`Array<U>` 为空数组（`count()` 为 `0`）；用户 `struct` 须各字段均有字段默认值。`count == 0` 仍得到须 `drop` 的句柄。分配失败（含元素区尺寸溢出）为运行期错误，**不**返回「空句柄」。调用处须写出类型实参（无法仅由 `count` 推断 `T`）。
+- `make<T>(count)`：分配含 `count` 个元素的区；每个元素初始化为 `T` 的**默认初值**。`T` 无默认初值 → **编译错误**。标量默认 `0` / `false`；`Char` 为 `'\x00'`；`String` 为 `""`；`Ref<U>` 为 None（无效引用）；`Array<U>` 为空数组（`count()` 为 `0`）；用户 `struct` 须各字段均有字段默认值。`count == 0` 仍得到须 `drop` 的句柄。分配失败（含元素区尺寸溢出）为运行期错误，**不**返回「空句柄」。调用处须写出类型实参（无法仅由 `count` 推断 `T`）。
 - `drop<T>(heap)`：释放 `heap` 所指区。先对仍存在的元素执行该类型的释放语义（`String` 释放其字符存储；标量无额外动作；元素类型为 `Heap<U>` 时**不**递归 `drop` 内层），再释放元素存储。与此同时，由该区 `at` 得到的**所有** `Ref` **自动变为 None**。`T` 可由实参推断。对无效句柄调用为运行期错误。
 
 ```eokas
@@ -307,6 +311,30 @@ if (ok) {
 r.reset();
 ```
 
+### 内置字符 `Char`
+
+`Char` 为语言提供的内置**值类型**，表示**一个**字符。本版一字节一字符（与 `String`、`\xHH`、C `char` 同一单位）。**不是** `U8`、**不是** `I8`、**不是**长度为 1 的 `String`。
+
+- **默认初值**：未写初始化表达式且已给出类型注解 `Char` 时，初值为 `'\x00'`（NUL）。
+- **比较**：`==` `!=` `<` `>` `<=` `>=` 两侧须均为 `Char`，按字节序；结果为 `Bool`。
+- **禁止**：算术、位运算、移位；当作 `if` / 循环条件；与任意数值类型、`Bool` 或 `String` 隐式互转；下标 `[]`。
+- **不**提供与 `U8` 的转换方法。
+- **内置可调用 API**（`primary.name(...)`，就是 `Char` 的方法，**不是**另一个类型的包装）。分类按**无符号字节**，与 Char 字节序一致：
+  - `toString`：`toString() -> String` — 长度为 1 的字符串（含 `'\x00'`）。`Char` **遵循** `ToString`（见「显式转换（To* 契约）」）
+  - `inRange`：`inRange(val lo: Char, val hi: Char) -> Bool` — `lo <= this <= hi`
+  - `isAscii`：`isAscii() -> Bool` — `0x00`…`0x7F`
+  - `isControl`：`isControl() -> Bool` — `0x01`…`0x1F` 或 `0x7F`（不含 NUL）
+  - `isSpace`：`isSpace() -> Bool` — 仅 `' '`（不是 C `isspace`）
+  - `isNumber`：`isNumber() -> Bool` — `'0'`…`'9'`
+  - `isUpper` / `isLower`：`'A'`…`'Z'` / `'a'`…`'z'`
+  - `isPunct`：`isPunct() -> Bool` — ASCII 标点四段（`0x21-0x2F`、`0x3A-0x40`、`0x5B-0x60`、`0x7B-0x7E`）
+  - `isAlpha`：`isUpper || isLower`
+  - `isHex`：`isNumber` 或 `'A'`…`'F'` / `'a'`…`'f'`
+  - `isAlphaNumber`：`isAlpha || isNumber`
+  - `isAlpha_`：`isAlpha || '_'`
+  - `isAlphaNumber_`：`isAlphaNumber || '_'`
+- 字面量见「字面量」之「字符字面量」。
+
 ### 内置字符串 `String`
 
 `String` 为语言提供的内置**值类型**，**不是**用户用 `struct` 定义的类型，**不是** C 的 `const char*`，也**不是** `Ref<U8>`。它拥有一段字符，可复制；值永不为「空指针」。
@@ -317,6 +345,7 @@ r.reset();
 - **比较**：`==` `!=` `<` `>` `<=` `>=` 两侧须均为 `String`，按字符（字节）序；结果为 `Bool`（见「运算符」）。
 - **禁止**：当作 `if` / 循环条件；与任意数值类型或 `Bool` 隐式互转；下标 `[]`；用二元 `+` 拼接。拼接使用内置 API **`concat`**。
 - **不提供**名为 `length` 的自由函数或字段属性；字符个数仅通过 **`count()`** 获得。
+- **不遵循** `eokas.kernel` 转换契约 `ToI8`…`ToString`（**不**提供 `.toI32()` 等从字符串解析的方法）。
 
 **内置可调用 API**
 
@@ -325,26 +354,26 @@ r.reset();
 | 名称 | 签名（示意） | 行为 |
 | ---- | ------------ | ---- |
 | `count` | `count() -> I32` | 当前字符个数 |
-| `at` | `at(val i: I32) -> U8` | 第 `i` 个字符（一字节，以 `U8` 给出）；合法范围 `0 <= i < count()` |
+| `at` | `at(val index: U32) -> Char` | 第 `index` 个字符；合法范围 `0 <= index < count()`（`count()` 仍为 `I32`）。整数字面量可适配至 `U32`；`I32` 变量须 `.toU32()` |
 | `concat` | `concat(val other: String) -> String` | 产生由本串后接 `other` 构成的新串 |
 | `slice` | `slice(val start: I32, val n: I32) -> String` | `0 <= start <= count()` 且 `n >= 0`；结果字符数为 `min(n, count() - start)` |
 | `replace` | `replace(val from: String, val to: String) -> String` | 将所有非重叠的 `from` 替换为 `to`，产生新串；`from` 为空时结果为本串 |
 | `startsWith` | `startsWith(val prefix: String) -> Bool` | 是否以 `prefix` 为前缀 |
 
-对 `at`、`slice` 的**越界**（`at` 的 `i` 不在 `0 <= i < count()`；`slice` 的 `start` 不在 `0 <= start <= count()` 或 `n < 0`）：实现**不得**静默成功；须为编译期或运行期错误（可判定的常量越界宜在编译期报错）。
+对 `at`、`slice` 的**越界**（`at` 的 `index` 不在 `0 <= index < count()`；`slice` 的 `start` 不在 `0 <= start <= count()` 或 `n < 0`）：实现**不得**静默成功；须为编译期或运行期错误（可判定的常量越界宜在编译期报错）。
 
 ```eokas
 var s: String = "abc";
 var n: I32 = s.count();
-var b: U8 = s.at(0);
-var t: String = s.concat("d").slice(1, 2);
+var ch: Char = s.at(0);
+var t: String = s.concat("d").concat('!'.toString()).slice(1, 2);
 ```
 
 与 C / C++ 头文件中 `const char*`、`std::string`、`const std::string`、`const std::string&` 的映射见「C 语言互操作」之「类型映射」。语言类型始终为 `String`；头文件写法只作为起源，供调用边界 lowering，不把 C++ 类或引用引进本语言类型系统。
 
 ## 字面量
 
-**字面量**是源码中直接书写其值的表达式形式，可作为初始化式、实参、`case` 标签等位置的**主表达式**（primary expression）。本节规定整数、浮点、字符串与布尔字面量的词法形态与类型；`Array<T>` 的创建见「内置数组 `Array<T>`」之「数组值」。`Heap<T>` **无**字面量形式，创建见「内置堆 `Heap<T>`」之 `make`。字符字面量等在后续版本补充。
+**字面量**是源码中直接书写其值的表达式形式，可作为初始化式、实参、`case` 标签等位置的**主表达式**（primary expression）。本节规定整数、浮点、字符、字符串与布尔字面量的词法形态与类型；`Array<T>` 的创建见「内置数组 `Array<T>`」之「数组值」。`Heap<T>` **无**字面量形式，创建见「内置堆 `Heap<T>`」之 `make`。
 
 ### 整数字面量
 
@@ -402,6 +431,29 @@ var light = 3.0e8;
 var small: F64 = 1.5e-10;
 var coarse: F32 = 2.5e2f;
 ```
+
+### 字符字面量
+
+字符字面量由**一对单引号** `'` 界定；**单引号内部只能有一个字符**。
+
+```eokas
+var a: Char = 'A';
+var b = 'B';
+var hex: Char = '\xEE';
+```
+
+类型为 `Char`。该唯一字符可以是：
+
+- 一个普通源字符（不含 `'`、`\`、换行），如 `'A'`、`'"'`
+- 一个转义序列（与字符串字面量相同，**整个序列计作一个字符**）：`\n` `\r` `\t` `\a` `\b` `\f` `\v`、`\\` `\'` `\"`、`\xHH`（恰好两位十六进制数字，一字节）
+
+下列均为**词法错误**（不进入语法）：
+
+- 空：`''`
+- 多于一个字符：`'AB'`、`'中'`（UTF-8 多字节）
+- 非法转义、未闭合的 `'`、内部出现未转义换行
+
+未转义的 `'` 不能作为该唯一字符；要写单引号本身须用 `'\''`。
 
 ### 字符串字面量
 
@@ -482,7 +534,7 @@ struct T : S { }
 | **闭合类型** | 使用处须写 **`Name<Arg1, …>`**（与 `Array<T>` 相同尖括号语法）；泛型 **`proc`**、泛型 **`struct`/`schema`** 的**未闭合**名称 `Name`（无 `<…>`）**不是**完整类型，在类型位置使用为**编译错误** |
 | **实参个数** | 类型实参个数须与形参个数**相等**；`:` 子句与方法签名中的 `Base<T>` 等，尖括号内实参须在形参作用域内可解析 |
 | **约束 `T: S`** | 形参后可写 **一个** **`:`** + **schema 类型** `S`（`S` 可为非泛型 schema，或 `S<…>` 且 `…` 可引用同定义内其它形参）。**不**允许多个约束、**不**允许约束为非 schema 类型 |
-| **约束语义** | 对形参 `T: S`（**Constrains**：**契约 S** 约束 **T**），在**闭合**该定义时为 `T` 选择的类型实参 `U` 须为**闭合的**用户 `struct` 类型，且 **U** 对 **S** 须成立 **Satisfies**（实现 **S** 的有效方法集，规则同「结构体（`struct`）」之「遵循契约（`:` 子句）」）；不成立为**编译错误**。适用于 `schema` / `struct` / `proc` 在**类型位置**的 `Name<U, …>`，以及可调用体调用或类型注解处的 `<U, …>`。无约束形参仍可接受任意**闭合类型**（内置标量、`Bool`、`String`、`enum`、用户 `struct`、其它 `schema` 闭合形式等，见「内置参数化类型」之类型实参）。字段、值形参或返回类型中的裸形参名 `T` 表示该次实例化的对应实参类型 |
+| **约束语义** | 对形参 `T: S`（**Constrains**：**契约 S** 约束 **T**），在**闭合**该定义时为 `T` 选择的类型实参 `U` 须为**闭合的**用户 `struct` 类型，且 **U** 对 **S** 须成立 **Satisfies**（实现 **S** 的有效方法集，规则同「结构体（`struct`）」之「遵循契约（`:` 子句）」）；不成立为**编译错误**。适用于 `schema` / `struct` / `proc` 在**类型位置**的 `Name<U, …>`，以及可调用体调用或类型注解处的 `<U, …>`。无约束形参仍可接受任意**闭合类型**（内置标量、`Bool`、`Char`、`String`、`enum`、用户 `struct`、其它 `schema` 闭合形式等，见「内置参数化类型」之类型实参）。字段、值形参或返回类型中的裸形参名 `T` 表示该次实例化的对应实参类型 |
 
 ```eokas
 schema MySchema<T> {
@@ -539,7 +591,8 @@ schema Number {
 - **默认实现**：同一方法也可在返回类型之后写 **`{ ... }` 函数体**作为默认实现；规则与同形的有体 `func` 一致（含 `self`、`return`）；闭合 `}` 后**不**写分号。`struct` **遵循**该契约时是否可依赖默认体而省略同名实例方法，**后续版本**规定；本版本要求**遵循方**仍须提供与契约**签名相同**、**未精化**的实例方法（见「结构体（`struct`）」之「遵循契约（`:` 子句）」）。
 - **类型定义收尾**：闭合类型体的 `}` 后**不**写分号（与 `struct`、`enum` 相同）。
 - **方法名**：合法标识符，须为小驼峰。类型体内不得出现两个同名 `func` 声明；亦**不得**声明与任一基契约有效方法集中已有方法**同名**的 `func`（见本节「遵循契约（`:` 子句）」之**禁止精化**）。
-- **本版本不规定**：内置类型如何声明实现某一 `schema`、运算符表达式如何按 `schema` 分发到 `add` 等方法——上述语义在后续版本补充。
+- **本版本规定**：内置标量对 `eokas.kernel` 转换契约 `ToI8`…`ToString` 的 **Satisfies** 见「类型相容」之「显式转换（To* 契约）」。用户 `struct` **遵循** `To*` 时须实现对应方法（与普通用户契约相同）。
+- **本版本不规定**：内置类型如何声明实现**运算符** `schema`（`Add`、`Predicate` 等）、运算符表达式如何按 `schema` 分发到 `add` 等方法——上述语义在后续版本补充。
 
 `schema` 所引入的名称在类型位置作为**类型名**使用，表示**契约类型**。用于变量、`struct` 字段、函数形参与返回类型等**值位置**时，绑定或表达式的**静态类型**为该契约；运行时载荷为某一**遵循**该契约的用户 `struct` 实例（具体承载的 `struct` 类型**不**作为该绑定在类型系统中的可见类型）。泛型契约在类型位置须以**闭合**形式写出（如 `MySchema<I32>`），规则见「泛型与类型形参」。
 
@@ -674,7 +727,7 @@ proc Handler<T>(val e: T) -> void;
 
 | 种类           | 类型注解                         | 字段中的值           |
 | -------------- | -------------------------------- | -------------------- |
-| **数据值字段** | 内置标量、`Bool`、`String`、`struct`、用户 `schema`（闭合形式，见「契约（`schema`）」之「契约值类型」）、`enum`、`Array<T>`、`Heap<T>`、`Ref<T>` 等非函数类型 | 与类型相符的数据值 |
+| **数据值字段** | 内置标量、`Bool`、`Char`、`String`、`struct`、用户 `schema`（闭合形式，见「契约（`schema`）」之「契约值类型」）、`enum`、`Array<T>`、`Heap<T>`、`Ref<T>` 等非函数类型 | 与类型相符的数据值 |
 | **函数值字段** | 由 `proc` 引入的**函数类型名**（见「函数类型（`proc`）」） | 与签名相符的**函数值**（见「函数」之「函数值（匿名）」） |
 
 通过 `.` 调用函数值字段时，**不**向被调函数注入隐式 `this` 或隐式「接收者」实参（调用侧**无**与实例方法类似的隐式绑定）；若逻辑须访问某一 `struct` 实例，须在函数类型签名中以**显式形参**传入。若字段初值或初始化式为 `func<T>(...) -> T { ... }` / `func(...) -> T { ... }` 函数值，其**函数体内部**仍适用「函数」之「`self`」：`self` 指该函数值自身，而非 `struct` 实例。
@@ -855,7 +908,7 @@ enum MyEnum { One, Two, Three }
 - **用户 `schema`**（类型位置）：泛型 `schema` 的闭合形式类型相同当且仅当为**同一** `schema` 定义且各类型实参**逐对相同**。
 - **`proc` 函数类型**（见「函数类型（`proc`）」）：`ProcName<A, …>` 与 `ProcName<B, …>` 相同当且仅当为**同一** `proc` 定义且各类型实参**逐对相同**；未闭合的 `ProcName` 不参与类型相等比较（在类型位置非法）。
 - **内联 `func<…>(…) -> R` 类型**（若出现在类型注解中）：在将类型形参按同名替换为同一组闭合类型后，值形参与返回类型逐对相同则类型相同；细则见「函数」之「函数值（匿名）」。
-- **内置标量与其它内置类型**（`Bool`、`String`、各数值类型等）：名称相同则类型相同。
+- **内置标量与其它内置类型**（`Bool`、`Char`、`String`、各数值类型等）：名称相同则类型相同。
 
 由**数组值**初始化 `Array<T>` 时，各元素须与 `T` **相容**（与数组值中尖括号所给出的 `T` 一致，见「数组值」）。**T** 为契约类型时，各元素须分别符合下述「`struct` → `schema`」规则（**Satisfies**）。
 
@@ -871,7 +924,77 @@ enum MyEnum { One, Two, Three }
 
 **升格**：目标类型 **T** 与源类型 **S** 属**同一族**，且 **S** 位宽 **不大于** **T** 位宽时，**S** 的值可隐式相容于 **T**（仅**窄→宽**，**无**隐式窄化）。示例：`F32` → `F64`；`I8` → `I16` / `I32` / `I64`；`U8` → `U64`。
 
-**禁止**隐式转换：**I** ↔ **U**、**I** ↔ **F**、**U** ↔ **F**（含同位宽，如 `I32` 与 `U32`、`I32` 与 `F32`）；同族**宽→窄**（如 `I64` → `I32`、`F64` → `F32`）；`Bool`、`String` 与任意数值类型之间。
+**禁止**隐式转换：**I** ↔ **U**、**I** ↔ **F**、**U** ↔ **F**（含同位宽，如 `I32` 与 `U32`、`I32` 与 `F32`）；同族**宽→窄**（如 `I64` → `I32`、`F64` → `F32`）；`Bool`、`Char`、`String` 与任意数值类型之间；`Char` 与 `U8` / `I8` 之间。
+上述禁止的显式路径为 `eokas.kernel` 的 `To*` 契约方法（见下一小节）。**不**改变本节隐式规则：`To*` **不是**隐式转换。
+
+### 显式转换（To* 契约）
+
+`eokas.kernel` 导出下列无类型形参的转换契约。方法名为小驼峰，与契约名对应。调用形式为 `primary.toI32()` 等（见「成员访问 `.`」）。契约名注入各模块根作用域（与 `Add` 相同，无需 `import eokas.kernel`）。
+
+| 契约 | 方法签名 |
+| ---- | -------- |
+| `ToI8` | `toI8() -> I8` |
+| `ToI16` | `toI16() -> I16` |
+| `ToI32` | `toI32() -> I32` |
+| `ToI64` | `toI64() -> I64` |
+| `ToU8` | `toU8() -> U8` |
+| `ToU16` | `toU16() -> U16` |
+| `ToU32` | `toU32() -> U32` |
+| `ToU64` | `toU64() -> U64` |
+| `ToF32` | `toF32() -> F32` |
+| `ToF64` | `toF64() -> F64` |
+| `ToBool` | `toBool() -> Bool` |
+| `ToString` | `toString() -> String` |
+
+**无恒等**：类型 `T` **不**遵循 `ToT`。同族窄→宽仍可走上一节隐式升格，不必调用 `.toX()`。
+
+**内置 Satisfies 矩阵**（`Y` = 该源类型遵循该契约，因而其上可调用对应方法；`—` = 不遵循，调用为编译错误）：
+
+| 源 \\ 契约 | ToI8 | ToI16 | ToI32 | ToI64 | ToU8 | ToU16 | ToU32 | ToU64 | ToF32 | ToF64 | ToBool | ToString |
+| ---------- | ---- | ----- | ----- | ----- | ---- | ----- | ----- | ----- | ----- | ----- | ------ | -------- |
+| `I8` | — | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |
+| `I16` | Y | — | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |
+| `I32` | Y | Y | — | Y | Y | Y | Y | Y | Y | Y | Y | Y |
+| `I64` | Y | Y | Y | — | Y | Y | Y | Y | Y | Y | Y | Y |
+| `U8` | Y | Y | Y | Y | — | Y | Y | Y | Y | Y | Y | Y |
+| `U16` | Y | Y | Y | Y | Y | — | Y | Y | Y | Y | Y | Y |
+| `U32` | Y | Y | Y | Y | Y | Y | — | Y | Y | Y | Y | Y |
+| `U64` | Y | Y | Y | Y | Y | Y | Y | — | Y | Y | Y | Y |
+| `F32` | Y | Y | Y | Y | Y | Y | Y | Y | — | Y | — | Y |
+| `F64` | Y | Y | Y | Y | Y | Y | Y | Y | Y | — | — | Y |
+| `Bool` | Y | Y | Y | Y | Y | Y | Y | Y | — | — | — | Y |
+| `Char` | — | — | — | — | — | — | — | — | — | — | — | Y |
+| `String` | — | — | — | — | — | — | — | — | — | — | — | — |
+
+`void`、`Array<T>`、`Heap<T>`、`Ref<T>` **不**遵循任一 `To*`。
+
+**值语义**
+
+| 转换 | 规则 |
+| ---- | ---- |
+| 整数 ↔ 整数（含 **I**↔**U**、窄化） | 按目标位宽截断或环绕 |
+| 整数 → 浮点；`F32`↔`F64` | 数值转换 |
+| 浮点 → 整数 | 向零截断；超出目标范围、`NaN`、`Inf` 的结果由实现规定 |
+| 整数 → `Bool` | `0` 为 `false`，非 `0` 为 `true` |
+| `Bool` → 整数 | `false` 为 `0`，`true` 为 `1` |
+| 整数 → `String` | 十进制文本 |
+| 浮点 → `String` | 十进制文本，精度由实现规定 |
+| `Bool` → `String` | `"true"` / `"false"` |
+| `Char` → `String` | 长度为 1 的字符串（含 `'\x00'`） |
+
+**禁止**把内置标量隐式赋给契约值类型：`var x: ToI32 = someI8` 为编译错误（「类型相容」之 `struct` → `schema` 仅适用于用户结构）。`T: ToI32` Constrains 对内置整数（除 `I32` 自身）成立。
+
+用户 `struct` 可写 `struct P : ToString { func toString() -> String { ... } }`，须实现契约方法，否则为编译错误。
+
+```eokas
+var a: I8 = 1;
+var b: I16 = a.toI16();
+var n: I32 = true.toI32();
+var s: String = 3.0f.toString();
+// var bad1: I8 = a.toI8();     // 恒等：I8 不遵循 ToI8
+// var bad2: I32 = "1".toI32(); // String 不遵循 ToI32
+// var bad3: Bool = 1.0f.toBool(); // F32 不遵循 ToBool
+```
 
 ### `struct` → `schema`
 
@@ -888,6 +1011,8 @@ enum MyEnum { One, Two, Three }
 ```eokas
 var x: F64 = 1.0f;   // F32 升格至 F64
 var n: I16 = 3;      // 整数字面量适配至 I16
+var m: I32 = n.toI32(); // 显式：I16 遵循 ToI32
+var t: String = true.toString();
 // var bad: I32 = 1u;  // U 与 I：编译错误
 ```
 
@@ -1212,7 +1337,7 @@ module app.demo {
 
 - 结果类型均为 `Bool`。
 - `==`、`!=`：两侧类型须**相容**（见「类型相容」）。
-- `<`、`>`、`<=`、`>=`：两侧须为数值类型或均为 `String`；数值侧须满足与 `==` 相同的**相容**规则。不对其它类型做次序比较。
+- `<`、`>`、`<=`、`>=`：两侧须为数值类型、均为 `String`、或均为 `Char`；数值侧须满足与 `==` 相同的**相容**规则。不对其它类型做次序比较。
 
 ### 逻辑 `&&` `||` `!`
 
@@ -1305,7 +1430,7 @@ var tag: MyEnum = MyEnum.Two;
 
 **限定名**：左操作数为模块**导入别名**（`import Alias = ...` 引入的 `Alias`）时，`.` 用于访问该模块 `export` 的类型或值。左操作数不得为默认导入（`import TargetModulePath;`）的模块名片段而使用 `段.符号` 形式；默认导入的符号须无前缀访问，别名导入的符号须写 `Alias.symbol`。
 
-**内置 `Array<T>`、`Heap<T>`、`Ref<T>` 与 `String`**：左操作数类型为 `Array<T>`、`Heap<T>`、`Ref<T>` 或 `String` 时，`.` 右侧须为对应内置类型已规定的**内置可调用 API 名称**（见「内置数组 `Array<T>`」「内置堆 `Heap<T>`」「内置引用 `Ref<T>`」「内置字符串 `String`」）。访问的结果类型为该 API 签名的函数类型，须继续以 `(...)` 调用。**不提供**数据字段式成员（例如不存在 `.length`）。
+**内置 `Array<T>`、`Heap<T>`、`Ref<T>`、整数、浮点、`Bool`、`Char` 与 `String`**：左操作数类型为上述之一时，`.` 右侧须为对应内置类型已规定的**内置可调用 API 名称**（见「内置数组 `Array<T>`」「内置堆 `Heap<T>`」「内置引用 `Ref<T>`」「内置字符 `Char`」「内置字符串 `String`」，以及「类型相容」之「显式转换（To* 契约）」）。访问的结果类型为该 API 签名的函数类型，须继续以 `(...)` 调用。**不提供**数据字段式成员（例如不存在 `.length`）。
 
 对不具备合法 `.` 右操作数的类型（既非上述静态形式、亦非 `struct` 字段或实例方法、亦非 `schema` 有效方法集成员、亦非上述内置 API 名称）使用 `.`，为编译错误。
 
@@ -1377,9 +1502,9 @@ if (expr) stmt else if (expr) stmt else stmt
 
 `else` 与后一条 `if` 结合时，等价于 `else { if (...) ... }`（悬挂 `else` 归属最近的 `if`）。
 
-**`switch`**：括弧内表达式的类型须为下列之一：**内置整数类型**（`I8`、`I16`、`I32`、`I64`、`U8`、`U16`、`U32`、`U64`）、`String`，或某一用户 `enum` 类型。**不得**为浮点、布尔或其它未列出的类型。
+**`switch`**：括弧内表达式的类型须为下列之一：**内置整数类型**（`I8`、`I16`、`I32`、`I64`、`U8`、`U16`、`U32`、`U64`）、`Char`、`String`，或某一用户 `enum` 类型。**不得**为浮点、布尔或其它未列出的类型。
 
-`case` 标签须为与括弧内表达式类型**相容**的编译期常量表达式（见「类型相容」）：整数判别式为**与判别式同一有符号或无符号整数族**内的整数字面量或编译期整数值（可经升格相容，如判别式为 `I16` 时 `case 1` 合法）；**不得**在以 `U*` 为判别式时使用仅属 **I** 族的标签常量，反之亦然。`String` 判别式对应字符串字面量；`enum` 判别式对应该枚举的枚举常量（`TypeName.Member`，与「成员访问」一致），且与判别式须为同一 `enum` 类型。**不得**使用浮点、布尔、`Array` 等其它类型作为 `case` 标签。`default` 至多出现一次。各分支通常以 `break` 结束，以免落入下一分支。
+`case` 标签须为与括弧内表达式类型**相容**的编译期常量表达式（见「类型相容」）：整数判别式为**与判别式同一有符号或无符号整数族**内的整数字面量或编译期整数值（可经升格相容，如判别式为 `I16` 时 `case 1` 合法）；**不得**在以 `U*` 为判别式时使用仅属 **I** 族的标签常量，反之亦然。`String` 判别式对应字符串字面量；`Char` 判别式对应字符字面量；`enum` 判别式对应该枚举的枚举常量（`TypeName.Member`，与「成员访问」一致），且与判别式须为同一 `enum` 类型。**不得**使用浮点、布尔、`Array` 等其它类型作为 `case` 标签。`default` 至多出现一次。各分支通常以 `break` 结束，以免落入下一分支。
 
 ```eokas
 switch (expr)
@@ -1602,13 +1727,43 @@ struct MyStruct {
 标准库模块 **`eokas.kernel`** 提供语言内核表面。本版本规定其与动态存储相关的导出函数如下；使用方须显式 `import eokas.kernel;`，默认**不**隐式导入。
 
 ```eokas
-export func make<T>(val count: U64) -> Heap<T> { /* 由实现提供 */ }
-export func drop<T>(val heap: Heap<T>) -> void { /* 由实现提供 */ }
+export func make<T>(val count: U64) -> Heap<T>
+export func drop<T>(val heap: Heap<T>) -> void
 ```
 
-`make` / `drop` 的语义见「内置堆 `Heap<T>`」之「创建与释放」。二者为该模块 `export` 的泛型顶层函数；函数体由实现提供（编译器 intrinsic 或库实现），对源码表现为已 `export` 的完整 `func` 定义（见「模块」之「导出」）。
+`make` / `drop` 的语义见「内置堆 `Heap<T>`」之「创建与释放」。二者由编译器作为 `eokas.kernel` 模块的 `export` 提供，**不**出现在 Library 的 `.eokas` 源码中；使用方仍须 `import eokas.kernel`。契约 schema 仍由该包源码导出。
 
-该模块中现有的运算符能力 `schema`（如 `Add`、`schema Predicate` 等）仍由库源码导出；`schema Predicate<T>`（`and` / `or` / `not`）与 `Heap.removeAll` 的谓词函数类型 `func(val item: T) -> Bool` **不是**同一概念，**不得**混用。
+该模块导出运算符能力 `schema`（`Add`、`Predicate` 等）以及转换契约 `ToI8`…`ToString`（方法 `toI8()` … `toString()`）。内置类型对转换契约的 **Satisfies** 与值语义见「类型相容」之「显式转换（To* 契约）」。契约名注入各模块根作用域，**无需** `import eokas.kernel`（与 `make` / `drop` 不同）。
+`schema Predicate<T>`（`and` / `or` / `not`）与 `Heap.removeAll` 的谓词函数类型 `func(val item: T) -> Bool` **不是**同一概念，**不得**混用。
+
+## 标准库模块 `eokas.test`
+
+标准库模块 **`eokas.test`** 提供语言级单元测试表面，由 Library 包 `eokas.test` 实现（**不是**编译器 intrinsic）。使用方须在 `eokas.pkg` 中依赖该包，并显式 `import eokas.test;`；默认**不**隐式导入。本模块打印走 `eokas.io.console`（`writeLine`）。本版本**不**实现 `eokas test` CLI，也不扫描 `Tests/`。
+
+失败模型：无 `throw` / `panic`。`expect` / `assert` 记录失败并继续当前 `test`（软断言），返回 `Bool`；须提前结束时由调用方 `if (!assert(...)) { return; }`。
+
+```eokas
+export proc SuiteFn() -> void;
+
+export func suite(val args: Array<String>, val body: SuiteFn) -> I32;
+export func describe(val name: String, val body: SuiteFn) -> void;
+export func test(val name: String, val body: SuiteFn) -> void;
+
+export struct Expect<T> {
+    var actual: T;
+    func toBe(val expected: T) -> Bool;
+    func notToBe(val expected: T) -> Bool;
+}
+
+export func expect<T>(val actual: T) -> Expect<T>;
+export func assert(val cond: Bool, val msg: String) -> Bool;
+export func fail(val msg: String) -> void;
+export func skip(val msg: String) -> void;
+```
+
+- `suite`：保存 `args[0]` 为过滤子串（无参则跑全部），执行 `body`，打印摘要。退出码：全过 `0`，有失败 `1`，过滤无匹配 `2`。
+- `describe` / `test`：立即执行；全名为前缀 `/` 拼接。`test` 外调用 `expect` / `assert` / `fail` / `skip` 为错误。
+- `expect(x).toBe(y)`：以 `==` 比较（标量与 `String` 为内置相等；用户 `struct` 若 **Satisfies** `Equals` 则走该契约）。
 
 ## C 语言互操作
 
@@ -1731,7 +1886,7 @@ Eokas **无** `typedef` 或类型别名语法。C 头文件中的 `typedef` **�
 | 具名函数指针 **Name** | **`proc Name(...)->R;`** / 类型位置 **Name** | 公开 API **不得**使用无名函数指针 |
 | `int` / `long` 等未定宽类型 | 公开 API **不得**使用 | 应使用 `<stdint.h>` 宽度类型 |
 | `size_t` / `intptr_t` / `uintptr_t` | `U64` / `I64` / `U64` | 与 64 位目标假设一致 |
-| `char`（非标量指针） | `I8` | |
+| `char`（非标量指针） | `I8` | 语言类型 `Char` **不**由本行引入；本轮 C `char` 仍映射为 `I8` |
 | `String` 调用 native | 按头文件**起源** lowering | 见下「字符串起源」 |
 | 可写 `char*`、`char* const`、`std::string&` | **不**映射为 `String` | 诊断为错误 |
 | `Bool` 调用 C | 传 **0** / **1** | 自 C 读 `int`：**0** → `false`，非 **0** → `true` |
@@ -2087,15 +2242,15 @@ module app.main {
 
 ```json
 {
-  "name": "eokas.time",
+  "name": "eokas.base",
   "version": "1.0.0",
   "eokas": {
     "engine": "eokas@01",
-    "modules": ["eokas.time"]
+    "modules": ["eokas.base.time"]
   },
   "native": {
     "engine": "cxx@17",
-    "modules": { "eokas.time.native": "eokas.time.native.hpp" }
+    "modules": { "eokas.base.native": "eokas.base.native.hpp" }
   },
   "target": { "kind": "static" }
 }

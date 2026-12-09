@@ -1356,6 +1356,79 @@ static bool writePackageLock(const PackageManifest& pkg, const String& pkgRoot, 
     return PackageLock::saveFile(lockPath, lock, error);
 }
 
+static bool visitDepPackage(
+    const String& depRoot,
+    const PackageManifest& depPkg,
+    std::set<String>& visiting,
+    std::set<String>& visited,
+    std::vector<String>& eokasFiles,
+    std::vector<CHeaderRef>& cHeaders,
+    std::vector<String>& extraLink,
+    CxxBuildCache& cxxCache,
+    const String& outDir,
+    String& error)
+{
+    String root = File::absolutePath(depRoot);
+    if (visited.find(root) != visited.end())
+        return true;
+    if (visiting.find(root) != visiting.end()) {
+        error = String::format("package '%s' has a cyclic dependency.", depPkg.name.cstr());
+        return false;
+    }
+    visiting.insert(root);
+
+    for (const PackageDep& child : depPkg.dependencies) {
+        String childRoot = File::absolutePath(File::combinePath(root, child.path));
+        String childPkgPath = File::combinePath(childRoot, "eokas.pkg");
+        if (!File::exists(childPkgPath)) {
+            error = String::format(
+                "dependency '%s' path '%s' is not a package root (missing eokas.pkg).",
+                child.name.cstr(), child.path.cstr());
+            visiting.erase(root);
+            return false;
+        }
+        PackageManifest childPkg;
+        if (!PackageManifest::loadFile(childPkgPath, childPkg)) {
+            error = String::format("dependency '%s': %s", child.name.cstr(), childPkg.error.cstr());
+            visiting.erase(root);
+            return false;
+        }
+        if (!childPkg.isLibrary()) {
+            error = String::format(
+                "package '%s' cannot depend on executable package '%s'.",
+                depPkg.name.cstr(), child.name.cstr());
+            visiting.erase(root);
+            return false;
+        }
+        if (!childPkg.hasEokas() && !childPkg.hasNative()) {
+            error = String::format("dependency '%s' has neither 'eokas' nor 'native'.", child.name.cstr());
+            visiting.erase(root);
+            return false;
+        }
+        if (!visitDepPackage(childRoot, childPkg, visiting, visited, eokasFiles, cHeaders, extraLink, cxxCache, outDir, error)) {
+            visiting.erase(root);
+            return false;
+        }
+    }
+
+    visiting.erase(root);
+    visited.insert(root);
+
+    if (depPkg.hasEokas())
+        collectEokasFiles(File::combinePath(root, "Source"), eokasFiles);
+    if (depPkg.hasNative()) {
+        if (!appendCxxPackageHeaders(root, depPkg, cHeaders, error))
+            return false;
+        LibraryArtifact artifact;
+        if (!buildCxxPackage(depPkg, root, cxxCache, artifact, error))
+            return false;
+        extraLink.insert(extraLink.end(), artifact.linkClosure.begin(), artifact.linkClosure.end());
+        if (!copyDynamicRuntime(artifact, depPkg.target.kind, outDir, error))
+            return false;
+    }
+    return true;
+}
+
 static int buildPackage(bool release, bool spawn, const std::vector<String>& args) {
     String pkgRoot = Process::workingPath();
     String pkgPath = File::combinePath(pkgRoot, "eokas.pkg");
@@ -1446,6 +1519,8 @@ static int buildPackage(bool release, bool spawn, const std::vector<String>& arg
             return fail(error);
     }
 
+    std::set<String> visiting;
+    std::set<String> visited;
     for (const PackageDep& dep : pkg.dependencies) {
         String depRoot = File::absolutePath(File::combinePath(pkgRoot, dep.path));
         String depPkgPath = File::combinePath(depRoot, "eokas.pkg");
@@ -1463,23 +1538,11 @@ static int buildPackage(bool release, bool spawn, const std::vector<String>& arg
                 "package '%s' cannot depend on executable package '%s'.",
                 pkg.name.cstr(), dep.name.cstr()));
         }
-
-        if (depPkg.hasEokas())
-            collectEokasFiles(File::combinePath(depRoot, "Source"), files);
-        if (depPkg.hasNative()) {
-            if (!appendCxxPackageHeaders(depRoot, depPkg, cHeaders, error))
-                return fail(error);
-            LibraryArtifact artifact;
-            String cError;
-            if (!buildCxxPackage(depPkg, depRoot, cxxCache, artifact, cError))
-                return fail(cError);
-            extraLink.insert(extraLink.end(), artifact.linkClosure.begin(), artifact.linkClosure.end());
-            if (!copyDynamicRuntime(artifact, depPkg.target.kind, outDir, cError))
-                return fail(cError);
-        }
         if (!depPkg.hasEokas() && !depPkg.hasNative()) {
             return fail(String::format("dependency '%s' has neither 'eokas' nor 'native'.", dep.name.cstr()));
         }
+        if (!visitDepPackage(depRoot, depPkg, visiting, visited, files, cHeaders, extraLink, cxxCache, outDir, error))
+            return fail(error);
     }
 
     String cpp;

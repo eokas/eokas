@@ -126,7 +126,7 @@ EOKAS_TEST_CASE(specLexComments) {
 
 // Spec: 词法错误 — 未闭合块注释、非法字符、不完整进制前缀。
 EOKAS_TEST_CASE(specLexErrors) {
-    Tokens s("# $ 'x' 0x 1d /* unclosed");
+    Tokens s("# $ 0x 1d /* unclosed");
 
     s.next();
     EOKAS_EXPECT(s.type() == Token::UNKNOWN);
@@ -135,18 +135,6 @@ EOKAS_TEST_CASE(specLexErrors) {
     s.next();
     EOKAS_EXPECT(s.type() == Token::UNKNOWN);
     EOKAS_EXPECT(s.value() == "$");
-
-    s.next();
-    EOKAS_EXPECT(s.type() == Token::UNKNOWN);
-    EOKAS_EXPECT(s.value() == "'");
-
-    s.next();
-    EOKAS_EXPECT(s.type() == Token::ID);
-    EOKAS_EXPECT(s.value() == "x");
-
-    s.next();
-    EOKAS_EXPECT(s.type() == Token::UNKNOWN);
-    EOKAS_EXPECT(s.value() == "'");
 
     s.next();
     EOKAS_EXPECT(s.type() == Token::UNKNOWN);
@@ -165,6 +153,33 @@ EOKAS_TEST_CASE(specLexErrors) {
 
     s.next();
     EOKAS_EXPECT(s.type() == Token::EOS);
+    return 0;
+}
+
+EOKAS_TEST_CASE(specLexCharLiteral) {
+    {
+        Tokens t("'A' '\\n' '\\xEE'");
+        t.next();
+        EOKAS_EXPECT(t.type() == Token::CHAR && t.value() == "A");
+        t.next();
+        EOKAS_EXPECT(t.type() == Token::CHAR); // 内容为实际换行字节
+        t.next();
+        EOKAS_EXPECT(t.type() == Token::CHAR && t.value() == "\\xEE");
+    }
+    {
+        Tokens t("''");
+        t.next();
+        EOKAS_EXPECT(t.type() == Token::UNKNOWN);
+    }
+    {
+        Tokens t("'AB'");
+        t.next();
+        EOKAS_EXPECT(t.type() == Token::UNKNOWN);
+    }
+    EOKAS_EXPECT(parseFail(
+        "module demo { func f() -> I32 { var c: Char = ''; return 0; } };"));
+    EOKAS_EXPECT(parseFail(
+        "module demo { func f() -> I32 { var c: Char = 'AB'; return 0; } };"));
     return 0;
 }
 

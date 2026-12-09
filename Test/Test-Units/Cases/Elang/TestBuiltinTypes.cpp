@@ -19,6 +19,7 @@ EOKAS_TEST_CASE(specBuiltinScalars) {
         "    var x: F32 = 0.0f;\n"
         "    var y: F64 = 0.0;\n"
         "    var ok: Bool = true;\n"
+        "    var ch: Char = 'A';\n"
         "    var s: String = \"\";\n"
         "    return 0;\n"
         "  }\n"
@@ -197,5 +198,23 @@ EOKAS_TEST_CASE(specBuiltinString) {
     EOKAS_EXPECT(source.contains("std::string(\""));
     EOKAS_EXPECT(source.contains("eokas_string_at"));
     EOKAS_EXPECT(source.contains("throw std::out_of_range"));
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var s: String = \"abc\";\n"
+        "    var c: Char = s.at(0);\n"
+        "    var t = s.concat('!'.toString());\n"
+        "    return c == 'a' ? t.count() : 0;\n"
+        "  }\n"
+        "};\n"));
+    EOKAS_EXPECT(semaFail(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var s: String = \"abc\";\n"
+        "    var i: I32 = 0;\n"
+        "    var c = s.at(i);\n"
+        "    return c == 97 ? 1 : 0;\n"
+        "  }\n"
+        "};\n"));
     return 0;
 }

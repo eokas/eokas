@@ -1,0 +1,67 @@
+module eokas.utests.literals {
+    import eokas.test;
+
+    export func runLiterals() -> void {
+        describe("literals", func() -> void {
+            test("decimal integer literals default to I32", func() -> void {
+                var a = 0;
+                var b = 99;
+                expect(a).toBe(0);
+                expect(b).toBe(99);
+            });
+
+            test("hex and binary integer literals", func() -> void {
+                var hex = 0xFF;
+                var hexUpper = 0Xff;
+                var bin = 0b10010011;
+                var binUpper = 0B1;
+                expect(hex).toBe(255);
+                expect(hexUpper).toBe(255);
+                expect(bin).toBe(147);
+                expect(binUpper).toBe(1);
+            });
+
+            test("unary minus on integer literals", func() -> void {
+                var e: I32 = -100;
+                expect(e).toBe(-100);
+                expect(-0).toBe(0);
+            });
+
+            test("float literals: F64 without suffix, F32 with f/F", func() -> void {
+                var x = 3.5;
+                var y = 3.5f;
+                var z: F32 = -3.5f;
+                expect(x).toBe(3.5);
+                expect(y).toBe(3.5f);
+                expect(z).toBe(-3.5f);
+            });
+
+            test("scientific notation", func() -> void {
+                var light = 3.0e8;
+                var small: F64 = 1.5e-1;
+                var coarse: F32 = 2.5e2f;
+                expect(light).toBe(300000000.0);
+                expect(small).toBe(0.15);
+                expect(coarse).toBe(250.0f);
+            });
+
+            test("string literals and escapes", func() -> void {
+                var s = "str";
+                expect(s).toBe("str");
+                expect("a\nb").toBe("a\nb");
+                expect("a\tb").toBe("a\tb");
+                expect("\\").toBe("\\");
+                expect("\"").toBe("\"");
+                var hexEsc = "\x41";
+                expect(hexEsc.count() > 0).toBe(true);
+            });
+
+            test("boolean literals", func() -> void {
+                var b = false;
+                var ok: Bool = true;
+                expect(b).toBe(false);
+                expect(ok).toBe(true);
+            });
+        });
+    }
+};

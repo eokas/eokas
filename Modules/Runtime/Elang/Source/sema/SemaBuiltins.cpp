@@ -1,5 +1,7 @@
 #include "SemaBuiltins.h"
 #include "SemaModule.h"
+#include "SemaTypeBuiltin.h"
+#include "SemaScope.h"
 
 namespace eokas
 {
@@ -44,6 +46,81 @@ namespace eokas
         return true;
     }
 
+    static SemaType* kernelGenericT(SemaModule* kernel, SemaScope* scope)
+    {
+        auto* tSym = kernel->newTypeSymbol();
+        tSym->name = "T";
+        tSym->type = kernel->newType<SemaTypeGenericParam>("T");
+        scope->addType(tSym);
+        return tSym->type;
+    }
+
+    static void installKernelHeapFunc(SemaModule* kernel, SemaTypeRegistry* registry, const String& name, bool isMake)
+    {
+        auto* func = kernel->newFunc();
+        func->name = name;
+        func->isIntrinsic = true;
+        func->typeParams.push_back("T");
+
+        SemaScope* scope = kernel->newScope(SemaScopeKind::FUNCTION, kernel->getRoot());
+        func->scope = scope;
+        SemaType* tParam = kernelGenericT(kernel, scope);
+        SemaType* heapT = kernel->newType<SemaTypeHeap>(tParam);
+
+        auto* ft = kernel->newType<SemaTypeFunc>("func");
+        ft->typeParams = func->typeParams;
+        ft->typeParamConstrains.push_back(nullptr);
+
+        SemaFunc::Param p;
+        p.variable = false;
+        if (isMake)
+        {
+            p.name = "count";
+            p.type = registry->typeU64();
+            func->ret = heapT;
+        }
+        else
+        {
+            p.name = "heap";
+            p.type = heapT;
+            func->ret = registry->typeVoid();
+        }
+        func->params.push_back(p);
+        ft->params.push_back(p.type);
+        ft->paramVariable.push_back(false);
+        ft->ret = func->ret;
+        func->type = ft;
+
+        auto* psym = kernel->newValueSymbol();
+        psym->name = p.name;
+        psym->type = p.type;
+        psym->scope = scope;
+        scope->addValue(psym);
+
+        auto* sym = kernel->newValueSymbol();
+        sym->name = name;
+        sym->type = ft;
+        sym->func = func;
+        sym->exported = true;
+        sym->scope = kernel->getRoot();
+        kernel->getRoot()->addValue(sym);
+        kernel->exportedValues[name] = sym;
+
+        auto* d = kernel->newDecl(SemaDeclKind::FUNC);
+        d->func = func;
+        kernel->toplevels().push_back(d);
+    }
+
+    void SemaBuiltins::installKernelHeapExports(SemaModule* kernel)
+    {
+        if (kernel == nullptr || kernel->getName() != "eokas.kernel")
+            return;
+        if (kernel->exportedValues.find("make") != kernel->exportedValues.end())
+            return;
+        installKernelHeapFunc(kernel, registry, "make", true);
+        installKernelHeapFunc(kernel, registry, "drop", false);
+    }
+
     SemaTypeSchema* SemaBuiltins::getSchema(const String& name) const
     {
         auto iter = schemas.find(name);
@@ -65,19 +142,11 @@ namespace eokas
     {
         SemaScope* root = module->getRoot();
 
-        // primitive type names
-        const char* PRIMS[] = {
-            "void", "Bool", "String",
-            "I8", "I16", "I32", "I64",
-            "U8", "U16", "U32", "U64",
-            "F32", "F64",
-        };
-        for (const char* p : PRIMS)
+        for (SemaTypePrimitive* prim : registry->primitives())
         {
-            String name(p);
             auto* sym = new SemaTypeSymbol();
-            sym->name = name;
-            sym->type = registry->getPrimitive(name);
+            sym->name = prim->getName();
+            sym->type = prim;
             sym->isBuiltin = true;
             types.push_back(sym);
             root->addType(sym);

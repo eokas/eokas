@@ -1,5 +1,8 @@
 #include "SemaType.h"
+#include "SemaTypeBuiltin.h"
 #include "SemaSatisfaction.h"
+#include "SemaModule.h"
+#include "SemaExpr.h"
 
 namespace eokas
 {
@@ -59,58 +62,96 @@ namespace eokas
         }
     }
 
-    bool SemaType::isVoid() const
+    SemaType* SemaType::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
     {
-        if (kind != SemaTypeKind::PRIMITIVE)
-            return false;
-        return static_cast<const SemaTypePrimitive*>(this)->prim == SemaPrimitiveKind::PRIM_VOID;
+        (void) name;
+        (void) ctx;
+        return nullptr;
     }
 
-    bool SemaType::isBool() const
+    bool SemaType::satisfiesKernel(SemaTypeSchema* schema) const
     {
-        if (kind != SemaTypeKind::PRIMITIVE)
-            return false;
-        return static_cast<const SemaTypePrimitive*>(this)->prim == SemaPrimitiveKind::PRIM_BOOL;
+        (void) schema;
+        return false;
     }
 
-    bool SemaType::isString() const
+    bool SemaType::hasDefaultValue() const
     {
-        if (kind != SemaTypeKind::PRIMITIVE)
-            return false;
-        return static_cast<const SemaTypePrimitive*>(this)->prim == SemaPrimitiveKind::PRIM_STRING;
+        return false;
     }
 
-    bool SemaType::isInteger() const
+    SemaType* SemaType::checkBinary(AstBinaryOper op, SemaExpr* lhs, SemaExpr* rhs,
+        SemaExprBinary* out, SemaTypeOpsContext& ctx) const
     {
-        if (kind != SemaTypeKind::PRIMITIVE)
-            return false;
-        switch (static_cast<const SemaTypePrimitive*>(this)->prim)
+        (void) out;
+        if (op == AstBinaryOper::EQ || op == AstBinaryOper::NE)
         {
-            case SemaPrimitiveKind::PRIM_I8:
-            case SemaPrimitiveKind::PRIM_I16:
-            case SemaPrimitiveKind::PRIM_I32:
-            case SemaPrimitiveKind::PRIM_I64:
-            case SemaPrimitiveKind::PRIM_U8:
-            case SemaPrimitiveKind::PRIM_U16:
-            case SemaPrimitiveKind::PRIM_U32:
-            case SemaPrimitiveKind::PRIM_U64:
-                return true;
-            default:
-                return false;
+            if (!ctx.mutuallyCastable(lhs, rhs))
+                ctx.diagnostics().error("operator", "cannot compare '%s' with '%s'.",
+                    SemaTypeRegistry::describe(lhs->type).cstr(),
+                    SemaTypeRegistry::describe(rhs->type).cstr());
+            return ctx.registry->typeBool();
         }
+        return nullptr;
     }
 
-    bool SemaType::isFloat() const
+    SemaType* SemaType::checkUnary(AstUnaryOper op, SemaExpr* operand,
+        SemaExprUnary* out, SemaTypeOpsContext& ctx) const
     {
-        if (kind != SemaTypeKind::PRIMITIVE)
+        (void) op;
+        (void) operand;
+        (void) out;
+        (void) ctx;
+        return nullptr;
+    }
+
+    SemaType* SemaType::checkIndex(SemaExpr* index, SemaTypeOpsContext& ctx) const
+    {
+        (void) index;
+        (void) ctx;
+        return nullptr;
+    }
+
+    SemaDiagnostics& SemaTypeOpsContext::diagnostics() const
+    {
+        return module->diagnostics();
+    }
+
+    SemaTypeFunc* SemaTypeOpsContext::makeFuncType(SemaType* ret, const std::vector<SemaType*>& params) const
+    {
+        auto* ft = module->newType<SemaTypeFunc>("func");
+        ft->ret = ret != nullptr ? ret : registry->typeVoid();
+        ft->params = params;
+        return ft;
+    }
+
+    SemaTypeHandle* SemaTypeOpsContext::makeHandle(SemaTypeKind kind, SemaType* element) const
+    {
+        return SemaNewHandle(module, kind, element);
+    }
+
+    bool SemaTypeOpsContext::couldCastExpr(SemaExpr* from, SemaType* to) const
+    {
+        if (to == nullptr || from == nullptr || from->type == nullptr)
             return false;
-        auto p = static_cast<const SemaTypePrimitive*>(this)->prim;
-        return p == SemaPrimitiveKind::PRIM_F32 || p == SemaPrimitiveKind::PRIM_F64;
+        if (to->isError() || from->type->isError())
+            return true;
+        if (from->kind == SemaExprKind::LITERAL_INT && to->isInteger())
+            return true;
+        if (from->kind == SemaExprKind::LITERAL_FLOAT && to->isFloat())
+            return true;
+        return SemaTypeRegistry::couldCastTo(from->type, to);
     }
 
-    bool SemaType::isNumeric() const
+    bool SemaTypeOpsContext::mutuallyCastable(SemaExpr* left, SemaExpr* right) const
     {
-        return this->isInteger() || this->isFloat();
+        if (left == nullptr || right == nullptr || left->type == nullptr || right->type == nullptr)
+            return false;
+        if (left->type->isError() || right->type->isError())
+            return true;
+        return SemaTypeRegistry::mutuallyCastable(left->type, right->type)
+            || this->couldCastExpr(left, right->type)
+            || this->couldCastExpr(right, left->type);
     }
 
     /*
@@ -118,29 +159,47 @@ namespace eokas
     ==== registry
     ============================================================================
     */
+    void SemaTypeRegistry::addPrimitive(SemaTypePrimitive* type, std::initializer_list<const char*> aliases)
+    {
+        owned.push_back(type);
+        primList.push_back(type);
+        for (const char* alias : aliases)
+            primByName[String(alias)] = type;
+    }
+
     SemaTypeRegistry::SemaTypeRegistry()
     {
-        primVoid = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_VOID, "void");
-        primBool = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_BOOL, "Bool");
-        primString = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_STRING, "String");
-        primI8 = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_I8, "I8");
-        primI16 = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_I16, "I16");
-        primI32 = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_I32, "I32");
-        primI64 = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_I64, "I64");
-        primU8 = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_U8, "U8");
-        primU16 = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_U16, "U16");
-        primU32 = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_U32, "U32");
-        primU64 = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_U64, "U64");
-        primF32 = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_F32, "F32");
-        primF64 = new SemaTypePrimitive(SemaPrimitiveKind::PRIM_F64, "F64");
+        primVoid = new SemaTypeVoid();
+        primBool = new SemaTypeBool();
+        primChar = new SemaTypeChar();
+        primString = new SemaTypeString();
+        primI8 = new SemaTypeI8();
+        primI16 = new SemaTypeI16();
+        primI32 = new SemaTypeI32();
+        primI64 = new SemaTypeI64();
+        primU8 = new SemaTypeU8();
+        primU16 = new SemaTypeU16();
+        primU32 = new SemaTypeU32();
+        primU64 = new SemaTypeU64();
+        primF32 = new SemaTypeF32();
+        primF64 = new SemaTypeF64();
         errorType = new SemaType(SemaTypeKind::ERROR_TYPE, "<error>");
 
-        owned = {
-            primVoid, primBool, primString,
-            primI8, primI16, primI32, primI64,
-            primU8, primU16, primU32, primU64,
-            primF32, primF64, errorType,
-        };
+        this->addPrimitive(primVoid, {"void"});
+        this->addPrimitive(primBool, {"bool", "Bool"});
+        this->addPrimitive(primChar, {"Char"});
+        this->addPrimitive(primString, {"String"});
+        this->addPrimitive(primI8, {"i8", "I8"});
+        this->addPrimitive(primI16, {"i16", "I16"});
+        this->addPrimitive(primI32, {"i32", "I32"});
+        this->addPrimitive(primI64, {"i64", "I64"});
+        this->addPrimitive(primU8, {"u8", "U8"});
+        this->addPrimitive(primU16, {"u16", "U16"});
+        this->addPrimitive(primU32, {"u32", "U32"});
+        this->addPrimitive(primU64, {"u64", "U64"});
+        this->addPrimitive(primF32, {"f32", "F32"});
+        this->addPrimitive(primF64, {"f64", "F64"});
+        owned.push_back(errorType);
     }
 
     SemaTypeRegistry::~SemaTypeRegistry()
@@ -150,20 +209,8 @@ namespace eokas
 
     SemaTypePrimitive* SemaTypeRegistry::getPrimitive(const String& name) const
     {
-        if (name == "void") return primVoid;
-        if (name == "bool" || name == "Bool") return primBool;
-        if (name == "String") return primString;
-        if (name == "i8" || name == "I8") return primI8;
-        if (name == "i16" || name == "I16") return primI16;
-        if (name == "i32" || name == "I32") return primI32;
-        if (name == "i64" || name == "I64") return primI64;
-        if (name == "u8" || name == "U8") return primU8;
-        if (name == "u16" || name == "U16") return primU16;
-        if (name == "u32" || name == "U32") return primU32;
-        if (name == "u64" || name == "U64") return primU64;
-        if (name == "f32" || name == "F32") return primF32;
-        if (name == "f64" || name == "F64") return primF64;
-        return nullptr;
+        auto iter = primByName.find(name);
+        return iter != primByName.end() ? iter->second : nullptr;
     }
 
     bool SemaTypeRegistry::equals(SemaType* a, SemaType* b)

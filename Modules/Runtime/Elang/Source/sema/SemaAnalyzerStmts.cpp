@@ -235,10 +235,10 @@ namespace eokas
 
         SemaType* disc = out->expr != nullptr ? out->expr->type : nullptr;
         if (disc != nullptr && !disc->isError() &&
-            !disc->isInteger() && !disc->isString() && !disc->isEnum())
+            !disc->isInteger() && !disc->isChar() && !disc->isString() && !disc->isEnum())
         {
             module->diagnostics().error("switch",
-                "switch expression must be an integer, String, or enum, got '%s'.",
+                "switch expression must be an integer, Char, String, or enum, got '%s'.",
                 SemaTypeRegistry::describe(disc).cstr());
         }
 
@@ -252,6 +252,8 @@ namespace eokas
                 bool ok = false;
                 if (disc->isInteger())
                     ok = this->isIntLiteral(sc.value) && this->couldCastTo(sc.value, disc);
+                else if (disc->isChar())
+                    ok = sc.value->kind == SemaExprKind::LITERAL_CHAR;
                 else if (disc->isString())
                     ok = sc.value->kind == SemaExprKind::LITERAL_STRING;
                 else if (disc->isEnum())
@@ -261,7 +263,9 @@ namespace eokas
 
                 if (!ok)
                 {
-                    if (disc->isString())
+                    if (disc->isChar())
+                        module->diagnostics().error("switch", "Char switch case must be a character literal.");
+                    else if (disc->isString())
                         module->diagnostics().error("switch", "String switch case must be a string literal.");
                     else
                         module->diagnostics().error("switch",

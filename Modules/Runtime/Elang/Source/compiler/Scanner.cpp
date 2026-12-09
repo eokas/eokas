@@ -385,6 +385,9 @@ namespace eokas
                     this->scanNumber();
                     return;
                 
+                case '\'':
+                    this->scanChar();
+                    return;
                 case '"':
                     this->scanString(mCurrent);
                     return;
@@ -504,6 +507,87 @@ namespace eokas
         }
     }
     
+    void Scanner::scanChar()
+    {
+        this->readChar(); // skip opening '
+        if (mCurrent == '\'' || mCurrent == '\0' || mCurrent == '\n' || mCurrent == '\r')
+        {
+            mToken.type = Token::UNKNOWN;
+            return;
+        }
+        if (mCurrent == '\\')
+        {
+            this->readChar();
+            switch (mCurrent)
+            {
+                case 'a':
+                    this->saveChar('\a');
+                    this->readChar();
+                    break;
+                case 'b':
+                    this->saveChar('\b');
+                    this->readChar();
+                    break;
+                case 'f':
+                    this->saveChar('\f');
+                    this->readChar();
+                    break;
+                case 'n':
+                    this->saveChar('\n');
+                    this->readChar();
+                    break;
+                case 'r':
+                    this->saveChar('\r');
+                    this->readChar();
+                    break;
+                case 't':
+                    this->saveChar('\t');
+                    this->readChar();
+                    break;
+                case 'v':
+                    this->saveChar('\v');
+                    this->readChar();
+                    break;
+                case 'x':
+                    this->readChar();
+                    if (!_ascil_is_hex(mCurrent))
+                    {
+                        mToken.type = Token::UNKNOWN;
+                        return;
+                    }
+                    this->saveChar('\\');
+                    this->saveChar('x');
+                    this->saveAndReadChar();
+                    if (!_ascil_is_hex(mCurrent))
+                    {
+                        mToken.type = Token::UNKNOWN;
+                        return;
+                    }
+                    this->saveAndReadChar();
+                    break;
+                case '\\':
+                case '\'':
+                case '"':
+                    this->saveAndReadChar();
+                    break;
+                default:
+                    mToken.type = Token::UNKNOWN;
+                    return;
+            }
+        }
+        else
+        {
+            this->saveAndReadChar();
+        }
+        if (mCurrent != '\'')
+        {
+            mToken.type = Token::UNKNOWN;
+            return;
+        }
+        this->readChar(); // skip closing '
+        mToken.type = Token::CHAR;
+    }
+
     void Scanner::scanString(char delimiter)
     {
         this->readChar();

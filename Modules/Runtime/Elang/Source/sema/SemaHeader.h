@@ -21,7 +21,7 @@ namespace eokas
     // ---- kinds ----
     enum class SemaTypeKind
     {
-        PRIMITIVE,      // I8..U64, F32, F64, Bool, void, String
+        PRIMITIVE,      // I8..U64, F32, F64, Bool, Char, void, String
         FUNC,           // function type
         STRUCT,         // value-type aggregate
         ENUM,           // nominal enumeration
@@ -35,7 +35,7 @@ namespace eokas
 
     enum class SemaPrimitiveKind
     {
-        PRIM_VOID, PRIM_BOOL, PRIM_STRING,
+        PRIM_VOID, PRIM_BOOL, PRIM_CHAR, PRIM_STRING,
         PRIM_I8, PRIM_I16, PRIM_I32, PRIM_I64,
         PRIM_U8, PRIM_U16, PRIM_U32, PRIM_U64,
         PRIM_F32, PRIM_F64,
@@ -44,7 +44,7 @@ namespace eokas
     enum class SemaExprKind
     {
         TRINARY, BINARY, UNARY,
-        LITERAL_INT, LITERAL_FLOAT, LITERAL_BOOL, LITERAL_STRING,
+        LITERAL_INT, LITERAL_FLOAT, LITERAL_BOOL, LITERAL_CHAR, LITERAL_STRING,
         SYMBOL_REF, FUNC_REF, FUNC_DEF,
         ARRAY_VALUE, ARRAY_REF, OBJECT_VALUE, OBJECT_REF,
         ERROR_EXPR,
@@ -91,18 +91,41 @@ namespace eokas
 
     class SemaType;
     class SemaTypePrimitive;
+    class SemaTypeInteger;
+    class SemaTypeFloat;
+    class SemaTypeVoid;
+    class SemaTypeBool;
+    class SemaTypeChar;
+    class SemaTypeString;
+    class SemaTypeI8;
+    class SemaTypeI16;
+    class SemaTypeI32;
+    class SemaTypeI64;
+    class SemaTypeU8;
+    class SemaTypeU16;
+    class SemaTypeU32;
+    class SemaTypeU64;
+    class SemaTypeF32;
+    class SemaTypeF64;
     class SemaTypeFunc;
     class SemaTypeStruct;
     class SemaTypeEnum;
     class SemaTypeSchema;
     class SemaTypeHandle;
+    class SemaTypeArray;
+    class SemaTypeHeap;
+    class SemaTypeRef;
     class SemaTypeGenericParam;
+    class SemaBuiltins;
+    class SemaTypeRegistry;
 
     struct SemaValueSymbol;
     struct SemaTypeSymbol;
     class SemaScope;
 
     struct SemaExpr;
+    struct SemaExprBinary;
+    struct SemaExprUnary;
     struct SemaExprFuncRef;
     struct SemaStmt;
     struct SemaStmtSymbolDef;

@@ -1,0 +1,653 @@
+module eokas.base.json {
+    import eokas.base.native;
+    import eokas.base.hom;
+
+    func findCommentEnd(val source: String, val from: I32) -> I32 {
+        val n = source.count();
+        var i = from;
+        while (i + 1 < n) {
+            if (source.at(i.toU32()) == '*' && source.at((i + 1).toU32()) == '/') {
+                return i;
+            }
+            i = i + 1;
+        }
+        return 0 - 1;
+    }
+
+    struct JsonParser {
+        var source: String = "";
+        var position: I32 = 0;
+
+        func nextChar() -> Char {
+            if (this.position >= this.source.count()) {
+                this.position = this.position + 1;
+                return '\x00';
+            }
+            val c = this.source.at(this.position.toU32());
+            this.position = this.position + 1;
+            return c;
+        }
+
+        func skipToEndOfLine() -> void {
+            var c = this.nextChar();
+            while (c != '\x00') {
+                if (c == '\r' || c == '\n') {
+                    return;
+                }
+                c = this.nextChar();
+            }
+        }
+
+        func nextCleanChar() -> Char {
+            var c = this.nextChar();
+            while (c != '\x00') {
+                switch (c) {
+                    case ' ':
+                        break;
+                    case '\t':
+                        break;
+                    case '\n':
+                        break;
+                    case '\r':
+                        break;
+                    case '#':
+                        this.skipToEndOfLine();
+                        break;
+                    case '/':
+                        {
+                            val next = this.nextChar();
+                            if (next == '*') {
+                                val commentEnd = findCommentEnd(this.source, this.position);
+                                if (commentEnd < 0) {
+                                    return '\x00';
+                                }
+                                this.position = commentEnd + 2;
+                            } else {
+                                if (next == '/') {
+                                    this.skipToEndOfLine();
+                                } else {
+                                    return c;
+                                }
+                            }
+                        }
+                        break;
+                    default:
+                        return c;
+                }
+                c = this.nextChar();
+            }
+            return '\x00';
+        }
+
+        func escapeChar() -> Char {
+            val c = this.nextChar();
+            if (c == 'u') {
+                if (this.position + 4 >= this.source.count()) {
+                    return ' ';
+                }
+                this.position = this.position + 4;
+                return ' ';
+            }
+            if (c == 'a') {
+                return '\a';
+            }
+            if (c == 'b') {
+                return '\b';
+            }
+            if (c == 'f') {
+                return '\f';
+            }
+            if (c == 't') {
+                return '\t';
+            }
+            if (c == 'n') {
+                return '\n';
+            }
+            if (c == 'r') {
+                return '\r';
+            }
+            if (c == 'v') {
+                return '\v';
+            }
+            return c;
+        }
+
+        func nextIdentifier(val first: Char) -> String {
+            var str = first.toString();
+            var c = this.nextChar();
+            while (c.isAlphaNumber()) {
+                str = str.concat(c.toString());
+                c = this.nextChar();
+            }
+            this.position = this.position - 1;
+            return str;
+        }
+
+        func nextString(val quote: Char) -> HomNode {
+            var str = "";
+            var start = this.position;
+            var c = this.nextChar();
+            while (c != '\x00') {
+                if (c == quote) {
+                    str = str.concat(this.source.slice(start, this.position - start - 1));
+                    return homString(str);
+                }
+                if (c == '\\') {
+                    str = str.concat(this.source.slice(start, this.position - start - 1));
+                    str = str.concat(this.escapeChar().toString());
+                    start = this.position;
+                }
+                c = this.nextChar();
+            }
+            return HomNode { };
+        }
+
+        func nextNumber(val first: Char) -> HomNode {
+            var str = first.toString();
+            if (first != '+' && first != '-') {
+                var c = this.nextChar();
+                if (c == '.') {
+                    str = str.concat(c.toString());
+                    c = this.nextChar();
+                    while (c.isNumber()) {
+                        str = str.concat(c.toString());
+                        c = this.nextChar();
+                    }
+                } else {
+                    while (c.isNumber()) {
+                        str = str.concat(c.toString());
+                        c = this.nextChar();
+                    }
+                    if (c == '.') {
+                        str = str.concat(c.toString());
+                        c = this.nextChar();
+                    }
+                    while (c.isNumber()) {
+                        str = str.concat(c.toString());
+                        c = this.nextChar();
+                    }
+                }
+            } else {
+                var c = this.nextChar();
+                while (c.isNumber()) {
+                    str = str.concat(c.toString());
+                    c = this.nextChar();
+                }
+                if (c == '.') {
+                    str = str.concat(c.toString());
+                    c = this.nextChar();
+                }
+                while (c.isNumber()) {
+                    str = str.concat(c.toString());
+                    c = this.nextChar();
+                }
+            }
+            this.position = this.position - 1;
+            return homNumber(stringToF64(str));
+        }
+
+        func nextName() -> String {
+            val c = this.nextCleanChar();
+            if (c == '\x00') {
+                return "";
+            }
+            if (c == '\'' || c == '"') {
+                return this.nextString(c).asString();
+            }
+            if (c.isAlpha_()) {
+                return this.nextIdentifier(c);
+            }
+            return "";
+        }
+
+        func nextArray() -> HomNode {
+            var list = homArray();
+            val first = this.nextCleanChar();
+            if (first == ']') {
+                return list;
+            }
+            this.position = this.position - 1;
+            while (true) {
+                val value = this.nextValue();
+                list.add(value);
+                val c = this.nextCleanChar();
+                if (c == ']') {
+                    return list;
+                }
+                if (c == ',') {
+                    continue;
+                }
+                return HomNode { };
+            }
+            return HomNode { };
+        }
+
+        func nextObject() -> HomNode {
+            var object = homObject();
+            val first = this.nextCleanChar();
+            if (first == '}') {
+                return object;
+            } else {
+                if (first != '\x00') {
+                    this.position = this.position - 1;
+                }
+            }
+            while (true) {
+                val name = this.nextName();
+                val separator = this.nextCleanChar();
+                if (separator != ':' && separator != '=') {
+                    return HomNode { };
+                }
+                if (this.position < this.source.count() && this.source.at(this.position.toU32()) == '>') {
+                    this.position = this.position + 1;
+                }
+                val node = this.nextValue();
+                object.set(name, node);
+                val c = this.nextCleanChar();
+                if (c == '}') {
+                    return object;
+                }
+                if (c == ';' || c == ',') {
+                    continue;
+                }
+                return HomNode { };
+            }
+            return HomNode { };
+        }
+
+        func nextValue() -> HomNode {
+            val c = this.nextCleanChar();
+            switch (c) {
+                case '[':
+                    return this.nextArray();
+                case '{':
+                    return this.nextObject();
+                case '\'':
+                    return this.nextString(c);
+                case '"':
+                    return this.nextString(c);
+                default:
+                    break;
+            }
+            if (c.isNumber() || c == '+' || c == '-') {
+                return this.nextNumber(c);
+            }
+            if (c.isAlpha_()) {
+                val start = this.position;
+                val identifier = this.nextIdentifier(c);
+                if (identifier == "true") {
+                    return homBoolean(true);
+                }
+                if (identifier == "false") {
+                    return homBoolean(false);
+                }
+                if (identifier == "null") {
+                    return HomNode { };
+                }
+                this.position = start;
+            }
+            return HomNode { };
+        }
+    }
+
+    struct JsonChecker {
+        var source: String = "";
+        var position: I32 = 0;
+        var ok: Bool = true;
+
+        func fail() -> void {
+            this.ok = false;
+        }
+
+        func nextChar() -> Char {
+            if (this.position >= this.source.count()) {
+                this.position = this.position + 1;
+                return '\x00';
+            }
+            val c = this.source.at(this.position.toU32());
+            this.position = this.position + 1;
+            return c;
+        }
+
+        func skipToEndOfLine() -> void {
+            var c = this.nextChar();
+            while (c != '\x00') {
+                if (c == '\r' || c == '\n') {
+                    return;
+                }
+                c = this.nextChar();
+            }
+        }
+
+        func nextCleanChar() -> Char {
+            var c = this.nextChar();
+            while (c != '\x00') {
+                switch (c) {
+                    case ' ':
+                        break;
+                    case '\t':
+                        break;
+                    case '\n':
+                        break;
+                    case '\r':
+                        break;
+                    case '#':
+                        this.skipToEndOfLine();
+                        break;
+                    case '/':
+                        {
+                            val next = this.nextChar();
+                            if (next == '*') {
+                                val commentEnd = findCommentEnd(this.source, this.position);
+                                if (commentEnd < 0) {
+                                    this.fail();
+                                    return '\x00';
+                                }
+                                this.position = commentEnd + 2;
+                            } else {
+                                if (next == '/') {
+                                    this.skipToEndOfLine();
+                                } else {
+                                    return c;
+                                }
+                            }
+                        }
+                        break;
+                    default:
+                        return c;
+                }
+                c = this.nextChar();
+            }
+            return '\x00';
+        }
+
+        func escapeChar() -> Char {
+            val c = this.nextChar();
+            if (c == 'u') {
+                if (this.position + 4 >= this.source.count()) {
+                    this.fail();
+                    return ' ';
+                }
+                this.position = this.position + 4;
+                return ' ';
+            }
+            if (c == 'a') {
+                return '\a';
+            }
+            if (c == 'b') {
+                return '\b';
+            }
+            if (c == 'f') {
+                return '\f';
+            }
+            if (c == 't') {
+                return '\t';
+            }
+            if (c == 'n') {
+                return '\n';
+            }
+            if (c == 'r') {
+                return '\r';
+            }
+            if (c == 'v') {
+                return '\v';
+            }
+            return c;
+        }
+
+        func consumeString(val quote: Char) -> void {
+            var c = this.nextChar();
+            while (c != '\x00') {
+                if (c == quote) {
+                    return;
+                }
+                if (c == '\\') {
+                    this.escapeChar();
+                }
+                c = this.nextChar();
+            }
+            this.fail();
+        }
+
+        func nextIdentifier(val first: Char) -> String {
+            var str = first.toString();
+            var c = this.nextChar();
+            while (c.isAlphaNumber()) {
+                str = str.concat(c.toString());
+                c = this.nextChar();
+            }
+            this.position = this.position - 1;
+            return str;
+        }
+
+        func consumeNumber(val first: Char) -> void {
+            if (first != '+' && first != '-') {
+                var c = this.nextChar();
+                if (c == '.') {
+                    c = this.nextChar();
+                    while (c.isNumber()) {
+                        c = this.nextChar();
+                    }
+                } else {
+                    while (c.isNumber()) {
+                        c = this.nextChar();
+                    }
+                    if (c == '.') {
+                        c = this.nextChar();
+                    }
+                    while (c.isNumber()) {
+                        c = this.nextChar();
+                    }
+                }
+            } else {
+                var c = this.nextChar();
+                while (c.isNumber()) {
+                    c = this.nextChar();
+                }
+                if (c == '.') {
+                    c = this.nextChar();
+                }
+                while (c.isNumber()) {
+                    c = this.nextChar();
+                }
+            }
+            this.position = this.position - 1;
+        }
+
+        func consumeName() -> void {
+            val c = this.nextCleanChar();
+            if (c == '\x00') {
+                this.fail();
+                return;
+            }
+            if (c == '\'' || c == '"') {
+                this.consumeString(c);
+                return;
+            }
+            if (c.isAlpha_()) {
+                this.nextIdentifier(c);
+                return;
+            }
+            this.fail();
+        }
+
+        func consumeValue() -> void {
+            if (!this.ok) {
+                return;
+            }
+            val c = this.nextChar();
+            switch (c) {
+                case '[':
+                    this.consumeArray();
+                    break;
+                case '{':
+                    this.consumeObject();
+                    break;
+                case '\'':
+                    this.consumeString(c);
+                    break;
+                case '"':
+                    this.consumeString(c);
+                    break;
+                default:
+                    if (c.isNumber() || c == '+' || c == '-') {
+                        this.consumeNumber(c);
+                    } else {
+                        if (c.isAlpha_()) {
+                            val start = this.position - 1;
+                            val identifier = this.nextIdentifier(c);
+                            if (identifier == "true" || identifier == "false" || identifier == "null") {
+                                return;
+                            }
+                            this.position = start;
+                            this.fail();
+                        } else {
+                            this.position = this.position - 1;
+                            this.fail();
+                        }
+                    }
+                    break;
+            }
+        }
+
+        func consumeArray() -> void {
+            if (!this.ok) {
+                return;
+            }
+            val first = this.nextCleanChar();
+            if (first == ']') {
+                return;
+            }
+            if (first == '\x00') {
+                this.fail();
+                return;
+            }
+            this.position = this.position - 1;
+            while (this.ok) {
+                this.consumeValue();
+                if (!this.ok) {
+                    return;
+                }
+                val c = this.nextCleanChar();
+                if (c == ']') {
+                    return;
+                }
+                if (c == ',') {
+                    continue;
+                }
+                this.fail();
+                return;
+            }
+        }
+
+        func consumeObject() -> void {
+            if (!this.ok) {
+                return;
+            }
+            val first = this.nextCleanChar();
+            if (first == '}') {
+                return;
+            } else {
+                if (first != '\x00') {
+                    this.position = this.position - 1;
+                }
+            }
+            while (this.ok) {
+                this.consumeName();
+                if (!this.ok) {
+                    return;
+                }
+                val separator = this.nextCleanChar();
+                if (separator != ':' && separator != '=') {
+                    this.fail();
+                    return;
+                }
+                if (this.position < this.source.count() && this.source.at(this.position.toU32()) == '>') {
+                    this.position = this.position + 1;
+                }
+                this.consumeValue();
+                if (!this.ok) {
+                    return;
+                }
+                val c = this.nextCleanChar();
+                if (c == '}') {
+                    return;
+                }
+                if (c == ';' || c == ',') {
+                    continue;
+                }
+                this.fail();
+                return;
+            }
+        }
+    }
+
+    export func jsonStringify(val json: HomNode) -> String {
+        val quote = "\"";
+        switch (json.kind) {
+            case HomType.Null:
+                return "null";
+            case HomType.Number:
+                return f64ToString(json.asNumber());
+            case HomType.Boolean:
+                if (json.asBoolean()) {
+                    return "true";
+                }
+                return "false";
+            case HomType.String:
+                return quote.concat(json.asString()).concat(quote);
+            case HomType.Array:
+                {
+                    var str = "[";
+                    var first = true;
+                    var i: I32 = 0;
+                    val n = json.items.count();
+                    while (i < n) {
+                        if (!first) {
+                            str = str.concat(", ");
+                        }
+                        first = false;
+                        str = str.concat(jsonStringify(json.items[i]));
+                        i = i + 1;
+                    }
+                    return str.concat("]");
+                }
+            case HomType.Object:
+                {
+                    var str = "{";
+                    var first = true;
+                    var i: I32 = 0;
+                    val n = json.memberKeys.count();
+                    while (i < n) {
+                        if (!first) {
+                            str = str.concat(", ");
+                        }
+                        first = false;
+                        str = str.concat(quote).concat(json.memberKeys[i]).concat("\":").concat(jsonStringify(json.memberValues[i]));
+                        i = i + 1;
+                    }
+                    return str.concat("}");
+                }
+            default:
+                return "";
+        }
+    }
+
+    export func jsonParse(val source: String) -> HomNode {
+        var parser = JsonParser { source = source, position = 0 };
+        return parser.nextValue();
+    }
+
+    export func jsonIsValid(val source: String) -> Bool {
+        if (source.count() == 0) {
+            return true;
+        }
+        var checker = JsonChecker { source = source, position = 0, ok = true };
+        checker.consumeValue();
+        if (!checker.ok) {
+            return false;
+        }
+        val c = checker.nextCleanChar();
+        return c == '\x00';
+    }
+};
