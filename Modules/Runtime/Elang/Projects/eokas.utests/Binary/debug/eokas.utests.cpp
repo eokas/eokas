@@ -16,6 +16,51 @@
 extern "C" std::int64_t unixNow();
 extern "C" const char* f64ToString(double v);
 extern "C" double stringToF64(const char* s);
+extern "C" const char* osGetSystemName();
+extern "C" const char* osGetSystemVersion();
+extern "C" const char* osGetDeviceName();
+extern "C" const char* osGetDeviceModel();
+extern "C" const char* osGetEndianness();
+extern "C" std::uint32_t osGetCpuCount();
+extern "C" const char* osGetCpuArch();
+extern "C" std::uint64_t osGetUptime();
+extern "C" void osQueryMemory();
+extern "C" std::uint64_t osMemoryTotal();
+extern "C" std::uint64_t osMemoryAvailable();
+extern "C" std::uint64_t osMemoryProcess();
+extern "C" const char* osGetEnv(const char* name);
+extern "C" std::int32_t osSetEnv(const char* name, const char* value);
+extern "C" std::int32_t osUnsetEnv(const char* name);
+extern "C" const char* osGetCurrentUser();
+extern "C" const char* osGetHomeDir();
+extern "C" const char* osGetTempDir();
+extern "C" std::int32_t osUserUid();
+extern "C" std::int32_t osUserGid();
+extern "C" const char* osUserShell();
+extern "C" std::int64_t osCpuListOpen();
+extern "C" std::int32_t osCpuListCount(std::int64_t list);
+extern "C" const char* osCpuListModel(std::int64_t list, std::int32_t i);
+extern "C" std::uint32_t osCpuListSpeed(std::int64_t list, std::int32_t i);
+extern "C" std::uint64_t osCpuListUser(std::int64_t list, std::int32_t i);
+extern "C" std::uint64_t osCpuListNice(std::int64_t list, std::int32_t i);
+extern "C" std::uint64_t osCpuListSys(std::int64_t list, std::int32_t i);
+extern "C" std::uint64_t osCpuListIdle(std::int64_t list, std::int32_t i);
+extern "C" std::uint64_t osCpuListIrq(std::int64_t list, std::int32_t i);
+extern "C" void osCpuListClose(std::int64_t list);
+extern "C" std::int64_t osEnvListOpen();
+extern "C" std::int32_t osEnvListCount(std::int64_t list);
+extern "C" const char* osEnvListKey(std::int64_t list, std::int32_t i);
+extern "C" const char* osEnvListValue(std::int64_t list, std::int32_t i);
+extern "C" void osEnvListClose(std::int64_t list);
+extern "C" std::int64_t osNicListOpen();
+extern "C" std::int32_t osNicListCount(std::int64_t list);
+extern "C" const char* osNicListName(std::int64_t list, std::int32_t i);
+extern "C" const char* osNicListAddress(std::int64_t list, std::int32_t i);
+extern "C" const char* osNicListNetmask(std::int64_t list, std::int32_t i);
+extern "C" const char* osNicListFamily(std::int64_t list, std::int32_t i);
+extern "C" const char* osNicListMac(std::int64_t list, std::int32_t i);
+extern "C" std::int32_t osNicListInternal(std::int64_t list, std::int32_t i);
+extern "C" void osNicListClose(std::int64_t list);
 // C++ module: eokas.io.native
 extern "C" std::int64_t ioFileOpen(const char* path, const char* mode);
 extern "C" void ioFileClose(std::int64_t h);
@@ -71,6 +116,31 @@ extern "C" float mathRandom();
 
 namespace eokas_rt {
 
+    inline bool eokas_char_in_range(char c, char lo, char hi) {
+        unsigned char u = static_cast<unsigned char>(c);
+        return u >= static_cast<unsigned char>(lo) && u <= static_cast<unsigned char>(hi);
+    }
+    inline bool eokas_char_is_ascii(char c) { return eokas_char_in_range(c, 0, 0x7F); }
+    inline bool eokas_char_is_control(char c) {
+        unsigned char u = static_cast<unsigned char>(c);
+        return (u >= 0x01 && u <= 0x1F) || u == 0x7F;
+    }
+    inline bool eokas_char_is_space(char c) { return static_cast<unsigned char>(c) == 0x20; }
+    inline bool eokas_char_is_number(char c) { return eokas_char_in_range(c, '0', '9'); }
+    inline bool eokas_char_is_upper(char c) { return eokas_char_in_range(c, 'A', 'Z'); }
+    inline bool eokas_char_is_lower(char c) { return eokas_char_in_range(c, 'a', 'z'); }
+    inline bool eokas_char_is_punct(char c) {
+        return eokas_char_in_range(c, 0x21, 0x2F) || eokas_char_in_range(c, 0x3A, 0x40)
+            || eokas_char_in_range(c, 0x5B, 0x60) || eokas_char_in_range(c, 0x7B, 0x7E);
+    }
+    inline bool eokas_char_is_alpha(char c) { return eokas_char_is_upper(c) || eokas_char_is_lower(c); }
+    inline bool eokas_char_is_hex(char c) {
+        return eokas_char_is_number(c) || eokas_char_in_range(c, 'A', 'F') || eokas_char_in_range(c, 'a', 'f');
+    }
+    inline bool eokas_char_is_alpha_number(char c) { return eokas_char_is_alpha(c) || eokas_char_is_number(c); }
+    inline bool eokas_char_is_alpha_(char c) { return eokas_char_is_alpha(c) || c == '_'; }
+    inline bool eokas_char_is_alpha_number_(char c) { return eokas_char_is_alpha_number(c) || c == '_'; }
+
     inline std::string eokas_string_replace(std::string s, const std::string& from, const std::string& to) {
         if (from.empty())
             return s;
@@ -95,10 +165,10 @@ namespace eokas_rt {
         return p ? std::string(p) : std::string();
     }
 
-    inline std::uint8_t eokas_string_at(const std::string& s, std::int32_t i) {
-        if (i < 0 || i >= static_cast<std::int32_t>(s.size()))
+    inline char eokas_string_at(const std::string& s, std::uint32_t i) {
+        if (i >= s.size())
             throw std::out_of_range("String.at index out of range");
-        return static_cast<std::uint8_t>(static_cast<unsigned char>(s[static_cast<std::size_t>(i)]));
+        return s[static_cast<std::size_t>(i)];
     }
 
     inline std::string eokas_string_slice(const std::string& s, std::int32_t start, std::int32_t n) {
@@ -371,6 +441,78 @@ namespace eokas_rt {
         virtual std::int32_t count() = 0;
     };
 
+    // schema ToI8 (契约); value type is std::shared_ptr<ToI8>
+    struct ToI8 {
+        virtual ~ToI8() = default;
+        virtual std::int8_t toI8() = 0;
+    };
+
+    // schema ToI16 (契约); value type is std::shared_ptr<ToI16>
+    struct ToI16 {
+        virtual ~ToI16() = default;
+        virtual std::int16_t toI16() = 0;
+    };
+
+    // schema ToI32 (契约); value type is std::shared_ptr<ToI32>
+    struct ToI32 {
+        virtual ~ToI32() = default;
+        virtual std::int32_t toI32() = 0;
+    };
+
+    // schema ToI64 (契约); value type is std::shared_ptr<ToI64>
+    struct ToI64 {
+        virtual ~ToI64() = default;
+        virtual std::int64_t toI64() = 0;
+    };
+
+    // schema ToU8 (契约); value type is std::shared_ptr<ToU8>
+    struct ToU8 {
+        virtual ~ToU8() = default;
+        virtual std::uint8_t toU8() = 0;
+    };
+
+    // schema ToU16 (契约); value type is std::shared_ptr<ToU16>
+    struct ToU16 {
+        virtual ~ToU16() = default;
+        virtual std::uint16_t toU16() = 0;
+    };
+
+    // schema ToU32 (契约); value type is std::shared_ptr<ToU32>
+    struct ToU32 {
+        virtual ~ToU32() = default;
+        virtual std::uint32_t toU32() = 0;
+    };
+
+    // schema ToU64 (契约); value type is std::shared_ptr<ToU64>
+    struct ToU64 {
+        virtual ~ToU64() = default;
+        virtual std::uint64_t toU64() = 0;
+    };
+
+    // schema ToF32 (契约); value type is std::shared_ptr<ToF32>
+    struct ToF32 {
+        virtual ~ToF32() = default;
+        virtual float toF32() = 0;
+    };
+
+    // schema ToF64 (契约); value type is std::shared_ptr<ToF64>
+    struct ToF64 {
+        virtual ~ToF64() = default;
+        virtual double toF64() = 0;
+    };
+
+    // schema ToBool (契约); value type is std::shared_ptr<ToBool>
+    struct ToBool {
+        virtual ~ToBool() = default;
+        virtual bool toBool() = 0;
+    };
+
+    // schema ToString (契约); value type is std::shared_ptr<ToString>
+    struct ToString {
+        virtual ~ToString() = default;
+        virtual std::string toString() = 0;
+    };
+
 
     // Generated from eokas module: eokas.base.color
     const float COLOR_EPSILON = 1e-06;
@@ -417,34 +559,621 @@ namespace eokas_rt {
         }
     };
 
-
-    // Generated from eokas module: eokas.base.json
-    bool isDigit(std::uint8_t c) {
-        return ((c >= 48LL) && (c <= 57LL));
+    std::uint32_t minU32(std::uint32_t a, std::uint32_t b) {
+        return ((a < b) ? a : b);
     }
 
-    bool isAlpha_(std::uint8_t c) {
-        return ((((c >= 65LL) && (c <= 90LL)) || ((c >= 97LL) && (c <= 122LL))) || (c == 95LL));
-    }
-
-    bool isAlphaNumber(std::uint8_t c) {
-        return ((((c >= 65LL) && (c <= 90LL)) || ((c >= 97LL) && (c <= 122LL))) || isDigit(c));
-    }
-
-    std::int32_t findCommentEnd(std::string source, std::int32_t from) {
-        const std::int32_t n = static_cast<std::int32_t>(source.size());
-        std::int32_t i = from;
-        while (((i + 1LL) < n))
+    std::vector<std::uint8_t> allocZeros(std::int32_t count) {
+        std::vector<std::uint8_t> out = std::vector<std::uint8_t>{};
+        std::int32_t i = 0LL;
+        while ((i < count))
         {
-            if (((eokas_string_at(source, i) == 42LL) && (eokas_string_at(source, (i + 1LL)) == 47LL)))
-            {
-                return i;
-            }
+            out.push_back(0LL);
             i = (i + 1LL);
         }
-        return (0LL - 1LL);
+        return out;
     }
 
+    enum class ColorFormat {
+        A8_UNORM = 1,
+        B4G4R4A4_UNORM = 22,
+        B5G5R5A1_UNORM = 20,
+        B5G6R5_UNORM = 19,
+        B8G8R8A8_TYPELESS = 47,
+        B8G8R8A8_UNORM = 48,
+        B8G8R8A8_UNORM_SRGB = 49,
+        B8G8R8X8_TYPELESS = 50,
+        B8G8R8X8_UNORM = 51,
+        B8G8R8X8_UNORM_SRGB = 52,
+        B8G8R8_UNORM = 24,
+        D16_UNORM = 13,
+        D24_UNORM_S8_UINT = 53,
+        D32_FLOAT = 29,
+        D32_FLOAT_S8X24_UINT = 77,
+        R10G10B10A2_TYPELESS = 38,
+        R10G10B10A2_UINT = 39,
+        R10G10B10A2_UNORM = 40,
+        R11G11B10_FLOAT = 37,
+        R16G16B16A16_FLOAT = 72,
+        R16G16B16A16_SINT = 74,
+        R16G16B16A16_SNORM = 76,
+        R16G16B16A16_TYPELESS = 71,
+        R16G16B16A16_UINT = 73,
+        R16G16B16A16_UNORM = 75,
+        R16G16B16_FLOAT = 57,
+        R16G16B16_SINT = 59,
+        R16G16B16_SNORM = 61,
+        R16G16B16_TYPELESS = 56,
+        R16G16B16_UINT = 58,
+        R16G16B16_UNORM = 60,
+        R16G16_FLOAT = 32,
+        R16G16_SINT = 34,
+        R16G16_SNORM = 36,
+        R16G16_TYPELESS = 31,
+        R16G16_UINT = 33,
+        R16G16_UNORM = 35,
+        R16_FLOAT = 8,
+        R16_SINT = 10,
+        R16_SNORM = 12,
+        R16_TYPELESS = 7,
+        R16_UINT = 9,
+        R16_UNORM = 11,
+        R24G8_TYPELESS = 30,
+        R24_UNORM_X8_TYPELESS = 54,
+        R32G32B32A32_FLOAT = 89,
+        R32G32B32A32_SINT = 91,
+        R32G32B32A32_TYPELESS = 88,
+        R32G32B32A32_UINT = 90,
+        R32G32B32_FLOAT = 81,
+        R32G32B32_SINT = 83,
+        R32G32B32_TYPELESS = 80,
+        R32G32B32_UINT = 82,
+        R32G32_FLOAT = 67,
+        R32G32_SINT = 69,
+        R32G32_TYPELESS = 66,
+        R32G32_UINT = 68,
+        R32G8X24_TYPELESS = 70,
+        R32_FLOAT = 26,
+        R32_FLOAT_X8X24_TYPELESS = 78,
+        R32_SINT = 28,
+        R32_TYPELESS = 25,
+        R32_UINT = 27,
+        R4G4B4A4_UNORM = 21,
+        R64B64_FLOAT = 85,
+        R64B64_SINT = 87,
+        R64B64_TYPELESS = 84,
+        R64B64_UINT = 86,
+        R64_FLOAT = 63,
+        R64_SINT = 65,
+        R64_TYPELESS = 62,
+        R64_UINT = 64,
+        R8G8B8A8_SINT = 43,
+        R8G8B8A8_SNORM = 46,
+        R8G8B8A8_TYPELESS = 41,
+        R8G8B8A8_UINT = 42,
+        R8G8B8A8_UNORM = 44,
+        R8G8B8A8_UNORM_SRGB = 45,
+        R8G8B8_UNORM = 23,
+        R8G8_SINT = 16,
+        R8G8_SNORM = 18,
+        R8G8_TYPELESS = 14,
+        R8G8_UINT = 15,
+        R8G8_UNORM = 17,
+        R8_SINT = 4,
+        R8_SNORM = 6,
+        R8_TYPELESS = 2,
+        R8_UINT = 3,
+        R8_UNORM = 5,
+        Unknown = 0,
+        X24_TYPELESS_G8_UINT = 55,
+        X32_TYPELESS_G8X24_UINT = 79,
+    };
+
+    std::uint32_t colorFormatSize(ColorFormat format) {
+        switch (format) {
+            case ColorFormat::Unknown: {
+                return 0LL;
+                break;
+            }
+            case ColorFormat::A8_UNORM: {
+                break;
+            }
+            case ColorFormat::R8_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R8_UINT: {
+                break;
+            }
+            case ColorFormat::R8_SINT: {
+                break;
+            }
+            case ColorFormat::R8_UNORM: {
+                break;
+            }
+            case ColorFormat::R8_SNORM: {
+                return 1LL;
+                break;
+            }
+            case ColorFormat::R16_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R16_FLOAT: {
+                break;
+            }
+            case ColorFormat::R16_UINT: {
+                break;
+            }
+            case ColorFormat::R16_SINT: {
+                break;
+            }
+            case ColorFormat::R16_UNORM: {
+                break;
+            }
+            case ColorFormat::R16_SNORM: {
+                break;
+            }
+            case ColorFormat::D16_UNORM: {
+                break;
+            }
+            case ColorFormat::R8G8_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R8G8_UINT: {
+                break;
+            }
+            case ColorFormat::R8G8_SINT: {
+                break;
+            }
+            case ColorFormat::R8G8_UNORM: {
+                break;
+            }
+            case ColorFormat::R8G8_SNORM: {
+                break;
+            }
+            case ColorFormat::B5G6R5_UNORM: {
+                break;
+            }
+            case ColorFormat::B5G5R5A1_UNORM: {
+                break;
+            }
+            case ColorFormat::R4G4B4A4_UNORM: {
+                break;
+            }
+            case ColorFormat::B4G4R4A4_UNORM: {
+                return 2LL;
+                break;
+            }
+            case ColorFormat::R8G8B8_UNORM: {
+                break;
+            }
+            case ColorFormat::B8G8R8_UNORM: {
+                return 3LL;
+                break;
+            }
+            case ColorFormat::R32_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R32_FLOAT: {
+                break;
+            }
+            case ColorFormat::R32_UINT: {
+                break;
+            }
+            case ColorFormat::R32_SINT: {
+                break;
+            }
+            case ColorFormat::D32_FLOAT: {
+                break;
+            }
+            case ColorFormat::R24G8_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R16G16_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R16G16_FLOAT: {
+                break;
+            }
+            case ColorFormat::R16G16_UINT: {
+                break;
+            }
+            case ColorFormat::R16G16_SINT: {
+                break;
+            }
+            case ColorFormat::R16G16_UNORM: {
+                break;
+            }
+            case ColorFormat::R16G16_SNORM: {
+                break;
+            }
+            case ColorFormat::R11G11B10_FLOAT: {
+                break;
+            }
+            case ColorFormat::R10G10B10A2_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R10G10B10A2_UINT: {
+                break;
+            }
+            case ColorFormat::R10G10B10A2_UNORM: {
+                break;
+            }
+            case ColorFormat::R8G8B8A8_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R8G8B8A8_UINT: {
+                break;
+            }
+            case ColorFormat::R8G8B8A8_SINT: {
+                break;
+            }
+            case ColorFormat::R8G8B8A8_UNORM: {
+                break;
+            }
+            case ColorFormat::R8G8B8A8_UNORM_SRGB: {
+                break;
+            }
+            case ColorFormat::R8G8B8A8_SNORM: {
+                break;
+            }
+            case ColorFormat::B8G8R8A8_TYPELESS: {
+                break;
+            }
+            case ColorFormat::B8G8R8A8_UNORM: {
+                break;
+            }
+            case ColorFormat::B8G8R8A8_UNORM_SRGB: {
+                break;
+            }
+            case ColorFormat::B8G8R8X8_TYPELESS: {
+                break;
+            }
+            case ColorFormat::B8G8R8X8_UNORM: {
+                break;
+            }
+            case ColorFormat::B8G8R8X8_UNORM_SRGB: {
+                break;
+            }
+            case ColorFormat::D24_UNORM_S8_UINT: {
+                break;
+            }
+            case ColorFormat::R24_UNORM_X8_TYPELESS: {
+                break;
+            }
+            case ColorFormat::X24_TYPELESS_G8_UINT: {
+                return 4LL;
+                break;
+            }
+            case ColorFormat::R16G16B16_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R16G16B16_FLOAT: {
+                break;
+            }
+            case ColorFormat::R16G16B16_UINT: {
+                break;
+            }
+            case ColorFormat::R16G16B16_SINT: {
+                break;
+            }
+            case ColorFormat::R16G16B16_UNORM: {
+                break;
+            }
+            case ColorFormat::R16G16B16_SNORM: {
+                return 6LL;
+                break;
+            }
+            case ColorFormat::R64_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R64_FLOAT: {
+                break;
+            }
+            case ColorFormat::R64_UINT: {
+                break;
+            }
+            case ColorFormat::R64_SINT: {
+                break;
+            }
+            case ColorFormat::R32G32_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R32G32_FLOAT: {
+                break;
+            }
+            case ColorFormat::R32G32_UINT: {
+                break;
+            }
+            case ColorFormat::R32G32_SINT: {
+                break;
+            }
+            case ColorFormat::R32G8X24_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R16G16B16A16_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R16G16B16A16_FLOAT: {
+                break;
+            }
+            case ColorFormat::R16G16B16A16_UINT: {
+                break;
+            }
+            case ColorFormat::R16G16B16A16_SINT: {
+                break;
+            }
+            case ColorFormat::R16G16B16A16_UNORM: {
+                break;
+            }
+            case ColorFormat::R16G16B16A16_SNORM: {
+                break;
+            }
+            case ColorFormat::D32_FLOAT_S8X24_UINT: {
+                break;
+            }
+            case ColorFormat::R32_FLOAT_X8X24_TYPELESS: {
+                break;
+            }
+            case ColorFormat::X32_TYPELESS_G8X24_UINT: {
+                return 8LL;
+                break;
+            }
+            case ColorFormat::R32G32B32_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R32G32B32_FLOAT: {
+                break;
+            }
+            case ColorFormat::R32G32B32_UINT: {
+                break;
+            }
+            case ColorFormat::R32G32B32_SINT: {
+                return 12LL;
+                break;
+            }
+            case ColorFormat::R64B64_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R64B64_FLOAT: {
+                break;
+            }
+            case ColorFormat::R64B64_UINT: {
+                break;
+            }
+            case ColorFormat::R64B64_SINT: {
+                break;
+            }
+            case ColorFormat::R32G32B32A32_TYPELESS: {
+                break;
+            }
+            case ColorFormat::R32G32B32A32_FLOAT: {
+                break;
+            }
+            case ColorFormat::R32G32B32A32_UINT: {
+                break;
+            }
+            case ColorFormat::R32G32B32A32_SINT: {
+                return 16LL;
+                break;
+            }
+            default: {
+                return 0LL;
+                break;
+            }
+        }
+    }
+
+    std::uint32_t R4G4B4A4(std::uint32_t r, std::uint32_t g, std::uint32_t b, std::uint32_t a) {
+        return (((((r & 15LL) << 12LL) | ((g & 15LL) << 8LL)) | ((b & 15LL) << 4LL)) | (a & 15LL));
+    }
+
+    std::uint32_t R4G4B4A4_R(std::uint32_t color) {
+        return ((color >> 12LL) & 15LL);
+    }
+
+    std::uint32_t R4G4B4A4_G(std::uint32_t color) {
+        return ((color >> 8LL) & 15LL);
+    }
+
+    std::uint32_t R4G4B4A4_B(std::uint32_t color) {
+        return ((color >> 4LL) & 15LL);
+    }
+
+    std::uint32_t R4G4B4A4_A(std::uint32_t color) {
+        return (color & 15LL);
+    }
+
+    std::uint32_t R5G5B5A1(std::uint32_t r, std::uint32_t g, std::uint32_t b, std::uint32_t a) {
+        return (((((r & 31LL) << 11LL) | ((g & 31LL) << 6LL)) | ((b & 31LL) << 1LL)) | (a & 1LL));
+    }
+
+    std::uint32_t R5G5B5A1_R(std::uint32_t color) {
+        return ((color >> 11LL) & 31LL);
+    }
+
+    std::uint32_t R5G5B5A1_G(std::uint32_t color) {
+        return ((color >> 6LL) & 31LL);
+    }
+
+    std::uint32_t R5G5B5A1_B(std::uint32_t color) {
+        return ((color >> 1LL) & 31LL);
+    }
+
+    std::uint32_t R5G5B5A1_A(std::uint32_t color) {
+        return (color & 1LL);
+    }
+
+    std::uint32_t R5G5B5X1(std::uint32_t r, std::uint32_t g, std::uint32_t b) {
+        return R5G5B5A1(r, g, b, 1LL);
+    }
+
+    std::uint32_t R5G5B5X1_R(std::uint32_t color) {
+        return R5G5B5A1_R(color);
+    }
+
+    std::uint32_t R5G5B5X1_G(std::uint32_t color) {
+        return R5G5B5A1_G(color);
+    }
+
+    std::uint32_t R5G5B5X1_B(std::uint32_t color) {
+        return R5G5B5A1_B(color);
+    }
+
+    std::uint32_t R5G6B5(std::uint32_t r, std::uint32_t g, std::uint32_t b) {
+        return ((((r & 31LL) << 11LL) | ((g & 63LL) << 5LL)) | (b & 31LL));
+    }
+
+    std::uint32_t R5G6B5_R(std::uint32_t color) {
+        return ((color >> 11LL) & 31LL);
+    }
+
+    std::uint32_t R5G6B5_G(std::uint32_t color) {
+        return ((color >> 5LL) & 63LL);
+    }
+
+    std::uint32_t R5G6B5_B(std::uint32_t color) {
+        return (color & 31LL);
+    }
+
+    std::uint32_t R8G8B8A8(std::uint32_t r, std::uint32_t g, std::uint32_t b, std::uint32_t a) {
+        return (((((r & 255LL) << 24LL) | ((g & 255LL) << 16LL)) | ((b & 255LL) << 8LL)) | (a & 255LL));
+    }
+
+    std::uint32_t R8G8B8A8_R(std::uint32_t color) {
+        return ((color >> 24LL) & 255LL);
+    }
+
+    std::uint32_t R8G8B8A8_G(std::uint32_t color) {
+        return ((color >> 16LL) & 255LL);
+    }
+
+    std::uint32_t R8G8B8A8_B(std::uint32_t color) {
+        return ((color >> 8LL) & 255LL);
+    }
+
+    std::uint32_t R8G8B8A8_A(std::uint32_t color) {
+        return (color & 255LL);
+    }
+
+    std::uint32_t R8G8B8X8(std::uint32_t r, std::uint32_t g, std::uint32_t b) {
+        return R8G8B8A8(r, g, b, 255LL);
+    }
+
+    std::uint32_t R8G8B8X8_R(std::uint32_t color) {
+        return R8G8B8A8_R(color);
+    }
+
+    std::uint32_t R8G8B8X8_G(std::uint32_t color) {
+        return R8G8B8A8_G(color);
+    }
+
+    std::uint32_t R8G8B8X8_B(std::uint32_t color) {
+        return R8G8B8A8_B(color);
+    }
+
+    std::uint64_t R16G16B16A16(std::uint64_t r, std::uint64_t g, std::uint64_t b, std::uint64_t a) {
+        return (((((r & 65535LL) << 48LL) | ((g & 65535LL) << 32LL)) | ((b & 65535LL) << 16LL)) | (a & 65535LL));
+    }
+
+    std::uint64_t R16G16B16A16_R(std::uint64_t color) {
+        return ((color >> 48LL) & 65535LL);
+    }
+
+    std::uint64_t R16G16B16A16_G(std::uint64_t color) {
+        return ((color >> 32LL) & 65535LL);
+    }
+
+    std::uint64_t R16G16B16A16_B(std::uint64_t color) {
+        return ((color >> 16LL) & 65535LL);
+    }
+
+    std::uint64_t R16G16B16A16_A(std::uint64_t color) {
+        return (color & 65535LL);
+    }
+
+    struct ColorMap {
+        std::uint32_t width = 0LL;
+        std::uint32_t height = 0LL;
+        ColorFormat format = ColorFormat::Unknown;
+        std::vector<std::uint8_t> data = std::vector<std::uint8_t>{};
+        ColorMap() = default;
+        ColorMap(std::uint32_t width_, std::uint32_t height_, ColorFormat format_, std::vector<std::uint8_t> data_) : width(width_), height(height_), format(format_), data(data_) {}
+        ColorMap getArea(std::uint32_t x, std::uint32_t y, std::uint32_t w, std::uint32_t h) {
+            const std::uint32_t bytes = ((w * h) * colorFormatSize((*this).format));
+            ColorMap out = ColorMap(w, h, (*this).format, allocZeros(static_cast<std::int32_t>(bytes)));
+            if (((x < (*this).width) && (y < (*this).height)))
+            {
+                const std::uint32_t bpp = colorFormatSize((*this).format);
+                const std::uint32_t cw = minU32(((*this).width - x), w);
+                const std::uint32_t ch = minU32(((*this).height - y), h);
+                const std::int32_t row = static_cast<std::int32_t>((cw * bpp));
+                std::uint32_t i = 0LL;
+                while ((i < ch))
+                {
+                    const std::int32_t srcStart = static_cast<std::int32_t>(((((y + i) * (*this).width) + x) * bpp));
+                    const std::int32_t dstStart = static_cast<std::int32_t>(((i * w) * bpp));
+                    std::int32_t b = 0LL;
+                    while ((b < row))
+                    {
+                        out.data[(dstStart + b)] = (*this).data[(srcStart + b)];
+                        b = (b + 1LL);
+                    }
+                    i = (i + 1LL);
+                }
+            }
+            return out;
+        }
+        void setArea(std::uint32_t x, std::uint32_t y, ColorMap src) {
+            if ((((x >= (*this).width) || (y >= (*this).height)) || (src.format != (*this).format)))
+            {
+                return;
+            }
+            const std::uint32_t bpp = colorFormatSize((*this).format);
+            const std::uint32_t cw = minU32(((*this).width - x), src.width);
+            const std::uint32_t ch = minU32(((*this).height - y), src.height);
+            const std::int32_t row = static_cast<std::int32_t>((cw * bpp));
+            std::uint32_t i = 0LL;
+            while ((i < ch))
+            {
+                const std::int32_t dstStart = static_cast<std::int32_t>(((((y + i) * (*this).width) + x) * bpp));
+                const std::int32_t srcStart = static_cast<std::int32_t>(((i * src.width) * bpp));
+                std::int32_t b = 0LL;
+                while ((b < row))
+                {
+                    (*this).data[(dstStart + b)] = src.data[(srcStart + b)];
+                    b = (b + 1LL);
+                }
+                i = (i + 1LL);
+            }
+        }
+        void clear() {
+            (*this).data.clear();
+            (*this).width = 0LL;
+            (*this).height = 0LL;
+            (*this).format = ColorFormat::Unknown;
+        }
+    };
+
+    ColorMap colorMapFromFormat(std::uint32_t width, std::uint32_t height, ColorFormat format) {
+        const std::uint32_t bytes = ((width * height) * colorFormatSize(format));
+        return ColorMap(width, height, format, allocZeros(static_cast<std::int32_t>(bytes)));
+    }
+
+    ColorMap colorMapFromData(std::uint32_t width, std::uint32_t height, ColorFormat format, std::vector<std::uint8_t> data) {
+        ColorMap out = colorMapFromFormat(width, height, format);
+        const std::int32_t n = static_cast<std::int32_t>(out.data.size());
+        const std::int32_t m = ((static_cast<std::int32_t>(data.size()) < n) ? static_cast<std::int32_t>(data.size()) : n);
+        std::int32_t i = 0LL;
+        while ((i < m))
+        {
+            out.data[i] = data[i];
+            i = (i + 1LL);
+        }
+        return out;
+    }
+
+
+    // Generated from eokas module: eokas.base.hom
     enum class HomType {
         Array = 4,
         Boolean = 2,
@@ -593,74 +1322,89 @@ namespace eokas_rt {
         return HomNode(HomType::Object, 0, false, std::string("", 0), std::vector<HomNode>{}, std::vector<std::string>{}, std::vector<HomNode>{});
     }
 
+
+    // Generated from eokas module: eokas.base.json
+    std::int32_t findCommentEnd(std::string source, std::int32_t from) {
+        const std::int32_t n = static_cast<std::int32_t>(source.size());
+        std::int32_t i = from;
+        while (((i + 1LL) < n))
+        {
+            if (((eokas_string_at(source, static_cast<std::uint32_t>(i)) == '*') && (eokas_string_at(source, static_cast<std::uint32_t>((i + 1LL))) == '/')))
+            {
+                return i;
+            }
+            i = (i + 1LL);
+        }
+        return (0LL - 1LL);
+    }
+
     struct JsonParser {
         std::string source = std::string("", 0);
         std::int32_t position = 0LL;
         JsonParser() = default;
         JsonParser(std::string source_, std::int32_t position_) : source(source_), position(position_) {}
-        std::uint8_t nextChar() {
+        char nextChar() {
             if (((*this).position >= static_cast<std::int32_t>((*this).source.size())))
             {
                 (*this).position = ((*this).position + 1LL);
-                return 0LL;
+                return '\0';
             }
-            const std::uint8_t c = eokas_string_at((*this).source, (*this).position);
+            const char c = eokas_string_at((*this).source, static_cast<std::uint32_t>((*this).position));
             (*this).position = ((*this).position + 1LL);
             return c;
         }
         void skipToEndOfLine() {
-            std::uint8_t c = (*this).nextChar();
-            while ((c != 0LL))
+            char c = (*this).nextChar();
+            while ((c != '\0'))
             {
-                if (((c == 13LL) || (c == 10LL)))
+                if (((c == '\r') || (c == '\n')))
                 {
                     return;
                 }
                 c = (*this).nextChar();
             }
         }
-        std::uint8_t nextCleanChar() {
-            std::uint8_t c = (*this).nextChar();
-            while ((c != 0LL))
+        char nextCleanChar() {
+            char c = (*this).nextChar();
+            while ((c != '\0'))
             {
-                const std::int32_t code = static_cast<std::int32_t>(c);
-                switch (code) {
-                    case 32LL: {
+                switch (c) {
+                    case ' ': {
                         break;
                         break;
                     }
-                    case 9LL: {
+                    case '\t': {
                         break;
                         break;
                     }
-                    case 10LL: {
+                    case '\n': {
                         break;
                         break;
                     }
-                    case 13LL: {
+                    case '\r': {
                         break;
                         break;
                     }
-                    case 35LL: {
+                    case '#': {
                         (*this).skipToEndOfLine();
                         break;
                         break;
                     }
-                    case 47LL: {
+                    case '/': {
                         {
-                            const std::uint8_t next = (*this).nextChar();
-                            if ((next == 42LL))
+                            const char next = (*this).nextChar();
+                            if ((next == '*'))
                             {
                                 const std::int32_t commentEnd = findCommentEnd((*this).source, (*this).position);
                                 if ((commentEnd < 0LL))
                                 {
-                                    return 0LL;
+                                    return '\0';
                                 }
                                 (*this).position = (commentEnd + 2LL);
                             }
                             else
                             {
-                                if ((next == 47LL))
+                                if ((next == '/'))
                                 {
                                     (*this).skipToEndOfLine();
                                 }
@@ -680,131 +1424,131 @@ namespace eokas_rt {
                 }
                 c = (*this).nextChar();
             }
-            return 0LL;
+            return '\0';
         }
-        std::uint8_t escapeChar() {
-            const std::uint8_t c = (*this).nextChar();
-            if ((c == 117LL))
+        char escapeChar() {
+            const char c = (*this).nextChar();
+            if ((c == 'u'))
             {
                 if ((((*this).position + 4LL) >= static_cast<std::int32_t>((*this).source.size())))
                 {
-                    return 32LL;
+                    return ' ';
                 }
                 (*this).position = ((*this).position + 4LL);
-                return 32LL;
+                return ' ';
             }
-            if ((c == 97LL))
+            if ((c == 'a'))
             {
-                return 7LL;
+                return '\a';
             }
-            if ((c == 98LL))
+            if ((c == 'b'))
             {
-                return 8LL;
+                return '\b';
             }
-            if ((c == 102LL))
+            if ((c == 'f'))
             {
-                return 12LL;
+                return '\f';
             }
-            if ((c == 116LL))
+            if ((c == 't'))
             {
-                return 9LL;
+                return '\t';
             }
-            if ((c == 110LL))
+            if ((c == 'n'))
             {
-                return 10LL;
+                return '\n';
             }
-            if ((c == 114LL))
+            if ((c == 'r'))
             {
-                return 13LL;
+                return '\r';
             }
-            if ((c == 118LL))
+            if ((c == 'v'))
             {
-                return 11LL;
+                return '\v';
             }
             return c;
         }
-        std::string nextIdentifier(std::uint8_t first) {
-            std::string str = std::string(1, static_cast<char>(first));
-            std::uint8_t c = (*this).nextChar();
-            while (isAlphaNumber(c))
+        std::string nextIdentifier(char first) {
+            std::string str = std::string(1, first);
+            char c = (*this).nextChar();
+            while (eokas_char_is_alpha_number(c))
             {
-                str = (str + std::string(1, static_cast<char>(c)));
+                str = (str + std::string(1, c));
                 c = (*this).nextChar();
             }
             (*this).position = ((*this).position - 1LL);
             return str;
         }
-        HomNode nextString(std::uint8_t quote) {
+        HomNode nextString(char quote) {
             std::string str = std::string("", 0);
             std::int32_t start = (*this).position;
-            std::uint8_t c = (*this).nextChar();
-            while ((c != 0LL))
+            char c = (*this).nextChar();
+            while ((c != '\0'))
             {
                 if ((c == quote))
                 {
                     str = (str + eokas_string_slice((*this).source, start, (((*this).position - start) - 1LL)));
                     return homString(str);
                 }
-                if ((c == 92LL))
+                if ((c == '\\'))
                 {
                     str = (str + eokas_string_slice((*this).source, start, (((*this).position - start) - 1LL)));
-                    str = (str + std::string(1, static_cast<char>((*this).escapeChar())));
+                    str = (str + std::string(1, (*this).escapeChar()));
                     start = (*this).position;
                 }
                 c = (*this).nextChar();
             }
             return HomNode(HomType::Null, 0, false, std::string("", 0), std::vector<HomNode>{}, std::vector<std::string>{}, std::vector<HomNode>{});
         }
-        HomNode nextNumber(std::uint8_t first) {
-            std::string str = std::string(1, static_cast<char>(first));
-            if (((first != 43LL) && (first != 45LL)))
+        HomNode nextNumber(char first) {
+            std::string str = std::string(1, first);
+            if (((first != '+') && (first != '-')))
             {
-                std::uint8_t c = (*this).nextChar();
-                if ((c == 46LL))
+                char c = (*this).nextChar();
+                if ((c == '.'))
                 {
-                    str = (str + std::string(1, static_cast<char>(c)));
+                    str = (str + std::string(1, c));
                     c = (*this).nextChar();
-                    while (isDigit(c))
+                    while (eokas_char_is_number(c))
                     {
-                        str = (str + std::string(1, static_cast<char>(c)));
+                        str = (str + std::string(1, c));
                         c = (*this).nextChar();
                     }
                 }
                 else
                 {
-                    while (isDigit(c))
+                    while (eokas_char_is_number(c))
                     {
-                        str = (str + std::string(1, static_cast<char>(c)));
+                        str = (str + std::string(1, c));
                         c = (*this).nextChar();
                     }
-                    if ((c == 46LL))
+                    if ((c == '.'))
                     {
-                        str = (str + std::string(1, static_cast<char>(c)));
+                        str = (str + std::string(1, c));
                         c = (*this).nextChar();
                     }
-                    while (isDigit(c))
+                    while (eokas_char_is_number(c))
                     {
-                        str = (str + std::string(1, static_cast<char>(c)));
+                        str = (str + std::string(1, c));
                         c = (*this).nextChar();
                     }
                 }
             }
             else
             {
-                std::uint8_t c = (*this).nextChar();
-                while (isDigit(c))
+                char c = (*this).nextChar();
+                while (eokas_char_is_number(c))
                 {
-                    str = (str + std::string(1, static_cast<char>(c)));
+                    str = (str + std::string(1, c));
                     c = (*this).nextChar();
                 }
-                if ((c == 46LL))
+                if ((c == '.'))
                 {
-                    str = (str + std::string(1, static_cast<char>(c)));
+                    str = (str + std::string(1, c));
                     c = (*this).nextChar();
                 }
-                while (isDigit(c))
+                while (eokas_char_is_number(c))
                 {
-                    str = (str + std::string(1, static_cast<char>(c)));
+                    str = (str + std::string(1, c));
                     c = (*this).nextChar();
                 }
             }
@@ -812,16 +1556,16 @@ namespace eokas_rt {
             return homNumber(stringToF64(str.c_str()));
         }
         std::string nextName() {
-            const std::uint8_t c = (*this).nextCleanChar();
-            if ((c == 0LL))
+            const char c = (*this).nextCleanChar();
+            if ((c == '\0'))
             {
                 return std::string("", 0);
             }
-            if (((c == 39LL) || (c == 34LL)))
+            if (((c == '\'') || (c == '"')))
             {
                 return (*this).nextString(c).asString();
             }
-            if (isAlpha_(c))
+            if (eokas_char_is_alpha_(c))
             {
                 return (*this).nextIdentifier(c);
             }
@@ -829,8 +1573,8 @@ namespace eokas_rt {
         }
         HomNode nextArray() {
             HomNode list = homArray();
-            const std::uint8_t first = (*this).nextCleanChar();
-            if ((first == 93LL))
+            const char first = (*this).nextCleanChar();
+            if ((first == ']'))
             {
                 return list;
             }
@@ -839,12 +1583,12 @@ namespace eokas_rt {
             {
                 const HomNode value = (*this).nextValue();
                 list.add(value);
-                const std::uint8_t c = (*this).nextCleanChar();
-                if ((c == 93LL))
+                const char c = (*this).nextCleanChar();
+                if ((c == ']'))
                 {
                     return list;
                 }
-                if ((c == 44LL))
+                if ((c == ','))
                 {
                     continue;
                 }
@@ -854,14 +1598,14 @@ namespace eokas_rt {
         }
         HomNode nextObject() {
             HomNode object = homObject();
-            const std::uint8_t first = (*this).nextCleanChar();
-            if ((first == 125LL))
+            const char first = (*this).nextCleanChar();
+            if ((first == '}'))
             {
                 return object;
             }
             else
             {
-                if ((first != 0LL))
+                if ((first != '\0'))
                 {
                     (*this).position = ((*this).position - 1LL);
                 }
@@ -869,23 +1613,23 @@ namespace eokas_rt {
             while (true)
             {
                 const std::string name = (*this).nextName();
-                const std::uint8_t separator = (*this).nextCleanChar();
-                if (((separator != 58LL) && (separator != 61LL)))
+                const char separator = (*this).nextCleanChar();
+                if (((separator != ':') && (separator != '=')))
                 {
                     return HomNode(HomType::Null, 0, false, std::string("", 0), std::vector<HomNode>{}, std::vector<std::string>{}, std::vector<HomNode>{});
                 }
-                if ((((*this).position < static_cast<std::int32_t>((*this).source.size())) && (eokas_string_at((*this).source, (*this).position) == 62LL)))
+                if ((((*this).position < static_cast<std::int32_t>((*this).source.size())) && (eokas_string_at((*this).source, static_cast<std::uint32_t>((*this).position)) == '>')))
                 {
                     (*this).position = ((*this).position + 1LL);
                 }
                 const HomNode node = (*this).nextValue();
                 object.set(name, node);
-                const std::uint8_t c = (*this).nextCleanChar();
-                if ((c == 125LL))
+                const char c = (*this).nextCleanChar();
+                if ((c == '}'))
                 {
                     return object;
                 }
-                if (((c == 59LL) || (c == 44LL)))
+                if (((c == ';') || (c == ',')))
                 {
                     continue;
                 }
@@ -894,22 +1638,21 @@ namespace eokas_rt {
             return HomNode(HomType::Null, 0, false, std::string("", 0), std::vector<HomNode>{}, std::vector<std::string>{}, std::vector<HomNode>{});
         }
         HomNode nextValue() {
-            const std::uint8_t c = (*this).nextCleanChar();
-            const std::int32_t code = static_cast<std::int32_t>(c);
-            switch (code) {
-                case 91LL: {
+            const char c = (*this).nextCleanChar();
+            switch (c) {
+                case '[': {
                     return (*this).nextArray();
                     break;
                 }
-                case 123LL: {
+                case '{': {
                     return (*this).nextObject();
                     break;
                 }
-                case 39LL: {
+                case '\'': {
                     return (*this).nextString(c);
                     break;
                 }
-                case 34LL: {
+                case '"': {
                     return (*this).nextString(c);
                     break;
                 }
@@ -918,11 +1661,11 @@ namespace eokas_rt {
                     break;
                 }
             }
-            if (((isDigit(c) || (c == 43LL)) || (c == 45LL)))
+            if (((eokas_char_is_number(c) || (c == '+')) || (c == '-')))
             {
                 return (*this).nextNumber(c);
             }
-            if (isAlpha_(c))
+            if (eokas_char_is_alpha_(c))
             {
                 const std::int32_t start = (*this).position;
                 const std::string identifier = (*this).nextIdentifier(c);
@@ -953,70 +1696,69 @@ namespace eokas_rt {
         void fail() {
             (*this).ok = false;
         }
-        std::uint8_t nextChar() {
+        char nextChar() {
             if (((*this).position >= static_cast<std::int32_t>((*this).source.size())))
             {
                 (*this).position = ((*this).position + 1LL);
-                return 0LL;
+                return '\0';
             }
-            const std::uint8_t c = eokas_string_at((*this).source, (*this).position);
+            const char c = eokas_string_at((*this).source, static_cast<std::uint32_t>((*this).position));
             (*this).position = ((*this).position + 1LL);
             return c;
         }
         void skipToEndOfLine() {
-            std::uint8_t c = (*this).nextChar();
-            while ((c != 0LL))
+            char c = (*this).nextChar();
+            while ((c != '\0'))
             {
-                if (((c == 13LL) || (c == 10LL)))
+                if (((c == '\r') || (c == '\n')))
                 {
                     return;
                 }
                 c = (*this).nextChar();
             }
         }
-        std::uint8_t nextCleanChar() {
-            std::uint8_t c = (*this).nextChar();
-            while ((c != 0LL))
+        char nextCleanChar() {
+            char c = (*this).nextChar();
+            while ((c != '\0'))
             {
-                const std::int32_t code = static_cast<std::int32_t>(c);
-                switch (code) {
-                    case 32LL: {
+                switch (c) {
+                    case ' ': {
                         break;
                         break;
                     }
-                    case 9LL: {
+                    case '\t': {
                         break;
                         break;
                     }
-                    case 10LL: {
+                    case '\n': {
                         break;
                         break;
                     }
-                    case 13LL: {
+                    case '\r': {
                         break;
                         break;
                     }
-                    case 35LL: {
+                    case '#': {
                         (*this).skipToEndOfLine();
                         break;
                         break;
                     }
-                    case 47LL: {
+                    case '/': {
                         {
-                            const std::uint8_t next = (*this).nextChar();
-                            if ((next == 42LL))
+                            const char next = (*this).nextChar();
+                            if ((next == '*'))
                             {
                                 const std::int32_t commentEnd = findCommentEnd((*this).source, (*this).position);
                                 if ((commentEnd < 0LL))
                                 {
                                     (*this).fail();
-                                    return 0LL;
+                                    return '\0';
                                 }
                                 (*this).position = (commentEnd + 2LL);
                             }
                             else
                             {
-                                if ((next == 47LL))
+                                if ((next == '/'))
                                 {
                                     (*this).skipToEndOfLine();
                                 }
@@ -1036,59 +1778,59 @@ namespace eokas_rt {
                 }
                 c = (*this).nextChar();
             }
-            return 0LL;
+            return '\0';
         }
-        std::uint8_t escapeChar() {
-            const std::uint8_t c = (*this).nextChar();
-            if ((c == 117LL))
+        char escapeChar() {
+            const char c = (*this).nextChar();
+            if ((c == 'u'))
             {
                 if ((((*this).position + 4LL) >= static_cast<std::int32_t>((*this).source.size())))
                 {
                     (*this).fail();
-                    return 32LL;
+                    return ' ';
                 }
                 (*this).position = ((*this).position + 4LL);
-                return 32LL;
+                return ' ';
             }
-            if ((c == 97LL))
+            if ((c == 'a'))
             {
-                return 7LL;
+                return '\a';
             }
-            if ((c == 98LL))
+            if ((c == 'b'))
             {
-                return 8LL;
+                return '\b';
             }
-            if ((c == 102LL))
+            if ((c == 'f'))
             {
-                return 12LL;
+                return '\f';
             }
-            if ((c == 116LL))
+            if ((c == 't'))
             {
-                return 9LL;
+                return '\t';
             }
-            if ((c == 110LL))
+            if ((c == 'n'))
             {
-                return 10LL;
+                return '\n';
             }
-            if ((c == 114LL))
+            if ((c == 'r'))
             {
-                return 13LL;
+                return '\r';
             }
-            if ((c == 118LL))
+            if ((c == 'v'))
             {
-                return 11LL;
+                return '\v';
             }
             return c;
         }
-        void consumeString(std::uint8_t quote) {
-            std::uint8_t c = (*this).nextChar();
-            while ((c != 0LL))
+        void consumeString(char quote) {
+            char c = (*this).nextChar();
+            while ((c != '\0'))
             {
                 if ((c == quote))
                 {
                     return;
                 }
-                if ((c == 92LL))
+                if ((c == '\\'))
                 {
                     (*this).escapeChar();
                 }
@@ -1096,40 +1838,40 @@ namespace eokas_rt {
             }
             (*this).fail();
         }
-        std::string nextIdentifier(std::uint8_t first) {
-            std::string str = std::string(1, static_cast<char>(first));
-            std::uint8_t c = (*this).nextChar();
-            while (isAlphaNumber(c))
+        std::string nextIdentifier(char first) {
+            std::string str = std::string(1, first);
+            char c = (*this).nextChar();
+            while (eokas_char_is_alpha_number(c))
             {
-                str = (str + std::string(1, static_cast<char>(c)));
+                str = (str + std::string(1, c));
                 c = (*this).nextChar();
             }
             (*this).position = ((*this).position - 1LL);
             return str;
         }
-        void consumeNumber(std::uint8_t first) {
-            if (((first != 43LL) && (first != 45LL)))
+        void consumeNumber(char first) {
+            if (((first != '+') && (first != '-')))
             {
-                std::uint8_t c = (*this).nextChar();
-                if ((c == 46LL))
+                char c = (*this).nextChar();
+                if ((c == '.'))
                 {
                     c = (*this).nextChar();
-                    while (isDigit(c))
+                    while (eokas_char_is_number(c))
                     {
                         c = (*this).nextChar();
                     }
                 }
                 else
                 {
-                    while (isDigit(c))
+                    while (eokas_char_is_number(c))
                     {
                         c = (*this).nextChar();
                     }
-                    if ((c == 46LL))
+                    if ((c == '.'))
                     {
                         c = (*this).nextChar();
                     }
-                    while (isDigit(c))
+                    while (eokas_char_is_number(c))
                     {
                         c = (*this).nextChar();
                     }
@@ -1137,16 +1879,16 @@ namespace eokas_rt {
             }
             else
             {
-                std::uint8_t c = (*this).nextChar();
-                while (isDigit(c))
+                char c = (*this).nextChar();
+                while (eokas_char_is_number(c))
                 {
                     c = (*this).nextChar();
                 }
-                if ((c == 46LL))
+                if ((c == '.'))
                 {
                     c = (*this).nextChar();
                 }
-                while (isDigit(c))
+                while (eokas_char_is_number(c))
                 {
                     c = (*this).nextChar();
                 }
@@ -1154,18 +1896,18 @@ namespace eokas_rt {
             (*this).position = ((*this).position - 1LL);
         }
         void consumeName() {
-            const std::uint8_t c = (*this).nextCleanChar();
-            if ((c == 0LL))
+            const char c = (*this).nextCleanChar();
+            if ((c == '\0'))
             {
                 (*this).fail();
                 return;
             }
-            if (((c == 39LL) || (c == 34LL)))
+            if (((c == '\'') || (c == '"')))
             {
                 (*this).consumeString(c);
                 return;
             }
-            if (isAlpha_(c))
+            if (eokas_char_is_alpha_(c))
             {
                 (*this).nextIdentifier(c);
                 return;
@@ -1177,37 +1919,36 @@ namespace eokas_rt {
             {
                 return;
             }
-            const std::uint8_t c = (*this).nextChar();
-            const std::int32_t code = static_cast<std::int32_t>(c);
-            switch (code) {
-                case 91LL: {
+            const char c = (*this).nextChar();
+            switch (c) {
+                case '[': {
                     (*this).consumeArray();
                     break;
                     break;
                 }
-                case 123LL: {
+                case '{': {
                     (*this).consumeObject();
                     break;
                     break;
                 }
-                case 39LL: {
+                case '\'': {
                     (*this).consumeString(c);
                     break;
                     break;
                 }
-                case 34LL: {
+                case '"': {
                     (*this).consumeString(c);
                     break;
                     break;
                 }
                 default: {
-                    if (((isDigit(c) || (c == 43LL)) || (c == 45LL)))
+                    if (((eokas_char_is_number(c) || (c == '+')) || (c == '-')))
                     {
                         (*this).consumeNumber(c);
                     }
                     else
                     {
-                        if (isAlpha_(c))
+                        if (eokas_char_is_alpha_(c))
                         {
                             const std::int32_t start = ((*this).position - 1LL);
                             const std::string identifier = (*this).nextIdentifier(c);
@@ -1234,12 +1975,12 @@ namespace eokas_rt {
             {
                 return;
             }
-            const std::uint8_t first = (*this).nextCleanChar();
-            if ((first == 93LL))
+            const char first = (*this).nextCleanChar();
+            if ((first == ']'))
             {
                 return;
             }
-            if ((first == 0LL))
+            if ((first == '\0'))
             {
                 (*this).fail();
                 return;
@@ -1252,12 +1993,12 @@ namespace eokas_rt {
                 {
                     return;
                 }
-                const std::uint8_t c = (*this).nextCleanChar();
-                if ((c == 93LL))
+                const char c = (*this).nextCleanChar();
+                if ((c == ']'))
                 {
                     return;
                 }
-                if ((c == 44LL))
+                if ((c == ','))
                 {
                     continue;
                 }
@@ -1270,14 +2011,14 @@ namespace eokas_rt {
             {
                 return;
             }
-            const std::uint8_t first = (*this).nextCleanChar();
-            if ((first == 125LL))
+            const char first = (*this).nextCleanChar();
+            if ((first == '}'))
             {
                 return;
             }
             else
             {
-                if ((first != 0LL))
+                if ((first != '\0'))
                 {
                     (*this).position = ((*this).position - 1LL);
                 }
@@ -1289,13 +2030,13 @@ namespace eokas_rt {
                 {
                     return;
                 }
-                const std::uint8_t separator = (*this).nextCleanChar();
-                if (((separator != 58LL) && (separator != 61LL)))
+                const char separator = (*this).nextCleanChar();
+                if (((separator != ':') && (separator != '=')))
                 {
                     (*this).fail();
                     return;
                 }
-                if ((((*this).position < static_cast<std::int32_t>((*this).source.size())) && (eokas_string_at((*this).source, (*this).position) == 62LL)))
+                if ((((*this).position < static_cast<std::int32_t>((*this).source.size())) && (eokas_string_at((*this).source, static_cast<std::uint32_t>((*this).position)) == '>')))
                 {
                     (*this).position = ((*this).position + 1LL);
                 }
@@ -1304,12 +2045,12 @@ namespace eokas_rt {
                 {
                     return;
                 }
-                const std::uint8_t c = (*this).nextCleanChar();
-                if ((c == 125LL))
+                const char c = (*this).nextCleanChar();
+                if ((c == '}'))
                 {
                     return;
                 }
-                if (((c == 59LL) || (c == 44LL)))
+                if (((c == ';') || (c == ',')))
                 {
                     continue;
                 }
@@ -1405,8 +2146,205 @@ namespace eokas_rt {
         {
             return false;
         }
-        const std::uint8_t c = checker.nextCleanChar();
-        return (c == 0LL);
+        const char c = checker.nextCleanChar();
+        return (c == '\0');
+    }
+
+
+    // Generated from eokas module: eokas.base.os
+    struct MemoryState {
+        std::uint64_t total = 0LL;
+        std::uint64_t available = 0LL;
+        std::uint64_t process = 0LL;
+        MemoryState() = default;
+        MemoryState(std::uint64_t total_, std::uint64_t available_, std::uint64_t process_) : total(total_), available(available_), process(process_) {}
+    };
+
+    struct CpuTimes {
+        std::uint64_t user = 0LL;
+        std::uint64_t nice = 0LL;
+        std::uint64_t sys = 0LL;
+        std::uint64_t idle = 0LL;
+        std::uint64_t irq = 0LL;
+        CpuTimes() = default;
+        CpuTimes(std::uint64_t user_, std::uint64_t nice_, std::uint64_t sys_, std::uint64_t idle_, std::uint64_t irq_) : user(user_), nice(nice_), sys(sys_), idle(idle_), irq(irq_) {}
+    };
+
+    struct CpuInfo {
+        std::string model = std::string("", 0);
+        std::uint32_t speed = 0LL;
+        CpuTimes times = CpuTimes(0LL, 0LL, 0LL, 0LL, 0LL);
+        CpuInfo() = default;
+        CpuInfo(std::string model_, std::uint32_t speed_, CpuTimes times_) : model(model_), speed(speed_), times(times_) {}
+    };
+
+    struct UserInfo {
+        std::string name = std::string("", 0);
+        std::int32_t uid = (0LL - 1LL);
+        std::int32_t gid = (0LL - 1LL);
+        std::string home = std::string("", 0);
+        std::string shell = std::string("", 0);
+        UserInfo() = default;
+        UserInfo(std::string name_, std::int32_t uid_, std::int32_t gid_, std::string home_, std::string shell_) : name(name_), uid(uid_), gid(gid_), home(home_), shell(shell_) {}
+    };
+
+    struct NetInterface {
+        std::string name = std::string("", 0);
+        std::string address = std::string("", 0);
+        std::string netmask = std::string("", 0);
+        std::string family = std::string("", 0);
+        std::string mac = std::string("", 0);
+        bool internal = false;
+        NetInterface() = default;
+        NetInterface(std::string name_, std::string address_, std::string netmask_, std::string family_, std::string mac_, bool internal_) : name(name_), address(address_), netmask(netmask_), family(family_), mac(mac_), internal(internal_) {}
+    };
+
+    struct EnvEntry {
+        std::string name = std::string("", 0);
+        std::string value = std::string("", 0);
+        EnvEntry() = default;
+        EnvEntry(std::string name_, std::string value_) : name(name_), value(value_) {}
+    };
+
+    std::string getSystemName() {
+        return eokas_string_from_cstr(osGetSystemName());
+    }
+
+    std::string lineSep() {
+        if ((getSystemName() == std::string("Windows", 7)))
+        {
+            char cr = '\r';
+            char lf = '\n';
+            return (std::string(1, cr) + std::string(1, lf));
+        }
+        return std::string("\n", 1);
+    }
+
+    std::string pathSep() {
+        if ((getSystemName() == std::string("Windows", 7)))
+        {
+            return std::string("\\", 1);
+        }
+        return std::string("/", 1);
+    }
+
+    std::string pathDelim() {
+        if ((getSystemName() == std::string("Windows", 7)))
+        {
+            return std::string(";", 1);
+        }
+        return std::string(":", 1);
+    }
+
+    std::string devNull() {
+        if ((getSystemName() == std::string("Windows", 7)))
+        {
+            return std::string("NUL", 3);
+        }
+        return std::string("/dev/null", 9);
+    }
+
+    std::string getSystemVersion() {
+        return eokas_string_from_cstr(osGetSystemVersion());
+    }
+
+    std::string getDeviceName() {
+        return eokas_string_from_cstr(osGetDeviceName());
+    }
+
+    std::string getDeviceModel() {
+        return eokas_string_from_cstr(osGetDeviceModel());
+    }
+
+    std::string getEndianness() {
+        return eokas_string_from_cstr(osGetEndianness());
+    }
+
+    std::uint32_t getCpuCount() {
+        return osGetCpuCount();
+    }
+
+    std::string getCpuArch() {
+        return eokas_string_from_cstr(osGetCpuArch());
+    }
+
+    std::vector<CpuInfo> getCpus() {
+        std::vector<CpuInfo> out = std::vector<CpuInfo>{};
+        const std::int64_t list = osCpuListOpen();
+        const std::int32_t n = osCpuListCount(list);
+        std::int32_t i = 0LL;
+        while ((i < n))
+        {
+            out.push_back(CpuInfo(eokas_string_from_cstr(osCpuListModel(list, i)), osCpuListSpeed(list, i), CpuTimes(osCpuListUser(list, i), osCpuListNice(list, i), osCpuListSys(list, i), osCpuListIdle(list, i), osCpuListIrq(list, i))));
+            i = (i + 1LL);
+        }
+        osCpuListClose(list);
+        return out;
+    }
+
+    MemoryState getMemoryState() {
+        osQueryMemory();
+        return MemoryState(osMemoryTotal(), osMemoryAvailable(), osMemoryProcess());
+    }
+
+    std::uint64_t getUptime() {
+        return osGetUptime();
+    }
+
+    std::string getEnv(std::string name) {
+        return eokas_string_from_cstr(osGetEnv(name.c_str()));
+    }
+
+    bool setEnv(std::string name, std::string value) {
+        return (osSetEnv(name.c_str(), value.c_str()) != 0LL);
+    }
+
+    bool unsetEnv(std::string name) {
+        return (osUnsetEnv(name.c_str()) != 0LL);
+    }
+
+    std::vector<EnvEntry> getEnvs() {
+        std::vector<EnvEntry> out = std::vector<EnvEntry>{};
+        const std::int64_t list = osEnvListOpen();
+        const std::int32_t n = osEnvListCount(list);
+        std::int32_t i = 0LL;
+        while ((i < n))
+        {
+            out.push_back(EnvEntry(eokas_string_from_cstr(osEnvListKey(list, i)), eokas_string_from_cstr(osEnvListValue(list, i))));
+            i = (i + 1LL);
+        }
+        osEnvListClose(list);
+        return out;
+    }
+
+    std::string getCurrentUser() {
+        return eokas_string_from_cstr(osGetCurrentUser());
+    }
+
+    std::string getHomeDir() {
+        return eokas_string_from_cstr(osGetHomeDir());
+    }
+
+    std::string getTempDir() {
+        return eokas_string_from_cstr(osGetTempDir());
+    }
+
+    UserInfo getUserInfo() {
+        return UserInfo(getCurrentUser(), osUserUid(), osUserGid(), getHomeDir(), eokas_string_from_cstr(osUserShell()));
+    }
+
+    std::vector<NetInterface> getNetInterfaces() {
+        std::vector<NetInterface> out = std::vector<NetInterface>{};
+        const std::int64_t list = osNicListOpen();
+        const std::int32_t n = osNicListCount(list);
+        std::int32_t i = 0LL;
+        while ((i < n))
+        {
+            out.push_back(NetInterface(eokas_string_from_cstr(osNicListName(list, i)), eokas_string_from_cstr(osNicListAddress(list, i)), eokas_string_from_cstr(osNicListNetmask(list, i)), eokas_string_from_cstr(osNicListFamily(list, i)), eokas_string_from_cstr(osNicListMac(list, i)), (osNicListInternal(list, i) != 0LL)));
+            i = (i + 1LL);
+        }
+        osNicListClose(list);
+        return out;
     }
 
 
@@ -2045,7 +2983,7 @@ namespace eokas_rt {
             std::vector<std::uint8_t> bytes = std::vector<std::uint8_t>{};
             while ((i < n))
             {
-                bytes.push_back(eokas_string_at(value, i));
+                bytes.push_back(static_cast<std::uint8_t>(eokas_string_at(value, static_cast<std::uint32_t>(i))));
                 i = (i + 1LL);
             }
             return ((*this).write(bytes) == n);
@@ -2152,7 +3090,7 @@ namespace eokas_rt {
             std::int32_t i = 0LL;
             while ((i < n))
             {
-                bytes.push_back(eokas_string_at(value, i));
+                bytes.push_back(static_cast<std::uint8_t>(eokas_string_at(value, static_cast<std::uint32_t>(i))));
                 i = (i + 1LL);
             }
             return ((*this).write(bytes) == n);
@@ -2305,7 +3243,7 @@ namespace eokas_rt {
         const std::int32_t n = static_cast<std::int32_t>(s.size());
         while ((i < n))
         {
-            bytes.push_back(eokas_string_at(s, i));
+            bytes.push_back(static_cast<std::uint8_t>(eokas_string_at(s, static_cast<std::uint32_t>(i))));
             i = (i + 1LL);
         }
         return bytes;
@@ -2460,12 +3398,117 @@ namespace eokas_rt {
         });
     }
 
-    std::uint8_t asciiLower(std::uint8_t c) {
-        if (((c >= 65LL) && (c <= 90LL)))
-        {
-            return (c + 32LL);
+    char asciiLower(char c) {
+        switch (c) {
+            case 'A': {
+                return 'a';
+                break;
+            }
+            case 'B': {
+                return 'b';
+                break;
+            }
+            case 'C': {
+                return 'c';
+                break;
+            }
+            case 'D': {
+                return 'd';
+                break;
+            }
+            case 'E': {
+                return 'e';
+                break;
+            }
+            case 'F': {
+                return 'f';
+                break;
+            }
+            case 'G': {
+                return 'g';
+                break;
+            }
+            case 'H': {
+                return 'h';
+                break;
+            }
+            case 'I': {
+                return 'i';
+                break;
+            }
+            case 'J': {
+                return 'j';
+                break;
+            }
+            case 'K': {
+                return 'k';
+                break;
+            }
+            case 'L': {
+                return 'l';
+                break;
+            }
+            case 'M': {
+                return 'm';
+                break;
+            }
+            case 'N': {
+                return 'n';
+                break;
+            }
+            case 'O': {
+                return 'o';
+                break;
+            }
+            case 'P': {
+                return 'p';
+                break;
+            }
+            case 'Q': {
+                return 'q';
+                break;
+            }
+            case 'R': {
+                return 'r';
+                break;
+            }
+            case 'S': {
+                return 's';
+                break;
+            }
+            case 'T': {
+                return 't';
+                break;
+            }
+            case 'U': {
+                return 'u';
+                break;
+            }
+            case 'V': {
+                return 'v';
+                break;
+            }
+            case 'W': {
+                return 'w';
+                break;
+            }
+            case 'X': {
+                return 'x';
+                break;
+            }
+            case 'Y': {
+                return 'y';
+                break;
+            }
+            case 'Z': {
+                return 'z';
+                break;
+            }
+            default: {
+                return c;
+                break;
+            }
         }
-        return c;
     }
 
     bool globMatchAt(std::string name, std::int32_t ni, std::string pat, std::int32_t pi) {
@@ -2475,8 +3518,8 @@ namespace eokas_rt {
         {
             return (ni >= nn);
         }
-        const std::uint8_t pc = eokas_string_at(pat, pi);
-        if ((pc == 42LL))
+        const char pc = eokas_string_at(pat, static_cast<std::uint32_t>(pi));
+        if ((pc == '*'))
         {
             std::int32_t k = ni;
             while ((k <= nn))
@@ -2493,8 +3536,8 @@ namespace eokas_rt {
         {
             return false;
         }
-        const std::uint8_t nc = eokas_string_at(name, ni);
-        if ((pc == 63LL))
+        const char nc = eokas_string_at(name, static_cast<std::uint32_t>(ni));
+        if ((pc == '?'))
         {
             return globMatchAt(name, (ni + 1LL), pat, (pi + 1LL));
         }
@@ -2529,8 +3572,8 @@ namespace eokas_rt {
         const std::int32_t n = static_cast<std::int32_t>(path.size());
         while ((i < n))
         {
-            const std::uint8_t c = eokas_string_at(path, i);
-            if (((c == 47LL) || (c == 92LL)))
+            const char c = eokas_string_at(path, static_cast<std::uint32_t>(i));
+            if (((c == '/') || (c == '\\')))
             {
                 last = i;
             }
@@ -2568,7 +3611,7 @@ namespace eokas_rt {
         const std::int32_t n = static_cast<std::int32_t>(name.size());
         while ((i < n))
         {
-            if ((eokas_string_at(name, i) == 46LL))
+            if ((eokas_string_at(name, static_cast<std::uint32_t>(i)) == '.'))
             {
                 dot = i;
             }
@@ -2588,7 +3631,7 @@ namespace eokas_rt {
         const std::int32_t n = static_cast<std::int32_t>(name.size());
         while ((i < n))
         {
-            if ((eokas_string_at(name, i) == 46LL))
+            if ((eokas_string_at(name, static_cast<std::uint32_t>(i)) == '.'))
             {
                 dot = i;
             }
@@ -2610,8 +3653,8 @@ namespace eokas_rt {
         {
             return path1;
         }
-        const std::uint8_t end = eokas_string_at(path1, (static_cast<std::int32_t>(path1.size()) - 1LL));
-        if (((end == 47LL) || (end == 92LL)))
+        const char end = eokas_string_at(path1, static_cast<std::uint32_t>((static_cast<std::int32_t>(path1.size()) - 1LL)));
+        if (((end == '/') || (end == '\\')))
         {
             return (path1 + path2);
         }
@@ -2671,14 +3714,14 @@ namespace eokas_rt {
         const std::int32_t n = static_cast<std::int32_t>(value.size());
         while ((i < n))
         {
-            const std::uint8_t c = eokas_string_at(value, i);
-            if ((c == 34LL))
+            const char c = eokas_string_at(value, static_cast<std::uint32_t>(i));
+            if ((c == '"'))
             {
                 escaped = (escaped + std::string("\\\"", 2));
             }
             else
             {
-                escaped = (escaped + std::string(1, static_cast<char>(c)));
+                escaped = (escaped + std::string(1, c));
             }
             i = (i + 1LL);
         }
@@ -4738,7 +5781,7 @@ namespace eokas_rt {
             test(std::string("string count at concat slice replace startsWith", 47), [=]() -> void {
                 std::string s = std::string("abc", 3);
                 expect(static_cast<std::int32_t>(s.size())).toBe(3LL);
-                expect((eokas_string_at(s, 0LL) == 97LL)).toBe(true);
+                expect((eokas_string_at(s, 0LL) == 'a')).toBe(true);
                 expect((s + std::string("d", 1))).toBe(std::string("abcd", 4));
                 std::string cat = (s + std::string("d", 1));
                 expect(eokas_string_slice(cat, 1LL, 2LL)).toBe(std::string("bc", 2));
@@ -4780,6 +5823,55 @@ namespace eokas_rt {
                 Color wide = Color((-1), 2, 0.5, 0.5);
                 wide.clampRange(0, 1);
                 expect(wide.equals(Color(0, 1, 0.5, 0.5))).toBe(true);
+            });
+        });
+        describe(std::string("pixels", 6), [=]() -> void {
+            test(std::string("format size and pack unpack", 27), [=]() -> void {
+                expect((colorFormatSize(ColorFormat::A8_UNORM) == 1LL)).toBe(true);
+                expect((colorFormatSize(ColorFormat::R8G8B8A8_UNORM) == 4LL)).toBe(true);
+                expect((colorFormatSize(ColorFormat::R16G16B16A16_FLOAT) == 8LL)).toBe(true);
+                const std::uint32_t packed = R8G8B8A8(1LL, 2LL, 3LL, 4LL);
+                expect((R8G8B8A8_R(packed) == 1LL)).toBe(true);
+                expect((R8G8B8A8_A(packed) == 4LL)).toBe(true);
+            });
+            test(std::string("colorMap of r8 getArea", 22), [=]() -> void {
+                ColorMap image = colorMapFromFormat(2LL, 3LL, ColorFormat::R8_UNORM);
+                expect((image.width == 2LL)).toBe(true);
+                expect((image.height == 3LL)).toBe(true);
+                expect((image.format == ColorFormat::R8_UNORM)).toBe(true);
+                expect((static_cast<std::int32_t>(image.data.size()) == 6LL)).toBe(true);
+                image.data[0LL] = 9LL;
+                const ColorMap filled = colorMapFromData(1LL, 1LL, ColorFormat::R8_UNORM, std::vector<std::uint8_t>{7LL});
+                expect((filled.data[0LL] == 7LL)).toBe(true);
+                const ColorMap area = image.getArea(0LL, 0LL, 1LL, 1LL);
+                expect((area.width == 1LL)).toBe(true);
+                expect((area.height == 1LL)).toBe(true);
+                expect((area.data[0LL] == 9LL)).toBe(true);
+            });
+            test(std::string("rgba stride getArea setArea and clear", 37), [=]() -> void {
+                ColorMap image = colorMapFromFormat(2LL, 2LL, ColorFormat::R8G8B8A8_UNORM);
+                expect((static_cast<std::int32_t>(image.data.size()) == 16LL)).toBe(true);
+                image.data[4LL] = 11LL;
+                image.data[5LL] = 22LL;
+                image.data[6LL] = 33LL;
+                image.data[7LL] = 44LL;
+                const ColorMap area = image.getArea(1LL, 0LL, 1LL, 1LL);
+                expect((static_cast<std::int32_t>(area.data.size()) == 4LL)).toBe(true);
+                expect((area.data[0LL] == 11LL)).toBe(true);
+                expect((area.data[3LL] == 44LL)).toBe(true);
+                ColorMap dest = colorMapFromFormat(2LL, 2LL, ColorFormat::R8G8B8A8_UNORM);
+                dest.setArea(0LL, 1LL, area);
+                expect((dest.data[8LL] == 11LL)).toBe(true);
+                expect((dest.data[11LL] == 44LL)).toBe(true);
+                ColorMap other = colorMapFromFormat(1LL, 1LL, ColorFormat::R8_UNORM);
+                other.data[0LL] = 99LL;
+                dest.setArea(0LL, 0LL, other);
+                expect((dest.data[0LL] == 0LL)).toBe(true);
+                dest.clear();
+                expect((dest.width == 0LL)).toBe(true);
+                expect((dest.height == 0LL)).toBe(true);
+                expect((dest.format == ColorFormat::Unknown)).toBe(true);
+                expect((static_cast<std::int32_t>(dest.data.size()) == 0LL)).toBe(true);
             });
         });
     }
@@ -6293,6 +7385,577 @@ namespace eokas_rt {
     }
 
 
+    // Generated from eokas module: eokas.utests.os
+    bool strContains(std::string s, std::string part) {
+        const std::int32_t n = static_cast<std::int32_t>(s.size());
+        const std::int32_t p = static_cast<std::int32_t>(part.size());
+        if ((p == 0LL))
+        {
+            return true;
+        }
+        if ((p > n))
+        {
+            return false;
+        }
+        std::int32_t i = 0LL;
+        while ((i <= (n - p)))
+        {
+            if ((eokas_string_slice(s, i, p) == part))
+            {
+                return true;
+            }
+            i = (i + 1LL);
+        }
+        return false;
+    }
+
+    bool strEndsWith(std::string s, std::string suf) {
+        const std::int32_t n = static_cast<std::int32_t>(s.size());
+        const std::int32_t p = static_cast<std::int32_t>(suf.size());
+        if ((p > n))
+        {
+            return false;
+        }
+        return (eokas_string_slice(s, (n - p), p) == suf);
+    }
+
+    std::vector<std::string> split(std::string s, std::string delim) {
+        std::vector<std::string> out = std::vector<std::string>{};
+        const std::int32_t n = static_cast<std::int32_t>(s.size());
+        const std::int32_t d = static_cast<std::int32_t>(delim.size());
+        if ((d == 0LL))
+        {
+            out.push_back(s);
+            return out;
+        }
+        std::int32_t start = 0LL;
+        std::int32_t i = 0LL;
+        while ((i <= (n - d)))
+        {
+            if ((eokas_string_slice(s, i, d) == delim))
+            {
+                out.push_back(eokas_string_slice(s, start, (i - start)));
+                i = (i + d);
+                start = i;
+            }
+            else
+            {
+                i = (i + 1LL);
+            }
+        }
+        out.push_back(eokas_string_slice(s, start, (n - start)));
+        return out;
+    }
+
+    char asciiUpper(char c) {
+        const std::string lower = std::string("abcdefghijklmnopqrstuvwxyz", 26);
+        const std::string upper = std::string("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 26);
+        std::int32_t i = 0LL;
+        while ((i < 26LL))
+        {
+            if ((eokas_string_at(lower, static_cast<std::uint32_t>(i)) == c))
+            {
+                return eokas_string_at(upper, static_cast<std::uint32_t>(i));
+            }
+            i = (i + 1LL);
+        }
+        return c;
+    }
+
+    std::string strUpper(std::string s) {
+        std::string out = std::string("", 0);
+        std::int32_t i = 0LL;
+        while ((i < static_cast<std::int32_t>(s.size())))
+        {
+            out = (out + std::string(1, asciiUpper(eokas_string_at(s, static_cast<std::uint32_t>(i)))));
+            i = (i + 1LL);
+        }
+        return out;
+    }
+
+    bool envHasKey(std::vector<EnvEntry> envs, std::string key) {
+        const std::string upper = strUpper(key);
+        std::int32_t i = 0LL;
+        while ((i < static_cast<std::int32_t>(envs.size())))
+        {
+            if ((strUpper(envs[i].name) == upper))
+            {
+                return true;
+            }
+            i = (i + 1LL);
+        }
+        return false;
+    }
+
+    std::string envValue(std::vector<EnvEntry> envs, std::string key) {
+        const std::string upper = strUpper(key);
+        std::int32_t i = 0LL;
+        while ((i < static_cast<std::int32_t>(envs.size())))
+        {
+            if ((strUpper(envs[i].name) == upper))
+            {
+                return envs[i].value;
+            }
+            i = (i + 1LL);
+        }
+        return std::string("", 0);
+    }
+
+    bool isHexByte(std::string s) {
+        if ((static_cast<std::int32_t>(s.size()) != 2LL))
+        {
+            return false;
+        }
+        std::int32_t i = 0LL;
+        while ((i < 2LL))
+        {
+            const char c = eokas_string_at(s, static_cast<std::uint32_t>(i));
+            const bool ok = ((((c >= '0') && (c <= '9')) || ((c >= 'A') && (c <= 'F'))) || ((c >= 'a') && (c <= 'f')));
+            if ((!ok))
+            {
+                return false;
+            }
+            i = (i + 1LL);
+        }
+        return true;
+    }
+
+    bool isMac(std::string mac) {
+        if ((static_cast<std::int32_t>(mac.size()) == 0LL))
+        {
+            return true;
+        }
+        const std::vector<std::string> parts = split(mac, std::string(":", 1));
+        if (((static_cast<std::int32_t>(parts.size()) != 6LL) && (static_cast<std::int32_t>(parts.size()) != 8LL)))
+        {
+            return false;
+        }
+        std::int32_t i = 0LL;
+        while ((i < static_cast<std::int32_t>(parts.size())))
+        {
+            if ((!isHexByte(parts[i])))
+            {
+                return false;
+            }
+            i = (i + 1LL);
+        }
+        return true;
+    }
+
+    bool isIPv4(std::string s) {
+        const std::vector<std::string> parts = split(s, std::string(".", 1));
+        if ((static_cast<std::int32_t>(parts.size()) != 4LL))
+        {
+            return false;
+        }
+        std::int32_t i = 0LL;
+        while ((i < 4LL))
+        {
+            const std::string part = parts[i];
+            if (((static_cast<std::int32_t>(part.size()) == 0LL) || (static_cast<std::int32_t>(part.size()) > 3LL)))
+            {
+                return false;
+            }
+            if (((static_cast<std::int32_t>(part.size()) > 1LL) && (eokas_string_at(part, static_cast<std::uint32_t>(0LL)) == '0')))
+            {
+                return false;
+            }
+            std::int32_t n = 0LL;
+            std::int32_t k = 0LL;
+            while ((k < static_cast<std::int32_t>(part.size())))
+            {
+                const char c = eokas_string_at(part, static_cast<std::uint32_t>(k));
+                if (((c < '0') || (c > '9')))
+                {
+                    return false;
+                }
+                n = ((n * 10LL) + (static_cast<std::int32_t>(static_cast<std::uint8_t>(c)) - 48LL));
+                if ((n > 255LL))
+                {
+                    return false;
+                }
+                k = (k + 1LL);
+            }
+            i = (i + 1LL);
+        }
+        return true;
+    }
+
+    bool isIPv6(std::string s) {
+        if ((((static_cast<std::int32_t>(s.size()) == 0LL) || (static_cast<std::int32_t>(s.size()) > 45LL)) || (!strContains(s, std::string(":", 1)))))
+        {
+            return false;
+        }
+        std::int32_t i = 0LL;
+        while ((i < static_cast<std::int32_t>(s.size())))
+        {
+            const char c = eokas_string_at(s, static_cast<std::uint32_t>(i));
+            const bool ok = ((((((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'f'))) || ((c >= 'A') && (c <= 'F'))) || (c == ':')) || (c == '.'));
+            if ((!ok))
+            {
+                return false;
+            }
+            i = (i + 1LL);
+        }
+        return true;
+    }
+
+    bool isLoopbackAddress(NetInterface nic) {
+        if ((nic.family == std::string("IPv4", 4)))
+        {
+            const std::vector<std::string> parts = split(nic.address, std::string(".", 1));
+            return ((static_cast<std::int32_t>(parts.size()) == 4LL) && (parts[0LL] == std::string("127", 3)));
+        }
+        if ((nic.family == std::string("IPv6", 4)))
+        {
+            return ((nic.address == std::string("::1", 3)) || (nic.address == std::string("0:0:0:0:0:0:0:1", 15)));
+        }
+        return false;
+    }
+
+    bool isRootPath(std::string path) {
+        if ((path == pathSep()))
+        {
+            return true;
+        }
+        return (((static_cast<std::int32_t>(path.size()) == 3LL) && (eokas_string_at(path, 1LL) == ':')) && strEndsWith(path, pathSep()));
+    }
+
+    bool isVersionLike(std::string s) {
+        if ((static_cast<std::int32_t>(s.size()) == 0LL))
+        {
+            return false;
+        }
+        bool digit = false;
+        std::int32_t i = 0LL;
+        while ((i < static_cast<std::int32_t>(s.size())))
+        {
+            const char c = eokas_string_at(s, static_cast<std::uint32_t>(i));
+            if (((c >= '0') && (c <= '9')))
+            {
+                digit = true;
+            }
+            else
+            {
+                if ((((c != '.') && (c != '-')) && (c != '_')))
+                {
+                    return false;
+                }
+            }
+            i = (i + 1LL);
+        }
+        return digit;
+    }
+
+    bool isKnownArch(std::string arch) {
+        return (((((((((((arch == std::string("x86", 3)) || (arch == std::string("x64", 3))) || (arch == std::string("armv7", 5))) || (arch == std::string("arm64", 5))) || (arch == std::string("mips", 4))) || (arch == std::string("superh", 6))) || (arch == std::string("ppc", 3))) || (arch == std::string("ppc64", 5))) || (arch == std::string("sparc", 5))) || (arch == std::string("m68k", 4))) || (arch == std::string("unknown", 7)));
+    }
+
+    bool isDesktop() {
+        const std::string name = getSystemName();
+        return (((name == std::string("Windows", 7)) || (name == std::string("Linux", 5))) || (name == std::string("macOS", 5)));
+    }
+
+    std::string osReadPathText(std::string path) {
+        FileStream stream = fileOpen(path, std::string("r", 1));
+        const std::int32_t n = static_cast<std::int32_t>(stream.size());
+        const std::vector<std::uint8_t> bytes = stream.read(n);
+        stream.close();
+        std::string s = std::string("", 0);
+        std::int32_t i = 0LL;
+        while ((i < static_cast<std::int32_t>(bytes.size())))
+        {
+            s = (s + std::string(1, static_cast<char>(bytes[i])));
+            i = (i + 1LL);
+        }
+        return s;
+    }
+
+    void runOs() {
+        describe(std::string("os", 2), [=]() -> void {
+            test(std::string("constants and defaults", 22), [=]() -> void {
+                MemoryState memory = MemoryState(0LL, 0LL, 0LL);
+                expect((memory.total == 0LL)).toBe(true);
+                expect((memory.available == 0LL)).toBe(true);
+                expect((memory.process == 0LL)).toBe(true);
+                CpuTimes times = CpuTimes(0LL, 0LL, 0LL, 0LL, 0LL);
+                expect((times.user == 0LL)).toBe(true);
+                expect((times.nice == 0LL)).toBe(true);
+                expect((times.sys == 0LL)).toBe(true);
+                expect((times.idle == 0LL)).toBe(true);
+                expect((times.irq == 0LL)).toBe(true);
+                CpuInfo cpu = CpuInfo(std::string("", 0), 0LL, CpuTimes(0LL, 0LL, 0LL, 0LL, 0LL));
+                expect((cpu.model == std::string("", 0))).toBe(true);
+                expect((cpu.speed == 0LL)).toBe(true);
+                UserInfo user = UserInfo(std::string("", 0), (0LL - 1LL), (0LL - 1LL), std::string("", 0), std::string("", 0));
+                expect((user.name == std::string("", 0))).toBe(true);
+                expect((user.uid == (0LL - 1LL))).toBe(true);
+                expect((user.gid == (0LL - 1LL))).toBe(true);
+                NetInterface nic = NetInterface(std::string("", 0), std::string("", 0), std::string("", 0), std::string("", 0), std::string("", 0), false);
+                expect(nic.internal).toBe(false);
+                if ((getSystemName() == std::string("Windows", 7)))
+                {
+                    expect(lineSep()).toBe(std::string("\r\n", 2));
+                    expect(pathSep()).toBe(std::string("\\", 1));
+                    expect(pathDelim()).toBe(std::string(";", 1));
+                    expect(devNull()).toBe(std::string("NUL", 3));
+                }
+                else
+                {
+                    expect(lineSep()).toBe(std::string("\n", 1));
+                    expect(pathSep()).toBe(std::string("/", 1));
+                    expect(pathDelim()).toBe(std::string(":", 1));
+                    expect(devNull()).toBe(std::string("/dev/null", 9));
+                }
+                expect((lineSep() != pathSep())).toBe(true);
+                expect((pathSep() != pathDelim())).toBe(true);
+                expect(((!strContains(devNull(), pathSep())) || eokas_string_starts_with(devNull(), pathSep()))).toBe(true);
+            });
+            test(std::string("system", 6), [=]() -> void {
+                const std::string name = getSystemName();
+                expect(((((((name == std::string("Windows", 7)) || (name == std::string("Linux", 5))) || (name == std::string("macOS", 5))) || (name == std::string("iOS", 3))) || (name == std::string("Android", 7))) || (name == std::string("Unknown", 7)))).toBe(true);
+                expect(getSystemName()).toBe(name);
+                const std::string version = getSystemVersion();
+                const std::string device = getDeviceName();
+                expect(((!strContains(version, std::string("\n", 1))) && (!strContains(version, std::string("\r", 1))))).toBe(true);
+                expect(((!strContains(device, std::string("\n", 1))) && (!strContains(device, std::string("\r", 1))))).toBe(true);
+                if (isDesktop())
+                {
+                    expect(isVersionLike(version)).toBe(true);
+                    expect((static_cast<std::int32_t>(device.size()) > 0LL)).toBe(true);
+                }
+                if ((name == std::string("Windows", 7)))
+                {
+                    expect((static_cast<std::int32_t>(split(version, std::string(".", 1)).size()) >= 3LL)).toBe(true);
+                }
+                const std::string endian = getEndianness();
+                expect(((endian == std::string("LE", 2)) || (endian == std::string("BE", 2)))).toBe(true);
+                expect(getEndianness()).toBe(endian);
+            });
+            test(std::string("cpu", 3), [=]() -> void {
+                const std::uint32_t ncpu = getCpuCount();
+                expect((ncpu > 0LL)).toBe(true);
+                expect((getCpuCount() == ncpu)).toBe(true);
+                const std::string arch = getCpuArch();
+                expect(isKnownArch(arch)).toBe(true);
+                expect(getCpuArch()).toBe(arch);
+                const std::vector<CpuInfo> cpus = getCpus();
+                const std::vector<CpuInfo> again = getCpus();
+                expect((static_cast<std::int32_t>(cpus.size()) > 0LL)).toBe(true);
+                expect((static_cast<std::int32_t>(again.size()) == static_cast<std::int32_t>(cpus.size()))).toBe(true);
+                if ((isDesktop() || (getSystemName() == std::string("iOS", 3))))
+                {
+                    expect((static_cast<std::uint32_t>(static_cast<std::int32_t>(cpus.size())) == ncpu)).toBe(true);
+                }
+                std::int32_t i = 0LL;
+                while ((i < static_cast<std::int32_t>(cpus.size())))
+                {
+                    expect((again[i].model == cpus[i].model)).toBe(true);
+                    expect((again[i].speed == cpus[i].speed)).toBe(true);
+                    i = (i + 1LL);
+                }
+                if (((getSystemName() == std::string("Windows", 7)) || (getSystemName() == std::string("macOS", 5))))
+                {
+                    expect((static_cast<std::int32_t>(cpus[0LL].model.size()) > 0LL)).toBe(true);
+                }
+                if (isDesktop())
+                {
+                    bool hasTicks = false;
+                    std::int32_t k = 0LL;
+                    while ((k < static_cast<std::int32_t>(cpus.size())))
+                    {
+                        if ((((cpus[k].times.user + cpus[k].times.sys) + cpus[k].times.idle) > 0LL))
+                        {
+                            hasTicks = true;
+                        }
+                        k = (k + 1LL);
+                    }
+                    expect(hasTicks).toBe(true);
+                }
+            });
+            test(std::string("memory and uptime", 17), [=]() -> void {
+                const MemoryState dirty = getMemoryState();
+                expect((dirty.total > 0LL)).toBe(true);
+                expect((dirty.process > 0LL)).toBe(true);
+                expect((dirty.available <= dirty.total)).toBe(true);
+                expect((dirty.process <= dirty.total)).toBe(true);
+                if (isDesktop())
+                {
+                    expect((dirty.available > 0LL)).toBe(true);
+                }
+                const MemoryState memory = getMemoryState();
+                expect((memory.total == dirty.total)).toBe(true);
+                const std::uint64_t a = getUptime();
+                const std::uint64_t b = getUptime();
+                expect((a > 0LL)).toBe(true);
+                expect((b >= a)).toBe(true);
+                expect(((b - a) < 5LL)).toBe(true);
+            });
+            test(std::string("env", 3), [=]() -> void {
+                const std::string missing = std::string("EOKAS_UNIT_OS_MISSING_KEY_XYZ", 29);
+                expect((getEnv(missing) == std::string("", 0))).toBe(true);
+                const std::vector<EnvEntry> before = getEnvs();
+                expect((static_cast<std::int32_t>(before.size()) > 0LL)).toBe(true);
+                expect(envHasKey(before, missing)).toBe(false);
+                const std::string path = getEnv(std::string("PATH", 4));
+                expect((static_cast<std::int32_t>(path.size()) > 0LL)).toBe(true);
+                expect(envHasKey(before, std::string("PATH", 4))).toBe(true);
+                expect((envValue(before, std::string("PATH", 4)) == path)).toBe(true);
+                std::int32_t i = 0LL;
+                while ((i < static_cast<std::int32_t>(before.size())))
+                {
+                    expect((static_cast<std::int32_t>(before[i].name.size()) > 0LL)).toBe(true);
+                    expect((eokas_string_at(before[i].name, static_cast<std::uint32_t>(0LL)) != '=')).toBe(true);
+                    expect((!strContains(before[i].name, std::string("=", 1)))).toBe(true);
+                    expect((getEnv(before[i].name) == before[i].value)).toBe(true);
+                    i = (i + 1LL);
+                }
+                const std::string key = std::string("EOKAS_UNIT_OS_ENV", 17);
+                unsetEnv(key);
+                expect((getEnv(key) == std::string("", 0))).toBe(true);
+                expect(setEnv(key, std::string("eokas", 5))).toBe(true);
+                expect(getEnv(key)).toBe(std::string("eokas", 5));
+                expect(envValue(getEnvs(), key)).toBe(std::string("eokas", 5));
+                expect(setEnv(key, std::string("rewrite", 7))).toBe(true);
+                expect(getEnv(key)).toBe(std::string("rewrite", 7));
+                expect(setEnv(key, std::string("a=b;c", 5))).toBe(true);
+                expect(getEnv(key)).toBe(std::string("a=b;c", 5));
+                expect(setEnv(key, std::string("", 0))).toBe(true);
+                expect((getEnv(key) == std::string("", 0))).toBe(true);
+                if ((getSystemName() == std::string("Windows", 7)))
+                {
+                    expect(envHasKey(getEnvs(), key)).toBe(false);
+                }
+                else
+                {
+                    expect(envHasKey(getEnvs(), key)).toBe(true);
+                    expect(unsetEnv(key)).toBe(true);
+                    expect(envHasKey(getEnvs(), key)).toBe(false);
+                }
+                expect(unsetEnv(key)).toBe(true);
+                expect((getEnv(key) == std::string("", 0))).toBe(true);
+            });
+            test(std::string("user and home", 13), [=]() -> void {
+                const std::string user = getCurrentUser();
+                if (isDesktop())
+                {
+                    expect((static_cast<std::int32_t>(user.size()) > 0LL)).toBe(true);
+                    expect((!strContains(user, std::string("\n", 1)))).toBe(true);
+                    expect(getCurrentUser()).toBe(user);
+                }
+                const std::string home = getHomeDir();
+                const UserInfo info = getUserInfo();
+                expect(info.home).toBe(home);
+                if ((getSystemName() == std::string("Windows", 7)))
+                {
+                    expect((static_cast<std::int32_t>(home.size()) > 0LL)).toBe(true);
+                    expect(fileIsFolder(home)).toBe(true);
+                    expect((isRootPath(home) || (!strEndsWith(home, pathSep())))).toBe(true);
+                    expect(info.name).toBe(user);
+                    expect((info.uid == (0LL - 1LL))).toBe(true);
+                    expect((info.gid == (0LL - 1LL))).toBe(true);
+                    expect((info.shell == std::string("", 0))).toBe(true);
+                    const std::string profile = getEnv(std::string("USERPROFILE", 11));
+                    if ((static_cast<std::int32_t>(profile.size()) > 0LL))
+                    {
+                        std::string norm = profile;
+                        while (((static_cast<std::int32_t>(norm.size()) > 1LL) && strEndsWith(norm, pathSep())))
+                        {
+                            if (((static_cast<std::int32_t>(norm.size()) == 3LL) && (eokas_string_at(norm, static_cast<std::uint32_t>(1LL)) == ':')))
+                            {
+                                break;
+                            }
+                            norm = eokas_string_slice(norm, 0LL, (static_cast<std::int32_t>(norm.size()) - 1LL));
+                        }
+                        expect(home).toBe(norm);
+                    }
+                }
+                if ((((getSystemName() == std::string("Linux", 5)) || (getSystemName() == std::string("macOS", 5))) || (getSystemName() == std::string("iOS", 3))))
+                {
+                    expect((static_cast<std::int32_t>(home.size()) > 0LL)).toBe(true);
+                    expect(fileIsFolder(home)).toBe(true);
+                    expect((info.uid >= 0LL)).toBe(true);
+                    expect((info.gid >= 0LL)).toBe(true);
+                }
+                expect(getHomeDir()).toBe(home);
+            });
+            test(std::string("temp dir file", 13), [=]() -> void {
+                const std::string tmp = getTempDir();
+                if ((getSystemName() == std::string("iOS", 3)))
+                {
+                    expect(((static_cast<std::int32_t>(tmp.size()) == 0LL) || fileIsFolder(tmp))).toBe(true);
+                }
+                else
+                {
+                    expect((static_cast<std::int32_t>(tmp.size()) > 0LL)).toBe(true);
+                    expect(fileIsFolder(tmp)).toBe(true);
+                    expect((isRootPath(tmp) || (!strEndsWith(tmp, pathSep())))).toBe(true);
+                    expect(getTempDir()).toBe(tmp);
+                    const std::string path = ((tmp + pathSep()) + std::string("eokas-os-unit.tmp", 17));
+                    std::string content = std::string("eokas-os-temp", 13);
+                    expect(fileWriteText(path, content)).toBe(true);
+                    expect(fileExists(path)).toBe(true);
+                    expect(fileIsFile(path)).toBe(true);
+                    expect(osReadPathText(path)).toBe(std::string("eokas-os-temp", 13));
+                }
+            });
+            test(std::string("net", 3), [=]() -> void {
+                const std::vector<NetInterface> ifs = getNetInterfaces();
+                const std::vector<NetInterface> again = getNetInterfaces();
+                if (isDesktop())
+                {
+                    expect((static_cast<std::int32_t>(ifs.size()) > 0LL)).toBe(true);
+                    expect((static_cast<std::int32_t>(again.size()) == static_cast<std::int32_t>(ifs.size()))).toBe(true);
+                }
+                bool hasLoopback = false;
+                bool hasLoopbackV4 = false;
+                std::int32_t i = 0LL;
+                while ((i < static_cast<std::int32_t>(ifs.size())))
+                {
+                    const NetInterface nic = ifs[i];
+                    expect((static_cast<std::int32_t>(nic.name.size()) > 0LL)).toBe(true);
+                    expect((!strContains(nic.name, std::string("\n", 1)))).toBe(true);
+                    expect((!eokas_string_starts_with(nic.name, std::string("{", 1)))).toBe(true);
+                    expect(isMac(nic.mac)).toBe(true);
+                    expect((((static_cast<std::int32_t>(nic.family.size()) == 0LL) || (nic.family == std::string("IPv4", 4))) || (nic.family == std::string("IPv6", 4)))).toBe(true);
+                    if ((nic.family == std::string("IPv4", 4)))
+                    {
+                        expect(isIPv4(nic.address)).toBe(true);
+                        if (isLoopbackAddress(nic))
+                        {
+                            expect((static_cast<std::int32_t>(nic.netmask.size()) > 0LL)).toBe(true);
+                            hasLoopbackV4 = true;
+                        }
+                    }
+                    else
+                    {
+                        if ((nic.family == std::string("IPv6", 4)))
+                        {
+                            expect(isIPv6(nic.address)).toBe(true);
+                        }
+                        else
+                        {
+                            expect((nic.address == std::string("", 0))).toBe(true);
+                            expect((nic.netmask == std::string("", 0))).toBe(true);
+                        }
+                    }
+                    if (isLoopbackAddress(nic))
+                    {
+                        expect(nic.internal).toBe(true);
+                        hasLoopback = true;
+                    }
+                    i = (i + 1LL);
+                }
+                if (isDesktop())
+                {
+                    expect(hasLoopback).toBe(true);
+                    expect(hasLoopbackV4).toBe(true);
+                }
+            });
+        });
+    }
+
+
     // Generated from eokas module: eokas.utests.quat
     bool quatAlmost(float a, float b) {
         const float d = (a - b);
@@ -6883,6 +8546,7 @@ namespace eokas_rt {
             runColor();
             runJson();
             runIo();
+            runOs();
         });
     }
 

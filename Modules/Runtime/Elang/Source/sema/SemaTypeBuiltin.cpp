@@ -429,7 +429,11 @@ namespace eokas
         if (!isKernelSchema(schema))
             return false;
         const String& name = schema->getName();
-        return name == "ToString" || name == "Equals" || name == "Compare";
+        if (name == "ToString" || name == "Equals" || name == "Compare")
+            return true;
+        if (toStarExceptSelf(this, name))
+            return true;
+        return false;
     }
 
     SemaType* SemaTypeChar::checkBinary(AstBinaryOper op, SemaExpr* lhs, SemaExpr* rhs,

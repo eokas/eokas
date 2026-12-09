@@ -1,0 +1,209 @@
+module eokas.base.os {
+    import eokas.base.native;
+
+    export struct MemoryState {
+        var total: U64 = 0;
+        var available: U64 = 0;
+        var process: U64 = 0;
+    }
+
+    export struct CpuTimes {
+        var user: U64 = 0;
+        var nice: U64 = 0;
+        var sys: U64 = 0;
+        var idle: U64 = 0;
+        var irq: U64 = 0;
+    }
+
+    export struct CpuInfo {
+        var model: String = "";
+        var speed: U32 = 0;
+        var times: CpuTimes = CpuTimes { };
+    }
+
+    export struct UserInfo {
+        var name: String = "";
+        var uid: I32 = 0 - 1;
+        var gid: I32 = 0 - 1;
+        var home: String = "";
+        var shell: String = "";
+    }
+
+    export struct NetInterface {
+        var name: String = "";
+        var address: String = "";
+        var netmask: String = "";
+        var family: String = "";
+        var mac: String = "";
+        var internal: Bool = false;
+    }
+
+    export struct EnvEntry {
+        var name: String = "";
+        var value: String = "";
+    }
+
+    export func getSystemName() -> String {
+        return osGetSystemName();
+    }
+
+    export func lineSep() -> String {
+        if (getSystemName() == "Windows") {
+            var cr: Char = '\r';
+            var lf: Char = '\n';
+            return cr.toString().concat(lf.toString());
+        }
+        return "\n";
+    }
+
+    export func pathSep() -> String {
+        if (getSystemName() == "Windows") {
+            return "\\";
+        }
+        return "/";
+    }
+
+    export func pathDelim() -> String {
+        if (getSystemName() == "Windows") {
+            return ";";
+        }
+        return ":";
+    }
+
+    export func devNull() -> String {
+        if (getSystemName() == "Windows") {
+            return "NUL";
+        }
+        return "/dev/null";
+    }
+
+    export func getSystemVersion() -> String {
+        return osGetSystemVersion();
+    }
+
+    export func getDeviceName() -> String {
+        return osGetDeviceName();
+    }
+
+    export func getDeviceModel() -> String {
+        return osGetDeviceModel();
+    }
+
+    export func getEndianness() -> String {
+        return osGetEndianness();
+    }
+
+    export func getCpuCount() -> U32 {
+        return osGetCpuCount();
+    }
+
+    export func getCpuArch() -> String {
+        return osGetCpuArch();
+    }
+
+    export func getCpus() -> Array<CpuInfo> {
+        var out: Array<CpuInfo> = Array<CpuInfo>{ };
+        val list = osCpuListOpen();
+        val n = osCpuListCount(list);
+        var i: I32 = 0;
+        while (i < n) {
+            out.push(CpuInfo {
+                model = osCpuListModel(list, i),
+                speed = osCpuListSpeed(list, i),
+                times = CpuTimes {
+                    user = osCpuListUser(list, i),
+                    nice = osCpuListNice(list, i),
+                    sys = osCpuListSys(list, i),
+                    idle = osCpuListIdle(list, i),
+                    irq = osCpuListIrq(list, i)
+                }
+            });
+            i = i + 1;
+        }
+        osCpuListClose(list);
+        return out;
+    }
+
+    export func getMemoryState() -> MemoryState {
+        osQueryMemory();
+        return MemoryState {
+            total = osMemoryTotal(),
+            available = osMemoryAvailable(),
+            process = osMemoryProcess()
+        };
+    }
+
+    export func getUptime() -> U64 {
+        return osGetUptime();
+    }
+
+    export func getEnv(val name: String) -> String {
+        return osGetEnv(name);
+    }
+
+    export func setEnv(val name: String, val value: String) -> Bool {
+        return osSetEnv(name, value) != 0;
+    }
+
+    export func unsetEnv(val name: String) -> Bool {
+        return osUnsetEnv(name) != 0;
+    }
+
+    export func getEnvs() -> Array<EnvEntry> {
+        var out: Array<EnvEntry> = Array<EnvEntry>{ };
+        val list = osEnvListOpen();
+        val n = osEnvListCount(list);
+        var i: I32 = 0;
+        while (i < n) {
+            out.push(EnvEntry {
+                name = osEnvListKey(list, i),
+                value = osEnvListValue(list, i)
+            });
+            i = i + 1;
+        }
+        osEnvListClose(list);
+        return out;
+    }
+
+    export func getCurrentUser() -> String {
+        return osGetCurrentUser();
+    }
+
+    export func getHomeDir() -> String {
+        return osGetHomeDir();
+    }
+
+    export func getTempDir() -> String {
+        return osGetTempDir();
+    }
+
+    export func getUserInfo() -> UserInfo {
+        return UserInfo {
+            name = getCurrentUser(),
+            uid = osUserUid(),
+            gid = osUserGid(),
+            home = getHomeDir(),
+            shell = osUserShell()
+        };
+    }
+
+    export func getNetInterfaces() -> Array<NetInterface> {
+        var out: Array<NetInterface> = Array<NetInterface>{ };
+        val list = osNicListOpen();
+        val n = osNicListCount(list);
+        var i: I32 = 0;
+        while (i < n) {
+            out.push(NetInterface {
+                name = osNicListName(list, i),
+                address = osNicListAddress(list, i),
+                netmask = osNicListNetmask(list, i),
+                family = osNicListFamily(list, i),
+                mac = osNicListMac(list, i),
+                internal = osNicListInternal(list, i) != 0
+            });
+            i = i + 1;
+        }
+        osNicListClose(list);
+        return out;
+    }
+};

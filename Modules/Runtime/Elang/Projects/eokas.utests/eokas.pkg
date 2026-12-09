@@ -27,7 +27,8 @@
       "eokas.utests.time",
       "eokas.utests.color",
       "eokas.utests.json",
-      "eokas.utests.io"
+      "eokas.utests.io",
+      "eokas.utests.os"
     ]
   },
   "dependencies": {

@@ -118,7 +118,7 @@ module eokas.io.files {
         var i: I32 = 0;
         val n = s.count();
         while (i < n) {
-            bytes.push(s.at(i));
+            bytes.push(s.at(i.toU32()).toU8());
             i = i + 1;
         }
         return bytes;

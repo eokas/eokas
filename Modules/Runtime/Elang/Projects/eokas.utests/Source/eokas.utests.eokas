@@ -21,6 +21,7 @@ module eokas.utests {
     import eokas.utests.color;
     import eokas.utests.json;
     import eokas.utests.io;
+    import eokas.utests.os;
 
     func runTests(val args: Array<String>) -> I32 {
         return suite(args, func() -> void {
@@ -45,6 +46,7 @@ module eokas.utests {
             runColor();
             runJson();
             runIo();
+            runOs();
         });
     }
 

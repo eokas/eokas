@@ -325,7 +325,13 @@ module eokas.base.color {
         var data: Array<U8> = Array<U8>{ };
 
         func getArea(val x: U32, val y: U32, val w: U32, val h: U32) -> ColorMap {
-            var out = colorMapFromFormat(w, h, this.format);
+            val bytes = w * h * colorFormatSize(this.format);
+            var out = ColorMap {
+                width = w,
+                height = h,
+                format = this.format,
+                data = allocZeros(bytes.toI32())
+            };
             if (x < this.width && y < this.height) {
                 val bpp = colorFormatSize(this.format);
                 val cw = minU32(this.width - x, w);

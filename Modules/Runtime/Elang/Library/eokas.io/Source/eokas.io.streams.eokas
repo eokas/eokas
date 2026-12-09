@@ -252,7 +252,7 @@ module eokas.io.streams {
             var i: I32 = 0;
             var bytes: Array<U8> = Array<U8>{ };
             while (i < n) {
-                bytes.push(value.at(i));
+                bytes.push(value.at(i.toU32()).toU8());
                 i = i + 1;
             }
             return this.write(bytes) == n;
@@ -313,7 +313,7 @@ module eokas.io.streams {
             var bytes: Array<U8> = Array<U8>{ };
             var i: I32 = 0;
             while (i < n) {
-                bytes.push(value.at(i));
+                bytes.push(value.at(i.toU32()).toU8());
                 i = i + 1;
             }
             return this.write(bytes) == n;
