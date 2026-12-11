@@ -2,6 +2,7 @@
 #include "Base/Json.h"
 #include "Base/IO.h"
 #include "Base/Memory.h"
+#include "../compiler/Parser.h"
 
 namespace eokas
 {
@@ -146,6 +147,12 @@ namespace eokas
                 String path = item.asString();
                 if (path.isEmpty())
                     return fail(out, "eokas.pkg field 'eokas.modules' must not contain empty paths.");
+                if (!Parser::isValidModulePath(path))
+                {
+                    return fail(out, String::format(
+                        "eokas.pkg field 'eokas.modules' entry '%s' is not a valid ModulePath.",
+                        path.cstr()));
+                }
                 if (contains(out.eokas.modules, path))
                 {
                     return fail(out, String::format(
@@ -193,6 +200,12 @@ namespace eokas
             return eachKv(node, [&](const String& key, const HomNode& val) {
                 if (key.isEmpty())
                     return fail(out, "eokas.pkg field 'native.modules' must not contain empty module paths.");
+                if (!Parser::isValidModulePath(key))
+                {
+                    return fail(out, String::format(
+                        "eokas.pkg native.modules key '%s' is not a valid ModulePath.",
+                        key.cstr()));
+                }
                 String header;
                 if (!readNonemptyString(val, header))
                 {

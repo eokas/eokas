@@ -40,6 +40,21 @@ namespace eokas
         this->value = "";
     }
     
+    bool Token::isIdentifier(const String& s)
+    {
+        if (s.isEmpty() || !_ascil_is_alpha_(s.at(0)))
+            return false;
+        for (size_t i = 1; i < s.length(); i++)
+        {
+            if (!_ascil_is_alpha_number_(s.at(i)))
+                return false;
+        }
+        Token t;
+        t.value = s;
+        t.infer(Token::ID);
+        return t.type == Token::ID;
+    }
+    
     Scanner::Scanner()
         : mSource(nullptr), mPosition(nullptr), mCurrent(0), mToken(), mLookAheadToken(), mLine(0), mColumn(0)
     {

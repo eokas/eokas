@@ -33,6 +33,13 @@ EOKAS_TEST_CASE(specModuleDecl) {
     EOKAS_EXPECT(source.contains("demo"));
 
     EOKAS_EXPECT(parseOk("module app.utils { func helper() -> I32 { return 0; } };"));
+    EOKAS_EXPECT(parseOk("module app { };"));
+    EOKAS_EXPECT(parseOk("module eokas.io.files { };"));
+    EOKAS_EXPECT(parseFail("module \"app.main\" { };"));
+    EOKAS_EXPECT(parseFail("module app/main { };"));
+    EOKAS_EXPECT(parseFail("module app..main { };"));
+    EOKAS_EXPECT(parseFail("module .app { };"));
+    EOKAS_EXPECT(parseFail("module 123 { };"));
     EOKAS_EXPECT(parseFail("func helper() -> I32 { return 0; }"));
     EOKAS_EXPECT(parseFail("module demo { module inner { } };"));
     EOKAS_EXPECT(parseError("module demo { module inner { } };").contains("nested module"));

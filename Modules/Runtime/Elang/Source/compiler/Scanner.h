@@ -110,6 +110,8 @@ namespace eokas
         bool infer(TokenType defaultType);
         
         void clear();
+        
+        static bool isIdentifier(const String& s);
     };
     
     class Scanner

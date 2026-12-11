@@ -102,7 +102,7 @@ namespace eokas {
 		}
 	}
 
-	String Parser::parseDottedPath(bool required) {
+	String Parser::parseModulePath(bool required) {
 		if(!this->checkToken(Token::ID, required, false))
 			return "";
 
@@ -117,6 +117,23 @@ namespace eokas {
 		}
 
 		return path;
+	}
+
+	bool Parser::isValidModulePath(const String& path) {
+		if(path.isEmpty())
+			return false;
+		size_t start = 0;
+		const size_t n = path.length();
+		for(size_t i = 0; i <= n; i++) {
+			if(i < n && path.at(i) != '.')
+				continue;
+			if(i == start)
+				return false;
+			if(!Token::isIdentifier(path.substr(start, i - start)))
+				return false;
+			start = i + 1;
+		}
+		return true;
 	}
 
 	bool Parser::parseGenericDefs(AstNode* p, std::vector<AstNodeGenericDef*>& out) {
@@ -191,7 +208,7 @@ namespace eokas {
 
 		auto* module = factory->create<AstNodeModule>(nullptr);
 
-		module->name = this->parseDottedPath();
+		module->name = this->parseModulePath();
 		if(module->name.isEmpty())
 			return nullptr;
 		if(!this->checkToken(Token::LCB))
@@ -272,7 +289,7 @@ namespace eokas {
 
 		if(this->checkToken(Token::ASSIGN, false)) {
 			node->alias = first;
-			node->target = this->parseDottedPath();
+			node->target = this->parseModulePath();
 		} else {
 			node->target = first;
 			while(this->checkToken(Token::DOT, false)) {
@@ -310,7 +327,7 @@ namespace eokas {
 		if(next == Token::ID) {
 			auto node = factory->create<AstNodeExport>(p);
 			node->moduleReexport = true;
-			node->modulePath = this->parseDottedPath();
+			node->modulePath = this->parseModulePath();
 			if(node->modulePath.isEmpty())
 				return nullptr;
 			if(mod != nullptr && node->modulePath == mod->name) {

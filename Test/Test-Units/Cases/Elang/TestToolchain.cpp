@@ -211,6 +211,30 @@ EOKAS_TEST_CASE(specToolchainPackage) {
         nativeMissingModules));
     EOKAS_EXPECT(nativeMissingModules.error.contains("native.modules"));
 
+    PackageManifest badEokasSlash;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{\"name\":\"x\",\"version\":\"0.1.0\","
+        "\"eokas\":{\"engine\":\"eokas@01\",\"modules\":[\"app/main\"]},"
+        "\"target\":{\"kind\":\"executable\"}}",
+        badEokasSlash));
+    EOKAS_EXPECT(badEokasSlash.error.contains("ModulePath"));
+
+    PackageManifest badEokasDots;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{\"name\":\"x\",\"version\":\"0.1.0\","
+        "\"eokas\":{\"engine\":\"eokas@01\",\"modules\":[\"app..main\"]},"
+        "\"target\":{\"kind\":\"executable\"}}",
+        badEokasDots));
+    EOKAS_EXPECT(badEokasDots.error.contains("ModulePath"));
+
+    PackageManifest badNativeKey;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{\"name\":\"x\",\"version\":\"0.1.0\","
+        "\"native\":{\"engine\":\"cxx@17\",\"modules\":{\"app::lib\":\"x.hpp\"}},"
+        "\"target\":{\"kind\":\"static\"}}",
+        badNativeKey));
+    EOKAS_EXPECT(badNativeKey.error.contains("ModulePath"));
+
     PackageLock lock;
     EOKAS_EXPECT(PackageLock::loadJson(
         "{\"lockVersion\":1,\"packages\":[{\"name\":\"foo\",\"version\":\"1.0.0\",\"source\":{\"path\":\"../foo\"}}]}",

@@ -28,7 +28,8 @@ namespace eokas
 		bool parseGenericDefs(AstNode* p, std::vector<AstNodeGenericDef*>& out);
 		bool parseSchemaClause(AstNode* p, std::vector<AstNodeTypeRef*>& out);
 		bool parseGenericTypeArgs(AstNode* p, std::vector<AstNodeTypeRef*>& out);
-		String parseDottedPath(bool required = true);
+		String parseModulePath(bool required = true);
+		static bool isValidModulePath(const String& path);
 		
 		AstNodeExpr* parseExpr(AstNode* p);
 		AstNodeExpr* parseExprTrinary(AstNode* p);
