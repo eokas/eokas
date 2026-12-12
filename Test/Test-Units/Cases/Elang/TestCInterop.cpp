@@ -265,3 +265,28 @@ EOKAS_TEST_CASE(specCInteropCPtr) {
     EOKAS_EXPECT(!source.contains("eokas_ref<std::int32_t>*"));
     return 0;
 }
+
+EOKAS_TEST_CASE(specCxxCharAndWcharMap) {
+    CxxMapper mapper;
+    SemaProgram prog;
+    String error;
+    const char* header =
+        "void take_char(char c);\n";
+    EOKAS_EXPECT(mapper.bindSource(&prog, "cxx.ch", header, error));
+    EOKAS_EXPECT(error.isEmpty());
+    SemaModule* mod = prog.getModule("cxx.ch");
+    SemaType* ch = static_cast<SemaTypeFunc*>(mod->exportedValues["take_char"]->type)->params[0];
+    EOKAS_EXPECT(ch->getName() == "U8");
+    EOKAS_EXPECT(!ch->isChar());
+
+    SemaProgram badWchar;
+    String badWcharError;
+    EOKAS_EXPECT(!mapper.bindSource(&badWchar, "cxx.wchar", "void take_wchar(wchar_t w);\n", badWcharError));
+    EOKAS_EXPECT(badWcharError.contains("unsupported"));
+
+    SemaProgram badWcharPtr;
+    String badWcharPtrError;
+    EOKAS_EXPECT(!mapper.bindSource(&badWcharPtr, "cxx.wcharp", "void take_wcharp(wchar_t* p);\n", badWcharPtrError));
+    EOKAS_EXPECT(badWcharPtrError.contains("unsupported"));
+    return 0;
+}

@@ -42,11 +42,11 @@ namespace eokas
     
     bool Token::isIdentifier(const String& s)
     {
-        if (s.isEmpty() || !_ascil_is_alpha_(s.at(0)))
+        if (s.isEmpty() || !_ascii_is_alpha_(s.at(0)))
             return false;
         for (size_t i = 1; i < s.length(); i++)
         {
-            if (!_ascil_is_alpha_number_(s.at(i)))
+            if (!_ascii_is_alpha_number_(s.at(i)))
                 return false;
         }
         Token t;
@@ -407,7 +407,7 @@ namespace eokas
                     this->scanString(mCurrent);
                     return;
                 default:
-                    if (_ascil_is_alpha_(mCurrent))
+                    if (_ascii_is_alpha_(mCurrent))
                     {
                         this->scanIdentifier();
                         return;
@@ -443,12 +443,12 @@ namespace eokas
         else if (mCurrent == 'x' || mCurrent == 'X') // hex
         {
             this->saveAndReadChar();
-            if (!_ascil_is_hex(mCurrent))
+            if (!_ascii_is_hex(mCurrent))
             {
                 mToken.type = Token::UNKNOWN;
                 return;
             }
-            while (_ascil_is_hex(mCurrent))
+            while (_ascii_is_hex(mCurrent))
             {
                 this->saveAndReadChar();
             }
@@ -456,7 +456,7 @@ namespace eokas
         }
         else // decimal
         {
-            while (_ascil_is_number(mCurrent))
+            while (_ascii_is_number(mCurrent))
             {
                 this->saveAndReadChar();
             }
@@ -466,10 +466,10 @@ namespace eokas
             if (mCurrent == '.')
             {
                 char next = *mPosition;
-                if (_ascil_is_number(next))
+                if (_ascii_is_number(next))
                 {
                     this->saveAndReadChar();
-                    while (_ascil_is_number(mCurrent))
+                    while (_ascii_is_number(mCurrent))
                     {
                         this->saveAndReadChar();
                     }
@@ -478,10 +478,10 @@ namespace eokas
                 else if (next == 'e' || next == 'E')
                 {
                     char expNext = *(mPosition + 1);
-                    if (_ascil_is_number(expNext) || expNext == '+' || expNext == '-')
+                    if (_ascii_is_number(expNext) || expNext == '+' || expNext == '-')
                     {
                         char after = (expNext == '+' || expNext == '-') ? *(mPosition + 2) : expNext;
-                        if (_ascil_is_number(after))
+                        if (_ascii_is_number(after))
                         {
                             this->saveAndReadChar();
                             isFloat = true;
@@ -493,17 +493,17 @@ namespace eokas
             if (mCurrent == 'e' || mCurrent == 'E')
             {
                 char next = *mPosition;
-                if (_ascil_is_number(next) || next == '+' || next == '-')
+                if (_ascii_is_number(next) || next == '+' || next == '-')
                 {
                     char after = (next == '+' || next == '-') ? *(mPosition + 1) : next;
-                    if (_ascil_is_number(after))
+                    if (_ascii_is_number(after))
                     {
                         this->saveAndReadChar();
                         if (mCurrent == '+' || mCurrent == '-')
                         {
                             this->saveAndReadChar();
                         }
-                        while (_ascil_is_number(mCurrent))
+                        while (_ascii_is_number(mCurrent))
                         {
                             this->saveAndReadChar();
                         }
@@ -522,6 +522,57 @@ namespace eokas
         }
     }
     
+    bool Scanner::scanCharUTF8()
+    {
+        const unsigned char lead = static_cast<unsigned char>(mCurrent);
+        unsigned char lo2 = 0x80;
+        unsigned char hi2 = 0xBF;
+        int n = 1;
+        if (lead <= 0x7F)
+            n = 1;
+        else if (lead >= 0xC2 && lead <= 0xDF)
+            n = 2;
+        else if (lead == 0xE0)
+        {
+            n = 3;
+            lo2 = 0xA0;
+        }
+        else if (lead >= 0xE1 && lead <= 0xEC)
+            n = 3;
+        else if (lead == 0xED)
+        {
+            n = 3;
+            hi2 = 0x9F;
+        }
+        else if (lead >= 0xEE && lead <= 0xEF)
+            n = 3;
+        else if (lead == 0xF0)
+        {
+            n = 4;
+            lo2 = 0x90;
+        }
+        else if (lead >= 0xF1 && lead <= 0xF3)
+            n = 4;
+        else if (lead == 0xF4)
+        {
+            n = 4;
+            hi2 = 0x8F;
+        }
+        else
+            return false;
+        for (int i = 1; i < n; i++)
+        {
+            const unsigned char cont = static_cast<unsigned char>(mPosition[i - 1]);
+            const unsigned char lo = (i == 1) ? lo2 : 0x80;
+            const unsigned char hi = (i == 1) ? hi2 : 0xBF;
+            if (cont < lo || cont > hi)
+                return false;
+        }
+        for (int i = 0; i < n; i++)
+            this->saveAndReadChar();
+        return true;
+    }
+
     void Scanner::scanChar()
     {
         this->readChar(); // skip opening '
@@ -565,7 +616,7 @@ namespace eokas
                     break;
                 case 'x':
                     this->readChar();
-                    if (!_ascil_is_hex(mCurrent))
+                    if (!_ascii_is_hex(mCurrent))
                     {
                         mToken.type = Token::UNKNOWN;
                         return;
@@ -573,7 +624,7 @@ namespace eokas
                     this->saveChar('\\');
                     this->saveChar('x');
                     this->saveAndReadChar();
-                    if (!_ascil_is_hex(mCurrent))
+                    if (!_ascii_is_hex(mCurrent))
                     {
                         mToken.type = Token::UNKNOWN;
                         return;
@@ -592,7 +643,11 @@ namespace eokas
         }
         else
         {
-            this->saveAndReadChar();
+            if (!this->scanCharUTF8())
+            {
+                mToken.type = Token::UNKNOWN;
+                return;
+            }
         }
         if (mCurrent != '\'')
         {
@@ -653,7 +708,7 @@ namespace eokas
                         break;
                     case 'x': // \xFF — validate form, keep "\xHH" in the token
                         this->readChar();
-                        if (!_ascil_is_hex(mCurrent))
+                        if (!_ascii_is_hex(mCurrent))
                         {
                             mToken.type = Token::UNKNOWN;
                             return;
@@ -661,7 +716,7 @@ namespace eokas
                         this->saveChar('\\');
                         this->saveChar('x');
                         this->saveAndReadChar();
-                        if (!_ascil_is_hex(mCurrent))
+                        if (!_ascii_is_hex(mCurrent))
                         {
                             mToken.type = Token::UNKNOWN;
                             return;
@@ -690,7 +745,7 @@ namespace eokas
     void Scanner::scanIdentifier()
     {
         this->saveAndReadChar();
-        while (_ascil_is_alpha_number_(mCurrent))
+        while (_ascii_is_alpha_number_(mCurrent))
         {
             this->saveAndReadChar();
         }

@@ -409,7 +409,7 @@ namespace eokas
                 { "uintptr_t", &SemaTypeRegistry::typeU64 },
                 { "float", &SemaTypeRegistry::typeF32 },
                 { "double", &SemaTypeRegistry::typeF64 },
-                { "char", &SemaTypeRegistry::typeI8 },
+                { "char", &SemaTypeRegistry::typeU8 },
                 { "bool", &SemaTypeRegistry::typeBool },
                 { "_Bool", &SemaTypeRegistry::typeBool },
             };

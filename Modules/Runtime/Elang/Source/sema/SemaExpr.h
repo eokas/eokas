@@ -78,7 +78,7 @@ namespace eokas
 
     struct SemaExprLiteralChar : public SemaExpr
     {
-        u8_t value = 0;
+        u32_t value = 0;
         SemaExprLiteralChar() : SemaExpr(SemaExprKind::LITERAL_CHAR) {}
     };
 

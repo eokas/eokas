@@ -2,7 +2,7 @@
 
 #include "./Header.h"
 #include "./Math.h"
-#include "./Ascil.h"
+#include "./Ascii.h"
 #include "./Access.h"
 #include "./Color.h"
 #include "./Random.h"

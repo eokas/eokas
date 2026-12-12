@@ -90,6 +90,20 @@ EOKAS_TEST_CASE(specConvertSatisfiesKernel) {
     EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeF32(), toBool));
     EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeBool(), toF32));
     EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeChar(), toString));
+    EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeChar(),
+        run.program.builtins().getSchema("ToI32")));
+    EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeChar(),
+        run.program.builtins().getSchema("ToI64")));
+    EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeChar(),
+        run.program.builtins().getSchema("ToU32")));
+    EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeChar(),
+        run.program.builtins().getSchema("ToU64")));
+    EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeChar(),
+        run.program.builtins().getSchema("Equals")));
+    EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeChar(), toI8));
+    EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeChar(),
+        run.program.builtins().getSchema("ToU8")));
+    EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeChar(), toBool));
     EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeString(), toString));
     EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeString(), toI8));
     return 0;

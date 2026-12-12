@@ -180,6 +180,40 @@ EOKAS_TEST_CASE(specLexCharLiteral) {
         "module demo { func f() -> I32 { var c: Char = ''; return 0; } };"));
     EOKAS_EXPECT(parseFail(
         "module demo { func f() -> I32 { var c: Char = 'AB'; return 0; } };"));
+    {
+        Tokens t("'中'");
+        t.next();
+        EOKAS_EXPECT(t.type() == Token::CHAR && t.value().length() == 3);
+    }
+    EOKAS_EXPECT(parseOk(
+        "module demo { func f() -> I32 { var c: Char = '中'; return 0; } };"));
+    {
+        Tokens t("'\xF0\x9F\x98\x80'");
+        t.next();
+        EOKAS_EXPECT(t.type() == Token::CHAR && t.value().length() == 4);
+    }
+    {
+        Tokens t("'\xE0\x9F\xBF'");
+        t.next();
+        EOKAS_EXPECT(t.type() == Token::UNKNOWN);
+    }
+    {
+        Tokens t("'\xED\xA0\x80'");
+        t.next();
+        EOKAS_EXPECT(t.type() == Token::UNKNOWN);
+    }
+    {
+        Tokens t("'\xF4\x90\x80\x80'");
+        t.next();
+        EOKAS_EXPECT(t.type() == Token::UNKNOWN);
+    }
+    {
+        Tokens t("'\xE4'");
+        t.next();
+        EOKAS_EXPECT(t.type() == Token::UNKNOWN);
+    }
+    EOKAS_EXPECT(parseFail(
+        "module demo { func f() -> I32 { var c: Char = '\xE0\x9F\xBF'; return 0; } };"));
     return 0;
 }
 

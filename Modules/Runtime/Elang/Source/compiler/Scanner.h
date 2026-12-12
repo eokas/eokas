@@ -157,6 +157,7 @@ namespace eokas
         void scanNumber();
         
         void scanChar();
+        bool scanCharUTF8();
         
         void scanString(char delimiter);
         

@@ -722,7 +722,7 @@ namespace eokas {
 			return nullptr;
 		}
 		const String& raw = this->token().value;
-		u8_t value = 0;
+		u32_t value = 0;
 		if(raw.length() == 4 && raw.at(0) == '\\' && raw.at(1) == 'x') {
 			const int hi = hexNibble(raw.at(2));
 			const int lo = hexNibble(raw.at(3));
@@ -730,9 +730,10 @@ namespace eokas {
 				this->error("character literal must contain exactly one character.");
 				return nullptr;
 			}
-			value = static_cast<u8_t>((hi << 4) | lo);
-		} else if(raw.length() == 1) {
-			value = static_cast<u8_t>(static_cast<unsigned char>(raw.at(0)));
+			value = static_cast<u32_t>((hi << 4) | lo);
+		} else if(raw.length() >= 1 && raw.length() <= 4) {
+			for(size_t i = 0; i < raw.length(); i++)
+				value |= static_cast<u32_t>(static_cast<unsigned char>(raw.at(i))) << (8 * i);
 		} else {
 			this->error("character literal must contain exactly one character.");
 			return nullptr;

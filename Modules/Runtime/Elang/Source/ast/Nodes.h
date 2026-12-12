@@ -211,7 +211,7 @@ namespace eokas
 
 	struct AstNodeLiteralChar : public AstNodeExpr
 	{
-		u8_t value = 0;
+		u32_t value = 0;
 
 		explicit AstNodeLiteralChar(AstNode* parent)
 			: AstNodeExpr(AstCategory::LITERAL_CHAR, parent)

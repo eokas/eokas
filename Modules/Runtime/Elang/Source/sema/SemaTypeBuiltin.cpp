@@ -414,8 +414,22 @@ namespace eokas
             return to;
         if (name == "toString")
             return ctx.makeFuncType(ctx.registry->typeString(), {});
-        if (name == "inRange")
-            return ctx.makeFuncType(ctx.registry->typeBool(), {ctx.registry->typeChar(), ctx.registry->typeChar()});
+        if (name == "toI32")
+            return ctx.makeFuncType(ctx.registry->typeI32(), {});
+        if (name == "toI64")
+            return ctx.makeFuncType(ctx.registry->typeI64(), {});
+        if (name == "toU32")
+            return ctx.makeFuncType(ctx.registry->typeU32(), {});
+        if (name == "toU64")
+            return ctx.makeFuncType(ctx.registry->typeU64(), {});
+        if (name == "isInRange")
+        {
+            auto* ft = ctx.makeFuncType(ctx.registry->typeBool(),
+                {ctx.registry->typeChar(), ctx.registry->typeChar()});
+            ft->paramVariable.push_back(true);
+            ft->paramVariable.push_back(true);
+            return ft;
+        }
         if (name == "isAscii" || name == "isControl" || name == "isSpace"
             || name == "isNumber" || name == "isUpper" || name == "isLower"
             || name == "isPunct" || name == "isAlpha" || name == "isHex"
@@ -431,7 +445,7 @@ namespace eokas
         const String& name = schema->getName();
         if (name == "ToString" || name == "Equals" || name == "Compare")
             return true;
-        if (toStarExceptSelf(this, name))
+        if (name == "ToI32" || name == "ToI64" || name == "ToU32" || name == "ToU64")
             return true;
         return false;
     }

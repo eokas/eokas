@@ -131,10 +131,41 @@ EOKAS_TEST_CASE(specLiteralsChar) {
         "    var ok: Bool = a.isAscii() && a.isAlpha() && a.isUpper() && !a.isNumber();\n"
         "    ok = ok && '0'.isNumber() && 'f'.isHex() && '_'.isAlpha_();\n"
         "    ok = ok && ' '.isSpace() && !'\\t'.isSpace();\n"
-        "    ok = ok && '5'.inRange('0', '9');\n"
+        "    var lo: Char = '0';\n"
+        "    var hi: Char = '9';\n"
+        "    var five: Char = '5';\n"
+        "    ok = ok && five.isInRange(lo, hi);\n"
         "    return ok ? a.toString().count() : 0;\n"
         "  }\n"
         "};\n"));
+    EOKAS_EXPECT(semaFail(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var five: Char = '5';\n"
+        "    var ok: Bool = five.isInRange('0', '9');\n"
+        "    return ok ? 1 : 0;\n"
+        "  }\n"
+        "};\n"));
+    {
+        String source = codegen(
+            "module demo {\n"
+            "  func f() -> I32 {\n"
+            "    var ok: Bool = '¿' < 'À' && 'A' < '¿' && '¿' < '中';\n"
+            "    var lo: Char = '¿';\n"
+            "    var hi: Char = 'À';\n"
+            "    ok = ok && '¿'.isInRange(lo, hi);\n"
+            "    ok = ok && ('A' == 'A');\n"
+            "    return ok ? 1 : 0;\n"
+            "  }\n"
+            "};\n");
+        EOKAS_EXPECT(source.contains(
+            "eokas_char_compare(std::uint32_t(0x0000BFC2u), std::uint32_t(0x000080C3u)) < 0"));
+        EOKAS_EXPECT(source.contains("eokas_char_utf8_key"));
+        EOKAS_EXPECT(source.contains(
+            "return eokas_char_compare(c, lo) >= 0 && eokas_char_compare(c, hi) <= 0;"));
+        EOKAS_EXPECT(source.contains("(std::uint32_t('A') == std::uint32_t('A'))"));
+        EOKAS_EXPECT(!source.contains("0x0000BFC2u) <"));
+    }
     return 0;
 }
 

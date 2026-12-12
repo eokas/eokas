@@ -1,6 +1,6 @@
 
 #include "./Json.h"
-#include "./Ascil.h"
+#include "./Ascii.h"
 
 namespace eokas {
     
@@ -24,7 +24,7 @@ namespace eokas {
                     return str.asString();
                 }
                 default:
-                    if (_ascil_is_alpha_(c)) {
+                    if (_ascii_is_alpha_(c)) {
                         auto identifier = this->nextIdentifier(c);
                         return identifier;
                     }
@@ -44,9 +44,9 @@ namespace eokas {
                 case '\"':
                     return this->nextString(c);
                 default:
-                    if (_ascil_is_number(c) || c == '+' || c == '-') {
+                    if (_ascii_is_number(c) || c == '+' || c == '-') {
                         return this->nextNumber(c);
-                    } else if (_ascil_is_alpha_(c)) {
+                    } else if (_ascii_is_alpha_(c)) {
                         size_t start = mPosition;
                         auto identifier = this->nextIdentifier(c);
                         if (identifier == "true")
@@ -137,12 +137,12 @@ namespace eokas {
                 if (c == '.') {
                     str += c;
                     c = this->nextChar();
-                    while (_ascil_is_number(c)) {
+                    while (_ascii_is_number(c)) {
                         str += c;
                         c = this->nextChar();
                     }
                 } else {
-                    while (_ascil_is_number(c)) {
+                    while (_ascii_is_number(c)) {
                         str += c;
                         c = this->nextChar();
                     }
@@ -150,14 +150,14 @@ namespace eokas {
                         str += c;
                         c = this->nextChar();
                     }
-                    while (_ascil_is_number(c)) {
+                    while (_ascii_is_number(c)) {
                         str += c;
                         c = this->nextChar();
                     }
                 }
             } else {
                 char c = this->nextChar();
-                while (_ascil_is_number(c)) {
+                while (_ascii_is_number(c)) {
                     str += c;
                     c = this->nextChar();
                 }
@@ -165,7 +165,7 @@ namespace eokas {
                     str += c;
                     c = this->nextChar();
                 }
-                while (_ascil_is_number(c)) {
+                while (_ascii_is_number(c)) {
                     str += c;
                     c = this->nextChar();
                 }
@@ -201,7 +201,7 @@ namespace eokas {
         String nextIdentifier(char first) {
             String str(first);
             char c = this->nextChar();
-            while (_ascil_is_alpha_number(c)) {
+            while (_ascii_is_alpha_number(c)) {
                 str += c;
                 c = this->nextChar();
             }
@@ -442,7 +442,7 @@ namespace eokas {
         {
             String str(first);
             char c = this->nextChar();
-            while (_ascil_is_alpha_number(c))
+            while (_ascii_is_alpha_number(c))
             {
                 str += c;
                 c = this->nextChar();
@@ -461,7 +461,7 @@ namespace eokas {
                 {
                     str += c;
                     c = this->nextChar();
-                    while (_ascil_is_number(c))
+                    while (_ascii_is_number(c))
                     {
                         str += c;
                         c = this->nextChar();
@@ -469,7 +469,7 @@ namespace eokas {
                 }
                 else
                 {
-                    while (_ascil_is_number(c))
+                    while (_ascii_is_number(c))
                     {
                         str += c;
                         c = this->nextChar();
@@ -479,7 +479,7 @@ namespace eokas {
                         str += c;
                         c = this->nextChar();
                     }
-                    while (_ascil_is_number(c))
+                    while (_ascii_is_number(c))
                     {
                         str += c;
                         c = this->nextChar();
@@ -489,7 +489,7 @@ namespace eokas {
             else
             {
                 char c = this->nextChar();
-                while (_ascil_is_number(c))
+                while (_ascii_is_number(c))
                 {
                     str += c;
                     c = this->nextChar();
@@ -499,7 +499,7 @@ namespace eokas {
                     str += c;
                     c = this->nextChar();
                 }
-                while (_ascil_is_number(c))
+                while (_ascii_is_number(c))
                 {
                     str += c;
                     c = this->nextChar();
@@ -521,7 +521,7 @@ namespace eokas {
                 this->consumeString(c);
                 return;
             default:
-                if (_ascil_is_alpha_(c))
+                if (_ascii_is_alpha_(c))
                 {
                     this->nextIdentifier(c);
                     return;
@@ -550,11 +550,11 @@ namespace eokas {
                 this->consumeString(c);
                 break;
             default:
-                if (_ascil_is_number(c) || c == '+' || c == '-')
+                if (_ascii_is_number(c) || c == '+' || c == '-')
                 {
                     this->consumeNumber(c);
                 }
-                else if (_ascil_is_alpha_(c))
+                else if (_ascii_is_alpha_(c))
                 {
                     size_t start = mPosition - 1;
                     String identifier = this->nextIdentifier(c);

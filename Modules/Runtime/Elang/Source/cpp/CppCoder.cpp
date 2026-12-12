@@ -336,6 +336,7 @@ namespace eokas
         if (name == "f32" || name == "F32") return "float";
         if (name == "f64" || name == "F64") return "double";
         if (name == "bool" || name == "Bool") return "bool";
+        if (name == "char" || name == "Char") return "std::uint32_t";
         if (name == "void") return "void";
         if (name == "string" || name == "String") return "std::string";
 
@@ -884,25 +885,27 @@ namespace eokas
         return String::format("%s{%s}", type.cstr(), fields.cstr());
     }
 
-    String CppCoder::genLiteralChar(u8_t raw)
+    String CppCoder::genLiteralChar(u32_t raw)
     {
+        if (raw > 0xFFu)
+            return String::format("std::uint32_t(0x%08Xu)", static_cast<unsigned>(raw));
         unsigned char c = static_cast<unsigned char>(raw);
         switch (c)
         {
-            case '\'': return "'\\''";
-            case '\\': return "'\\\\'";
-            case '\n': return "'\\n'";
-            case '\r': return "'\\r'";
-            case '\t': return "'\\t'";
-            case '\a': return "'\\a'";
-            case '\b': return "'\\b'";
-            case '\f': return "'\\f'";
-            case '\v': return "'\\v'";
-            case '\0': return "'\\0'";
+            case '\'': return "std::uint32_t('\\'')";
+            case '\\': return "std::uint32_t('\\\\')";
+            case '\n': return "std::uint32_t('\\n')";
+            case '\r': return "std::uint32_t('\\r')";
+            case '\t': return "std::uint32_t('\\t')";
+            case '\a': return "std::uint32_t('\\a')";
+            case '\b': return "std::uint32_t('\\b')";
+            case '\f': return "std::uint32_t('\\f')";
+            case '\v': return "std::uint32_t('\\v')";
+            case '\0': return "std::uint32_t(0)";
             default:
                 if (c >= 32 && c < 127)
-                    return String::format("'%c'", static_cast<char>(c));
-                return String::format("static_cast<char>(0x%02Xu)", (unsigned) c);
+                    return String::format("std::uint32_t('%c')", static_cast<char>(c));
+                return String::format("std::uint32_t(0x%02Xu)", (unsigned) c);
         }
     }
 
