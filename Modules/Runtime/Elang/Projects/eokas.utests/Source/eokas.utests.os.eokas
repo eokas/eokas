@@ -59,8 +59,8 @@ module eokas.utests.os {
         val upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         var i: I32 = 0;
         while (i < 26) {
-            if (lower.at(i.toU32()) == c) {
-                return upper.at(i.toU32());
+            if (lower.at(i) == c) {
+                return upper.at(i);
             }
             i = i + 1;
         }
@@ -71,7 +71,7 @@ module eokas.utests.os {
         var out = "";
         var i: I32 = 0;
         while (i < s.count()) {
-            out = out.concat(asciiUpper(s.at(i.toU32())).toString());
+            out = out.concat(asciiUpper(s.at(i)));
             i = i + 1;
         }
         return out;
@@ -107,7 +107,7 @@ module eokas.utests.os {
         }
         var i: I32 = 0;
         while (i < 2) {
-            val c = s.at(i.toU32());
+            val c = s.at(i);
             val ok = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f');
             if (!ok) {
                 return false;
@@ -146,17 +146,17 @@ module eokas.utests.os {
             if (part.count() == 0 || part.count() > 3) {
                 return false;
             }
-            if (part.count() > 1 && part.at(0.toU32()) == '0') {
+            if (part.count() > 1 && part.at(0) == '0') {
                 return false;
             }
             var n: I32 = 0;
             var k: I32 = 0;
             while (k < part.count()) {
-                val c = part.at(k.toU32());
+                val c = part.at(k);
                 if (c < '0' || c > '9') {
                     return false;
                 }
-                n = n * 10 + (c.toU8().toI32() - 48);
+                n = n * 10 + (c.toU32().toI32() - 48);
                 if (n > 255) {
                     return false;
                 }
@@ -173,7 +173,7 @@ module eokas.utests.os {
         }
         var i: I32 = 0;
         while (i < s.count()) {
-            val c = s.at(i.toU32());
+            val c = s.at(i);
             val ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') || c == ':' || c == '.';
             if (!ok) {
                 return false;
@@ -208,7 +208,7 @@ module eokas.utests.os {
         var digit = false;
         var i: I32 = 0;
         while (i < s.count()) {
-            val c = s.at(i.toU32());
+            val c = s.at(i);
             if (c >= '0' && c <= '9') {
                 digit = true;
             } else {
@@ -369,7 +369,7 @@ module eokas.utests.os {
                 var i: I32 = 0;
                 while (i < before.count()) {
                     expect(before[i].name.count() > 0).toBe(true);
-                    expect(before[i].name.at(0.toU32()) != '=').toBe(true);
+                    expect(before[i].name.at(0) != '=').toBe(true);
                     expect(!strContains(before[i].name, "=")).toBe(true);
                     expect(getEnv(before[i].name) == before[i].value).toBe(true);
                     i = i + 1;
@@ -419,7 +419,7 @@ module eokas.utests.os {
                     if (profile.count() > 0) {
                         var norm = profile;
                         while (norm.count() > 1 && strEndsWith(norm, pathSep())) {
-                            if (norm.count() == 3 && norm.at(1.toU32()) == ':') {
+                            if (norm.count() == 3 && norm.at(1) == ':') {
                                 break;
                             }
                             norm = norm.slice(0, norm.count() - 1);

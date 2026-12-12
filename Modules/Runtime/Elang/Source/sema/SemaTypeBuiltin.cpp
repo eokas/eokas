@@ -15,6 +15,11 @@ namespace eokas
             return schema->isKernel || (schema->origin != nullptr && schema->origin->isKernel);
         }
 
+        String castTo(const char* cppType, const String& value)
+        {
+            return String::format("static_cast<%s>(%s)", cppType, value.cstr());
+        }
+
         bool toStarExceptSelf(const SemaType* self, const String& schemaName)
         {
             static const char* kPairs[][2] = {
@@ -265,6 +270,33 @@ namespace eokas
         }
     }
 
+    String SemaTypeInteger::toI8(const String& value) const { return castTo("std::int8_t", value); }
+    String SemaTypeInteger::toI16(const String& value) const { return castTo("std::int16_t", value); }
+    String SemaTypeInteger::toI32(const String& value) const { return castTo("std::int32_t", value); }
+    String SemaTypeInteger::toI64(const String& value) const { return castTo("std::int64_t", value); }
+    String SemaTypeInteger::toU8(const String& value) const { return castTo("std::uint8_t", value); }
+    String SemaTypeInteger::toU16(const String& value) const { return castTo("std::uint16_t", value); }
+    String SemaTypeInteger::toU32(const String& value) const { return castTo("std::uint32_t", value); }
+    String SemaTypeInteger::toU64(const String& value) const { return castTo("std::uint64_t", value); }
+    String SemaTypeInteger::toF32(const String& value) const { return castTo("float", value); }
+    String SemaTypeInteger::toF64(const String& value) const { return castTo("double", value); }
+
+    String SemaTypeInteger::toBool(const String& value) const
+    {
+        return String::format("(%s) != 0", value.cstr());
+    }
+
+    String SemaTypeInteger::toString(const String& value) const
+    {
+        bool uns = prim == SemaPrimitiveKind::PRIM_U8
+            || prim == SemaPrimitiveKind::PRIM_U16
+            || prim == SemaPrimitiveKind::PRIM_U32
+            || prim == SemaPrimitiveKind::PRIM_U64;
+        if (uns)
+            return String::format("std::to_string(static_cast<unsigned long long>(%s))", value.cstr());
+        return String::format("std::to_string(static_cast<long long>(%s))", value.cstr());
+    }
+
     /*
     ============================================================================
     ==== float
@@ -351,6 +383,22 @@ namespace eokas
         }
     }
 
+    String SemaTypeFloat::toI8(const String& value) const { return castTo("std::int8_t", value); }
+    String SemaTypeFloat::toI16(const String& value) const { return castTo("std::int16_t", value); }
+    String SemaTypeFloat::toI32(const String& value) const { return castTo("std::int32_t", value); }
+    String SemaTypeFloat::toI64(const String& value) const { return castTo("std::int64_t", value); }
+    String SemaTypeFloat::toU8(const String& value) const { return castTo("std::uint8_t", value); }
+    String SemaTypeFloat::toU16(const String& value) const { return castTo("std::uint16_t", value); }
+    String SemaTypeFloat::toU32(const String& value) const { return castTo("std::uint32_t", value); }
+    String SemaTypeFloat::toU64(const String& value) const { return castTo("std::uint64_t", value); }
+    String SemaTypeFloat::toF32(const String& value) const { return castTo("float", value); }
+    String SemaTypeFloat::toF64(const String& value) const { return castTo("double", value); }
+
+    String SemaTypeFloat::toString(const String& value) const
+    {
+        return String::format("std::to_string(%s)", value.cstr());
+    }
+
     /*
     ============================================================================
     ==== bool
@@ -401,6 +449,20 @@ namespace eokas
         if (op == AstUnaryOper::NOT)
             return ctx.registry->typeBool();
         return nullptr;
+    }
+
+    String SemaTypeBool::toI8(const String& value) const { return castTo("std::int8_t", value); }
+    String SemaTypeBool::toI16(const String& value) const { return castTo("std::int16_t", value); }
+    String SemaTypeBool::toI32(const String& value) const { return castTo("std::int32_t", value); }
+    String SemaTypeBool::toI64(const String& value) const { return castTo("std::int64_t", value); }
+    String SemaTypeBool::toU8(const String& value) const { return castTo("std::uint8_t", value); }
+    String SemaTypeBool::toU16(const String& value) const { return castTo("std::uint16_t", value); }
+    String SemaTypeBool::toU32(const String& value) const { return castTo("std::uint32_t", value); }
+    String SemaTypeBool::toU64(const String& value) const { return castTo("std::uint64_t", value); }
+
+    String SemaTypeBool::toString(const String& value) const
+    {
+        return String::format("std::string((%s) ? \"true\" : \"false\")", value.cstr());
     }
 
     /*
@@ -466,6 +528,16 @@ namespace eokas
             default:
                 return SemaType::checkBinary(op, lhs, rhs, out, ctx);
         }
+    }
+
+    String SemaTypeChar::toI32(const String& value) const { return castTo("std::int32_t", value); }
+    String SemaTypeChar::toI64(const String& value) const { return castTo("std::int64_t", value); }
+    String SemaTypeChar::toU32(const String& value) const { return castTo("std::uint32_t", value); }
+    String SemaTypeChar::toU64(const String& value) const { return castTo("std::uint64_t", value); }
+
+    String SemaTypeChar::toString(const String& value) const
+    {
+        return String::format("eokas_char_to_string(%s)", value.cstr());
     }
 
     /*

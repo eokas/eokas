@@ -25,6 +25,19 @@ namespace eokas
             SemaExprBinary* out, SemaTypeOpsContext& ctx) const override;
         SemaType* checkUnary(AstUnaryOper op, SemaExpr* operand,
             SemaExprUnary* out, SemaTypeOpsContext& ctx) const override;
+
+        String toI8(const String& value) const override;
+        String toI16(const String& value) const override;
+        String toI32(const String& value) const override;
+        String toI64(const String& value) const override;
+        String toU8(const String& value) const override;
+        String toU16(const String& value) const override;
+        String toU32(const String& value) const override;
+        String toU64(const String& value) const override;
+        String toF32(const String& value) const override;
+        String toF64(const String& value) const override;
+        String toBool(const String& value) const override;
+        String toString(const String& value) const override;
     };
 
     class SemaTypeFloat : public SemaTypePrimitive
@@ -43,6 +56,18 @@ namespace eokas
             SemaExprBinary* out, SemaTypeOpsContext& ctx) const override;
         SemaType* checkUnary(AstUnaryOper op, SemaExpr* operand,
             SemaExprUnary* out, SemaTypeOpsContext& ctx) const override;
+
+        String toI8(const String& value) const override;
+        String toI16(const String& value) const override;
+        String toI32(const String& value) const override;
+        String toI64(const String& value) const override;
+        String toU8(const String& value) const override;
+        String toU16(const String& value) const override;
+        String toU32(const String& value) const override;
+        String toU64(const String& value) const override;
+        String toF32(const String& value) const override;
+        String toF64(const String& value) const override;
+        String toString(const String& value) const override;
     };
 
     class SemaTypeVoid : public SemaTypePrimitive
@@ -67,6 +92,16 @@ namespace eokas
             SemaExprBinary* out, SemaTypeOpsContext& ctx) const override;
         SemaType* checkUnary(AstUnaryOper op, SemaExpr* operand,
             SemaExprUnary* out, SemaTypeOpsContext& ctx) const override;
+
+        String toI8(const String& value) const override;
+        String toI16(const String& value) const override;
+        String toI32(const String& value) const override;
+        String toI64(const String& value) const override;
+        String toU8(const String& value) const override;
+        String toU16(const String& value) const override;
+        String toU32(const String& value) const override;
+        String toU64(const String& value) const override;
+        String toString(const String& value) const override;
     };
 
     class SemaTypeChar : public SemaTypePrimitive
@@ -81,6 +116,12 @@ namespace eokas
         bool satisfiesKernel(SemaTypeSchema* schema) const override;
         SemaType* checkBinary(AstBinaryOper op, SemaExpr* lhs, SemaExpr* rhs,
             SemaExprBinary* out, SemaTypeOpsContext& ctx) const override;
+
+        String toI32(const String& value) const override;
+        String toI64(const String& value) const override;
+        String toU32(const String& value) const override;
+        String toU64(const String& value) const override;
+        String toString(const String& value) const override;
     };
 
     class SemaTypeString : public SemaTypePrimitive

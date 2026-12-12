@@ -187,11 +187,11 @@ module eokas.test {
             writeLine(join2("unknown unit case: ", gFilter));
             return 2;
         }
-        val summary = join2("eokas.test: ", gFailed.toString());
+        val summary = join2("eokas.test: ", gFailed);
         val summary2 = join2(summary, " failed, ");
-        val summary3 = join2(summary2, gSkipped.toString());
+        val summary3 = join2(summary2, gSkipped);
         val summary4 = join2(summary3, " skipped, ");
-        val summary5 = join2(summary4, gPassed.toString());
+        val summary5 = join2(summary4, gPassed);
         writeLine(join2(summary5, " passed"));
         if (gFailed == 0) {
             return 0;

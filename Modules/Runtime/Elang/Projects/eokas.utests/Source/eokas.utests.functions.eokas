@@ -53,7 +53,8 @@ module eokas.utests.functions {
             });
 
             test("var params can be assigned in the callee", func() -> void {
-                expect(bump(1)).toBe(2);
+                var n = 1;
+                expect(bump(n)).toBe(2);
                 expect(take(9)).toBe(9);
             });
 

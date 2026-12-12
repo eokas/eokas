@@ -223,7 +223,8 @@ namespace eokas
         for (size_t i = 0; i < ft->params.size() && i < out->args.size(); i++)
         {
             SemaType* expected = binding.empty() ? ft->params[i] : this->substituteType(ft->params[i], binding);
-            if (expected != nullptr && !expected->isGenericParam() && !this->couldCastTo(out->args[i], expected))
+            out->resolvedParams.push_back(expected);
+            if (expected != nullptr && !expected->isGenericParam() && !this->couldConvertTo(out->args[i], expected))
                 module->diagnostics().error("call", "argument %d has type '%s' but '%s' was expected.",
                     (int) i + 1,
                     SemaTypeRegistry::describe(out->args[i]->type).cstr(),
@@ -312,7 +313,7 @@ namespace eokas
         for (auto* e : node->elements)
         {
             SemaExpr* value = this->analyzeExpr(e, scope);
-            if (elem != nullptr && !this->couldCastTo(value, elem))
+            if (elem != nullptr && !this->couldConvertTo(value, elem))
                 module->diagnostics().error("array", "array element has type '%s' but '%s' was expected.",
                     SemaTypeRegistry::describe(value->type).cstr(),
                     SemaTypeRegistry::describe(elem).cstr());
@@ -355,7 +356,7 @@ namespace eokas
             if (iter == node->members.end())
                 continue;
             SemaExpr* value = this->analyzeExpr(iter->second, scope);
-            if (f.type != nullptr && !this->couldCastTo(value, f.type))
+            if (f.type != nullptr && !this->couldConvertTo(value, f.type))
                 module->diagnostics().error("object", "field '%s' expects type '%s' but got '%s'.",
                     f.name.cstr(),
                     SemaTypeRegistry::describe(f.type).cstr(),

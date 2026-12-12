@@ -115,32 +115,32 @@ module eokas.io.streams {
         func readI8(var value: I8) -> Bool {
             var u: U8 = 0;
             if (!this.readU8(u)) { return false; }
-            value = u.toI8();
+            value = u;
             return true;
         }
         func writeI8(val value: I8) -> Bool {
-            return this.writeU8(value.toU8());
+            return this.writeU8(value);
         }
         func readU16(var value: U16) -> Bool {
             val b = this.read(2);
             if (b.count() != 2) { return false; }
             val b0: U32 = b[0];
             val b1: U32 = b[1];
-            value = (b0 | (b1 |< 8)).toU16();
+            value = b0 | (b1 |< 8);
             return true;
         }
         func writeU16(val value: U16) -> Bool {
             val u: U32 = value;
-            return this.write(Array<U8>{ u.toU8(), (u |> 8).toU8() }) == 2;
+            return this.write(Array<U8>{ u, (u |> 8) }) == 2;
         }
         func readI16(var value: I16) -> Bool {
             var u: U16 = 0;
             if (!this.readU16(u)) { return false; }
-            value = u.toI16();
+            value = u;
             return true;
         }
         func writeI16(val value: I16) -> Bool {
-            return this.writeU16(value.toU16());
+            return this.writeU16(value);
         }
         func readU32(var value: U32) -> Bool {
             val b = this.read(4);
@@ -154,20 +154,20 @@ module eokas.io.streams {
         }
         func writeU32(val value: U32) -> Bool {
             return this.write(Array<U8>{
-                value.toU8(),
-                (value |> 8).toU8(),
-                (value |> 16).toU8(),
-                (value |> 24).toU8()
+                value,
+                value |> 8,
+                value |> 16,
+                value |> 24
             }) == 4;
         }
         func readI32(var value: I32) -> Bool {
             var u: U32 = 0;
             if (!this.readU32(u)) { return false; }
-            value = u.toI32();
+            value = u;
             return true;
         }
         func writeI32(val value: I32) -> Bool {
-            return this.writeU32(value.toU32());
+            return this.writeU32(value);
         }
         func readU64(var value: U64) -> Bool {
             val b = this.read(8);
@@ -185,24 +185,24 @@ module eokas.io.streams {
         }
         func writeU64(val value: U64) -> Bool {
             return this.write(Array<U8>{
-                value.toU8(),
-                (value |> 8).toU8(),
-                (value |> 16).toU8(),
-                (value |> 24).toU8(),
-                (value |> 32).toU8(),
-                (value |> 40).toU8(),
-                (value |> 48).toU8(),
-                (value |> 56).toU8()
+                value,
+                value |> 8,
+                value |> 16,
+                value |> 24,
+                value |> 32,
+                value |> 40,
+                value |> 48,
+                value |> 56
             }) == 8;
         }
         func readI64(var value: I64) -> Bool {
             var u: U64 = 0;
             if (!this.readU64(u)) { return false; }
-            value = u.toI64();
+            value = u;
             return true;
         }
         func writeI64(val value: I64) -> Bool {
-            return this.writeU64(value.toU64());
+            return this.writeU64(value);
         }
         func readF32(var value: F32) -> Bool {
             var bits: U32 = 0;
@@ -248,11 +248,11 @@ module eokas.io.streams {
         }
         func writeLenString(val value: String) -> Bool {
             val n = value.count();
-            if (!this.writeU16(n.toU16())) { return false; }
+            if (!this.writeU16(n)) { return false; }
             var i: I32 = 0;
             var bytes: Array<U8> = Array<U8>{ };
             while (i < n) {
-                bytes.push(value.at(i.toU32()).toU8());
+                bytes.push(value.at(i).toU32());
                 i = i + 1;
             }
             return this.write(bytes) == n;
@@ -313,7 +313,7 @@ module eokas.io.streams {
             var bytes: Array<U8> = Array<U8>{ };
             var i: I32 = 0;
             while (i < n) {
-                bytes.push(value.at(i.toU32()).toU8());
+                bytes.push(value.at(i).toU32());
                 i = i + 1;
             }
             return this.write(bytes) == n;

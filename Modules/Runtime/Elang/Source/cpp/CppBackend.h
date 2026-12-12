@@ -50,6 +50,8 @@ namespace eokas
         String genCType(SemaType* type, SemaCxxOrigin origin = SemaCxxOrigin::NONE);
         String genSchemaIfaceName(SemaTypeSchema* type);
         String coerceExpr(SemaExpr* expr, SemaType* dest);
+        String genBuiltinTo(SemaType* source, SemaType* dest, const String& value);
+        String genCoercedArg(SemaExpr* arg, SemaType* expected);
         String genFuncSignature(const String& name, SemaFunc* func, bool isMethod = false, bool isOverride = false);
         static SemaFunc* nativeFuncOf(SemaExpr* callee);
         String marshalNativeCall(SemaFunc* native, const String& call);

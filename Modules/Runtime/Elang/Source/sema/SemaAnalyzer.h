@@ -99,6 +99,10 @@ namespace eokas
         // Whether `from` may flow into type `to`, including numeric literal width
         // flexibility (AST literals carry no explicit I/U/F width).
         bool couldCastTo(SemaExpr* from, SemaType* to);
+        // Directed contexts only. couldCastTo stays free of To*, so == / [] do not
+        // pick up cross-family or toString conversions.
+        bool couldConvertTo(SemaExpr* from, SemaType* to);
+        bool satisfiesToStar(SemaType* from, SemaType* to) const;
         static bool isIntLiteral(SemaExpr* expr);
         static bool isFloatLiteral(SemaExpr* expr);
 

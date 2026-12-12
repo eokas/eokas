@@ -73,6 +73,19 @@ namespace eokas
             SemaExprUnary* out, SemaTypeOpsContext& ctx) const;
         virtual SemaType* checkIndex(SemaExpr* index, SemaTypeOpsContext& ctx) const;
 
+        virtual String toI8(const String& value) const { return ""; }
+        virtual String toI16(const String& value) const { return ""; }
+        virtual String toI32(const String& value) const { return ""; }
+        virtual String toI64(const String& value) const { return ""; }
+        virtual String toU8(const String& value) const { return ""; }
+        virtual String toU16(const String& value) const { return ""; }
+        virtual String toU32(const String& value) const { return ""; }
+        virtual String toU64(const String& value) const { return ""; }
+        virtual String toF32(const String& value) const { return ""; }
+        virtual String toF64(const String& value) const { return ""; }
+        virtual String toBool(const String& value) const { return ""; }
+        virtual String toString(const String& value) const { return ""; }
+
     protected:
         SemaTypeKind kind;
         String name;

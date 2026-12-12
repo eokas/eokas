@@ -100,6 +100,7 @@ namespace eokas
         SemaExpr* callee = nullptr;
         std::vector<SemaType*> typeArgs = {};
         std::vector<SemaExpr*> args = {};
+        std::vector<SemaType*> resolvedParams = {};
         SemaExprFuncRef() : SemaExpr(SemaExprKind::FUNC_REF) {}
     };
 

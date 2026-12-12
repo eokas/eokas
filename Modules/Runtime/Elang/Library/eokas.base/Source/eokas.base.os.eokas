@@ -51,7 +51,7 @@ module eokas.base.os {
         if (getSystemName() == "Windows") {
             var cr: Char = '\r';
             var lf: Char = '\n';
-            return cr.toString().concat(lf.toString());
+            return cr.toString().concat(lf);
         }
         return "\n";
     }

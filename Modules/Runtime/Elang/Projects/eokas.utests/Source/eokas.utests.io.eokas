@@ -187,8 +187,8 @@ module eokas.utests.io {
                 expect(bin.open()).toBe(true);
                 expect(bin.isOpen()).toBe(true);
                 expect(bin.writable()).toBe(true);
-                var w8: I8 = (0 - 3).toI8();
-                var w16: I16 = (0 - 20).toI16();
+                var w8: I8 = 0 - 3;
+                var w16: I16 = 0 - 20;
                 var w32: I32 = -40;
                 var w64: I64 = -9;
                 var wu8: U8 = 7;
@@ -215,7 +215,7 @@ module eokas.utests.io {
 
                 var raw = fileOpen(path, "rb");
                 expect(raw.size() > 0).toBe(true);
-                val rawBytes = raw.read(raw.size().toI32());
+                val rawBytes = raw.read(raw.size());
                 raw.close();
                 expect(rawBytes.count() > 0 && rawBytes[0] == wu8).toBe(true);
 
@@ -277,7 +277,8 @@ module eokas.utests.io {
                 tin.close();
 
                 var rebound = dataStreamOf(fileStreamOf(textPath, "r"));
-                rebound.bind(fileOpen(textPath, "r"));
+                var next = fileOpen(textPath, "r");
+                rebound.bind(next);
                 expect(rebound.open()).toBe(true);
                 expect(rebound.readable()).toBe(true);
                 expect(rebound.writable()).toBe(false);

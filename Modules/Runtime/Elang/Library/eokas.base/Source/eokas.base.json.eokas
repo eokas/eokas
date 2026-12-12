@@ -6,7 +6,7 @@ module eokas.base.json {
         val n = source.count();
         var i = from;
         while (i + 1 < n) {
-            if (source.at(i.toU32()) == '*' && source.at((i + 1).toU32()) == '/') {
+            if (source.at(i) == '*' && source.at(i + 1) == '/') {
                 return i;
             }
             i = i + 1;
@@ -23,7 +23,7 @@ module eokas.base.json {
                 this.position = this.position + 1;
                 return '\x00';
             }
-            val c = this.source.at(this.position.toU32());
+            val c = this.source.at(this.position);
             this.position = this.position + 1;
             return c;
         }
@@ -116,7 +116,7 @@ module eokas.base.json {
             var str = first.toString();
             var c = this.nextChar();
             while (c.isAlphaNumber()) {
-                str = str.concat(c.toString());
+                str = str.concat(c);
                 c = this.nextChar();
             }
             this.position = this.position - 1;
@@ -134,7 +134,7 @@ module eokas.base.json {
                 }
                 if (c == '\\') {
                     str = str.concat(this.source.slice(start, this.position - start - 1));
-                    str = str.concat(this.escapeChar().toString());
+                    str = str.concat(this.escapeChar());
                     start = this.position;
                 }
                 c = this.nextChar();
@@ -147,38 +147,38 @@ module eokas.base.json {
             if (first != '+' && first != '-') {
                 var c = this.nextChar();
                 if (c == '.') {
-                    str = str.concat(c.toString());
+                    str = str.concat(c);
                     c = this.nextChar();
                     while (c.isNumber()) {
-                        str = str.concat(c.toString());
+                        str = str.concat(c);
                         c = this.nextChar();
                     }
                 } else {
                     while (c.isNumber()) {
-                        str = str.concat(c.toString());
+                        str = str.concat(c);
                         c = this.nextChar();
                     }
                     if (c == '.') {
-                        str = str.concat(c.toString());
+                        str = str.concat(c);
                         c = this.nextChar();
                     }
                     while (c.isNumber()) {
-                        str = str.concat(c.toString());
+                        str = str.concat(c);
                         c = this.nextChar();
                     }
                 }
             } else {
                 var c = this.nextChar();
                 while (c.isNumber()) {
-                    str = str.concat(c.toString());
+                    str = str.concat(c);
                     c = this.nextChar();
                 }
                 if (c == '.') {
-                    str = str.concat(c.toString());
+                    str = str.concat(c);
                     c = this.nextChar();
                 }
                 while (c.isNumber()) {
-                    str = str.concat(c.toString());
+                    str = str.concat(c);
                     c = this.nextChar();
                 }
             }
@@ -238,7 +238,7 @@ module eokas.base.json {
                 if (separator != ':' && separator != '=') {
                     return HomNode { };
                 }
-                if (this.position < this.source.count() && this.source.at(this.position.toU32()) == '>') {
+                if (this.position < this.source.count() && this.source.at(this.position) == '>') {
                     this.position = this.position + 1;
                 }
                 val node = this.nextValue();
@@ -304,7 +304,7 @@ module eokas.base.json {
                 this.position = this.position + 1;
                 return '\x00';
             }
-            val c = this.source.at(this.position.toU32());
+            val c = this.source.at(this.position);
             this.position = this.position + 1;
             return c;
         }
@@ -413,7 +413,7 @@ module eokas.base.json {
             var str = first.toString();
             var c = this.nextChar();
             while (c.isAlphaNumber()) {
-                str = str.concat(c.toString());
+                str = str.concat(c);
                 c = this.nextChar();
             }
             this.position = this.position - 1;
@@ -562,7 +562,7 @@ module eokas.base.json {
                     this.fail();
                     return;
                 }
-                if (this.position < this.source.count() && this.source.at(this.position.toU32()) == '>') {
+                if (this.position < this.source.count() && this.source.at(this.position) == '>') {
                     this.position = this.position + 1;
                 }
                 this.consumeValue();

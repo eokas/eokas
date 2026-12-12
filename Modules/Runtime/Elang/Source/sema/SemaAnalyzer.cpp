@@ -219,10 +219,9 @@ namespace eokas
             this->completeSchemaBases(s);
         for (auto* s : schemasToComplete)
             this->finalizeSchema(s);
-        for (auto* s : structsToComplete)
-            this->completeStruct(s);
 
-        // function signatures (after types are known)
+        // Free-function signatures before struct field defaults, so a default
+        // can call a function declared in the same module and still see its type.
         for (auto& pf : pendingFuncs)
         {
             AstNodeFuncDef* fd = pf.first;
@@ -238,6 +237,9 @@ namespace eokas
                 sym->func = func;
             }
         }
+
+        for (auto* s : structsToComplete)
+            this->completeStruct(s);
 
         // meta blocks
         for (auto* md : pendingMetas)
@@ -444,6 +446,15 @@ namespace eokas
             field.type = this->resolveType(m.type, scope);
             field.isConst = m.isConst;
             field.value = m.value != nullptr ? this->analyzeExpr(m.value, scope) : nullptr;
+            if (field.value != nullptr && field.type != nullptr
+                && !this->couldConvertTo(field.value, field.type))
+            {
+                module->diagnostics().error(field.name,
+                    "field '%s' expects type '%s' but got '%s'.",
+                    field.name.cstr(),
+                    SemaTypeRegistry::describe(field.type).cstr(),
+                    SemaTypeRegistry::describe(field.value->type).cstr());
+            }
             type->fields.push_back(field);
         }
 

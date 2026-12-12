@@ -573,6 +573,39 @@ namespace eokas
         return SemaTypeRegistry::couldCastTo(from->type, to);
     }
 
+    bool SemaAnalyzer::satisfiesToStar(SemaType* from, SemaType* to) const
+    {
+        if (from == nullptr || to == nullptr || builtins == nullptr)
+            return false;
+        if (from->isGenericParam() || to->isGenericParam())
+            return false;
+        const String& dest = to->getName();
+        bool target = dest == "I8" || dest == "I16" || dest == "I32" || dest == "I64"
+            || dest == "U8" || dest == "U16" || dest == "U32" || dest == "U64"
+            || dest == "F32" || dest == "F64" || dest == "Bool" || dest == "String";
+        if (!target)
+            return false;
+        SemaTypeSchema* schema = builtins->getSchema(String("To") + dest);
+        if (schema == nullptr)
+            return false;
+        return SemaSatisfaction::satisfies(from, schema);
+    }
+
+    bool SemaAnalyzer::couldConvertTo(SemaExpr* from, SemaType* to)
+    {
+        if (this->couldCastTo(from, to))
+            return true;
+        if (from == nullptr || to == nullptr || from->type == nullptr)
+            return false;
+        // Stricter than To*: int literals still do not become floats,
+        // float literals still do not become integers.
+        if (isIntLiteral(from) && to->isFloat())
+            return false;
+        if (isFloatLiteral(from) && to->isInteger())
+            return false;
+        return this->satisfiesToStar(from->type, to);
+    }
+
     bool SemaAnalyzer::operandsMutuallyCastable(SemaExpr* left, SemaExpr* right)
     {
         if (left == nullptr || right == nullptr || left->type == nullptr || right->type == nullptr)

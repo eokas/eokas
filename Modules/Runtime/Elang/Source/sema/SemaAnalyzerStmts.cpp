@@ -88,7 +88,7 @@ namespace eokas
                 module->diagnostics().error(node->name,
                     "Heap-typed '%s' requires an initializer (make or another Heap handle).",
                     node->name.cstr());
-            else if (value != nullptr && !this->couldCastTo(value, declared))
+            else if (value != nullptr && !this->couldConvertTo(value, declared))
                 module->diagnostics().error(node->name,
                     "cannot initialize '%s' of type '%s' with a value of type '%s'.",
                     node->name.cstr(),
@@ -152,7 +152,7 @@ namespace eokas
                 module->diagnostics().error(ref->name, "cannot assign to immutable 'val' symbol '%s'.", ref->name.cstr());
         }
 
-        if (out->left->type != nullptr && !this->couldCastTo(out->right, out->left->type))
+        if (out->left->type != nullptr && !this->couldConvertTo(out->right, out->left->type))
             module->diagnostics().error("assign",
                 "cannot assign a value of type '%s' to a target of type '%s'.",
                 SemaTypeRegistry::describe(out->right->type).cstr(),
@@ -178,7 +178,7 @@ namespace eokas
             if (out->value == nullptr)
                 module->diagnostics().error("return", "a non-void function must return a value of type '%s'.",
                     SemaTypeRegistry::describe(ret).cstr());
-            else if (!this->couldCastTo(out->value, ret))
+            else if (!this->couldConvertTo(out->value, ret))
                 module->diagnostics().error("return",
                     "returned value of type '%s' is incompatible with the declared return type '%s'.",
                     SemaTypeRegistry::describe(out->value->type).cstr(),

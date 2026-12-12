@@ -330,7 +330,7 @@ module eokas.base.color {
                 width = w,
                 height = h,
                 format = this.format,
-                data = allocZeros(bytes.toI32())
+                data = allocZeros(bytes)
             };
             if (x < this.width && y < this.height) {
                 val bpp = colorFormatSize(this.format);
@@ -387,7 +387,7 @@ module eokas.base.color {
             width = width,
             height = height,
             format = format,
-            data = allocZeros(bytes.toI32())
+            data = allocZeros(bytes)
         };
     }
 
