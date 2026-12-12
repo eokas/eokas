@@ -169,3 +169,25 @@ EOKAS_TEST_CASE(specControlSwitchJump) {
         "};\n"));
     return 0;
 }
+
+// Spec: switch — multiple case labels must fall through to a shared body (C/Go style).
+EOKAS_TEST_CASE(specControlSwitchEnumFallthrough) {
+    const char* src =
+        "module demo {\n"
+        "  enum E { A, B, C }\n"
+        "  func size(val e: E) -> I32 {\n"
+        "    switch (e) {\n"
+        "      case E.A:\n"
+        "      case E.B: return 1;\n"
+        "      case E.C: return 2;\n"
+        "      default: return 0;\n"
+        "    }\n"
+        "  }\n"
+        "};\n";
+    EOKAS_EXPECT(semaOk(src));
+    String cpp = codegen(src);
+    EOKAS_EXPECT(!cpp.isEmpty());
+    EOKAS_EXPECT(cpp.contains("case E::A:"));
+    EOKAS_EXPECT(!cpp.contains("case E::A: {"));
+    return 0;
+}

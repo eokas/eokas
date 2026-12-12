@@ -1,27 +1,29 @@
 module eokas.utests {
     import eokas.test;
-    import eokas.utests.lex;
-    import eokas.utests.literals;
-    import eokas.utests.builtins;
-    import eokas.utests.heap;
-    import eokas.utests.types;
-    import eokas.utests.compat;
-    import eokas.utests.variables;
-    import eokas.utests.functions;
-    import eokas.utests.operators;
-    import eokas.utests.control;
-    import eokas.utests.modules;
-    import eokas.utests.metadata;
+    import eokas.utests.lang.lex;
+    import eokas.utests.lang.literals;
+    import eokas.utests.lang.builtins;
+    import eokas.utests.lang.heap;
+    import eokas.utests.lang.types;
+    import eokas.utests.lang.compat;
+    import eokas.utests.lang.variables;
+    import eokas.utests.lang.functions;
+    import eokas.utests.lang.operators;
+    import eokas.utests.lang.control;
+    import eokas.utests.lang.modules;
+    import eokas.utests.lang.metadata;
     import eokas.utests.math;
-    import eokas.utests.vector;
-    import eokas.utests.matrix;
-    import eokas.utests.quat;
-    import eokas.utests.geometry;
-    import eokas.utests.time;
-    import eokas.utests.color;
-    import eokas.utests.json;
+    import eokas.utests.math.vector;
+    import eokas.utests.math.matrix;
+    import eokas.utests.math.quat;
+    import eokas.utests.math.geometry;
+    import eokas.utests.base.time;
+    import eokas.utests.base.color;
+    import eokas.utests.base.json;
+    import eokas.utests.base.hom;
+    import eokas.utests.base.os;
     import eokas.utests.io;
-    import eokas.utests.os;
+    import eokas.utests.serials;
 
     func runTests(val args: Array<String>) -> I32 {
         return suite(args, func() -> void {
@@ -36,6 +38,7 @@ module eokas.utests {
             runOperators();
             runControl();
             runModules();
+            runSerials();
             runMeta();
             runMath();
             runVector();
@@ -45,6 +48,7 @@ module eokas.utests {
             runTime();
             runColor();
             runJson();
+            runHom();
             runIo();
             runOs();
         });

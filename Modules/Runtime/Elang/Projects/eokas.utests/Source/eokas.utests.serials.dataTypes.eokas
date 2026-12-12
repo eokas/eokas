@@ -1,0 +1,14 @@
+module eokas.utests.serials.dataTypes {
+    import eokas.test;
+
+    export func runSerialsDataTypes() -> void {
+        describe("Go Data Types", func() -> void {
+            test("mixed types", func() -> void {
+                var ok: Bool = true;
+                var n: I32 = 1;
+                expect(ok).toBe(true);
+                expect(n).toBe(1);
+            });
+        });
+    }
+};

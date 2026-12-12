@@ -1837,7 +1837,7 @@ native 逻辑模块**无** Eokas 源码级 `module { }` 块；由 `native.module
   "version": "0.1.0",
   "native": {
     "engine": "cxx@17",
-    "modules": { "my.cxx.lib": "my_lib.hpp" }
+    "modules": { "my.cxx.lib": "my.cxx.lib.hpp" }
   },
   "target": { "kind": "static" }
 }
@@ -2028,6 +2028,19 @@ module app.main {
 | `eokas.lock` | 可选；依赖解析的精确锁定文件（见「工具链」之「包管理」之「锁文件」） |
 
 `eokas.pkg`**必须**位于包根目录，**不得**置于 `Source/`、`Native/`、`Binary/` 或 `Tests/` 内。工作区根的 `eokas.lock` 位于该根目录，为工作区内解析的统一锁文件（见「工具链」之「包管理」之「工作区」）。
+
+##### 源文件与 native 主头文件命名（工具链）
+
+除下列规则外，工具链**不得**根据 `Source/` 或 `Native/` 内路径推断 `ModulePath`（与「模块」一致）。**一份** `.eokas` 文件**可**含多个 `module` 块；**同一** `ModulePath` **可**分布在多份 `.eokas` 的多个 `module` 块中（编译器合并，见「模块」）；文件名与其中任一 `module` 名**无**绑定关系。
+
+| 位置 | 规则 |
+| ---- | ---- |
+| `Source/` 布局 | **扁平**：**不得**在 `Source/` 下创建子目录；目录内**仅**允许扩展名为 `.eokas` 的文件 |
+| Eokas 源文件名 | 去掉 `.eokas` 后的基名**须**为合法 `ModulePath` 字符串（`Identifier ('.' Identifier)*`），用作工程内源文件的命名约定，**不**表示该文件只含该模块 |
+| `eokas.modules` 校验 | 扫描 `Source/` 内全部 `module` 声明得到的 `ModulePath` **集合**须与 `eokas.modules` **完全相同**（与是否一文件一模块无关） |
+| `native.modules` 主头文件 | 值为相对 `Native/` 的**单层**文件名（**不得**含 `/`）；去掉扩展名后的基名**必须**与对应键 `ModulePath` **完全相同**；扩展名**须**为 `.h`、`.hpp`、`.hh`、`.hxx` 之一 |
+
+示例：`Source/eokas.io.console.eokas` 可只写 `module eokas.io.console { … }`，也可在同包其它文件中继续展开同一模块；`Native/eokas.io.native.hpp` 绑定 `eokas.io.native`；`Native/stdio.h` 绑定 `stdio`。
 
 #### 包描述文件
 
@@ -2227,7 +2240,7 @@ module app.main {
   "version": "0.1.0",
   "native": {
     "engine": "cxx@17",
-    "modules": { "my.cxx.lib": "my_lib.hpp" }
+    "modules": { "my.cxx.lib": "my.cxx.lib.hpp" }
   },
   "target": { "kind": "static" }
 }

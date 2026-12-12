@@ -1,0 +1,26 @@
+module eokas.utests.serials.demo {
+    export func serialDemoTwice(val x: I32) -> I32 {
+        return x + x;
+    }
+
+    export func serialDemoTake(val x: I32) -> I32 {
+        return x;
+    }
+
+    export func serialDemoSign(val x: I32) -> I32 {
+        if (x > 0) {
+            return 1;
+        }
+        if (x < 0) {
+            return -1;
+        }
+        return 0;
+    }
+
+    export func serialDemoFib(val x: I32) -> I32 {
+        if (x <= 2) {
+            return 1;
+        }
+        return serialDemoFib(x - 1) + serialDemoFib(x - 2);
+    }
+};

@@ -1,0 +1,12 @@
+module eokas.utests.serials.functions {
+    import eokas.test;
+    import eokas.utests.serials.demo;
+
+    export func runSerialsFunctions() -> void {
+        describe("Go Functions", func() -> void {
+            test("function call", func() -> void {
+                expect(serialDemoTwice(3)).toBe(6);
+            });
+        });
+    }
+};

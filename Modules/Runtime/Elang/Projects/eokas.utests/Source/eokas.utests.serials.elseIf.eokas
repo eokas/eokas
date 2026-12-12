@@ -1,0 +1,14 @@
+module eokas.utests.serials.elseIf {
+    import eokas.test;
+
+    export func runSerialsElseIf() -> void {
+        describe("else if Statement", func() -> void {
+            test("else if chain", func() -> void {
+                var k: I32 = 2;
+                var n: I32 = 0;
+                if (k == 1) { n = 1; } else if (k == 2) { n = 2; } else { n = 3; }
+                expect(n).toBe(2);
+            });
+        });
+    }
+};

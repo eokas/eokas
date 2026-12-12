@@ -1,0 +1,13 @@
+module eokas.utests.serials.bitwise {
+    import eokas.test;
+
+    export func runSerialsBitwise() -> void {
+        describe("Bitwise", func() -> void {
+            test("and xor", func() -> void {
+                var a: I32 = 6;
+                var b: I32 = 3;
+                expect(a & b).toBe(2);
+            });
+        });
+    }
+};

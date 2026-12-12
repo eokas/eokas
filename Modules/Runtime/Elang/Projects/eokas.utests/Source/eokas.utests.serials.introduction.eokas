@@ -1,0 +1,11 @@
+module eokas.utests.serials.introduction {
+    import eokas.test;
+
+    export func runSerialsIntroduction() -> void {
+        describe("Go Introduction", func() -> void {
+            test("fundamentals", func() -> void {
+                expect(true).toBe(true);
+            });
+        });
+    }
+};

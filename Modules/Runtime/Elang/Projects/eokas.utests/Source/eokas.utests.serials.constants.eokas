@@ -1,0 +1,12 @@
+module eokas.utests.serials.constants {
+    import eokas.test;
+
+    export func runSerialsConstants() -> void {
+        describe("Go Constants", func() -> void {
+            test("val as constant", func() -> void {
+                val pi: I32 = 3;
+                expect(pi).toBe(3);
+            });
+        });
+    }
+};

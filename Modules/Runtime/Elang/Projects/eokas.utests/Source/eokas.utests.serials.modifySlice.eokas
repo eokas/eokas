@@ -1,0 +1,14 @@
+module eokas.utests.serials.modifySlice {
+    import eokas.test;
+
+    export func runSerialsModifySlice() -> void {
+        describe("Modify Slice", func() -> void {
+            test("push changes length", func() -> void {
+                var xs = Array<I32>{1, 2, 3};
+                xs.push(4);
+                expect(xs.count()).toBe(4);
+                expect(xs[3]).toBe(4);
+            });
+        });
+    }
+};

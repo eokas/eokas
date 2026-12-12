@@ -1,0 +1,14 @@
+module eokas.utests.serials.multipleVariables {
+    import eokas.test;
+
+    export func runSerialsMultipleVariables() -> void {
+        describe("Declare Multiple Variables", func() -> void {
+            test("multiple declarations", func() -> void {
+                var a: I32 = 1;
+                var b: I32 = 2;
+                var c: I32 = 3;
+                expect(a + b + c).toBe(6);
+            });
+        });
+    }
+};

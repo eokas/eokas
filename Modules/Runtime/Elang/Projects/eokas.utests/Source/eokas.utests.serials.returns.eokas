@@ -1,0 +1,12 @@
+module eokas.utests.serials.returns {
+    import eokas.test;
+    import eokas.utests.serials.demo;
+
+    export func runSerialsReturns() -> void {
+        describe("Function Returns", func() -> void {
+            test("return value", func() -> void {
+                expect(serialDemoSign(8)).toBe(1);
+            });
+        });
+    }
+};

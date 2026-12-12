@@ -1,0 +1,12 @@
+module eokas.utests.serials.boolean {
+    import eokas.test;
+
+    export func runSerialsBoolean() -> void {
+        describe("Boolean", func() -> void {
+            test("true and false", func() -> void {
+                expect(true).toBe(true);
+                expect(false).toBe(false);
+            });
+        });
+    }
+};

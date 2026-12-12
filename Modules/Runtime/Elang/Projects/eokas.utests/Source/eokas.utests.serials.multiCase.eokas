@@ -1,0 +1,18 @@
+module eokas.utests.serials.multiCase {
+    import eokas.test;
+
+    export func runSerialsMultiCase() -> void {
+        describe("Multi-case", func() -> void {
+            test("multiple cases", func() -> void {
+                var d: I32 = 2;
+                var n: I32 = 0;
+                switch (d) {
+                    case 1: n = 1; break;
+                    case 2: n = 2; break;
+                    default: n = 0; break;
+                }
+                expect(n).toBe(2);
+            });
+        });
+    }
+};

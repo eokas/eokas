@@ -1,0 +1,16 @@
+module eokas.utests.serials.variables {
+    import eokas.test;
+
+    export func runSerialsVariables() -> void {
+        describe("Go Variables", func() -> void {
+            test("variable declaration with initial value", func() -> void {
+                var student1: String = "John";
+                var student2 = "Jane";
+                var x = 2;
+                expect(student1).toBe("John");
+                expect(student2).toBe("Jane");
+                expect(x).toBe(2);
+            });
+        });
+    }
+};

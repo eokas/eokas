@@ -615,6 +615,11 @@ namespace eokas
         mIndent++;
         for (auto& c : node->cases)
         {
+            if (c.body.empty())
+            {
+                this->line(String::format("case %s:", this->genExpr(c.value).cstr()));
+                continue;
+            }
             this->line(String::format("case %s: {", this->genExpr(c.value).cstr()));
             mIndent++;
             for (auto* stmt : c.body)

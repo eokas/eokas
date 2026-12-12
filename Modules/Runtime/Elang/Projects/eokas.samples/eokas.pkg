@@ -19,8 +19,8 @@
     "modules": {
       "stdio": "stdio.h",
       "stdlib": "stdlib.h",
-      "cxx.math": "math.hpp",
-      "cxx.dyn": "dyn.hpp"
+      "cxx.math": "cxx.math.hpp",
+      "cxx.dyn": "cxx.dyn.hpp"
     }
   },
   "dependencies": {

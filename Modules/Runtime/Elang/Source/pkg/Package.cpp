@@ -134,6 +134,26 @@ namespace eokas
             return true;
         }
 
+        bool isAllowedNativeHeaderExt(const String& ext)
+        {
+            return ext == ".h" || ext == ".hpp" || ext == ".hh" || ext == ".hxx";
+        }
+
+        bool isCanonicalNativeHeaderPath(const String& modulePath, const String& header)
+        {
+            String n = normalizeSlashes(header);
+            if (n.contains("/"))
+                return false;
+            size_t dot = n.rfind('.');
+            if (dot == String::npos || dot == 0)
+                return false;
+            String base = n.substr(0, dot);
+            String ext = n.substr(dot);
+            if (!isAllowedNativeHeaderExt(ext))
+                return false;
+            return base == modulePath;
+        }
+
         bool parseEokasModules(const HomNode& node, PackageManifest& out)
         {
             if (node.isNull())
@@ -218,6 +238,12 @@ namespace eokas
                     return fail(out, String::format(
                         "eokas.pkg native.modules['%s'] must be a path relative to Native/.",
                         key.cstr()));
+                }
+                if (!isCanonicalNativeHeaderPath(key, header))
+                {
+                    return fail(out, String::format(
+                        "eokas.pkg native.modules['%s'] must map to Native/%s.h or .hpp/.hh/.hxx.",
+                        key.cstr(), key.cstr()));
                 }
                 if (out.native.modules.find(key) != out.native.modules.end())
                 {

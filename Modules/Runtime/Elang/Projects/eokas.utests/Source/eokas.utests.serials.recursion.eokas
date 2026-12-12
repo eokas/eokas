@@ -1,0 +1,12 @@
+module eokas.utests.serials.recursion {
+    import eokas.test;
+    import eokas.utests.serials.demo;
+
+    export func runSerialsRecursion() -> void {
+        describe("Recursion", func() -> void {
+            test("fibonacci", func() -> void {
+                expect(serialDemoFib(6)).toBe(8);
+            });
+        });
+    }
+};

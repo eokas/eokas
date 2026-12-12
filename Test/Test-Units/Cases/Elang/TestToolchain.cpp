@@ -133,7 +133,7 @@ EOKAS_TEST_CASE(specToolchainPackage) {
         "{"
         "  \"name\": \"cxx.math\","
         "  \"version\": \"0.1.0\","
-        "  \"native\": { \"engine\": \"cxx@17\", \"modules\": { \"cxx.math\": \"math.hpp\" } },"
+        "  \"native\": { \"engine\": \"cxx@17\", \"modules\": { \"cxx.math\": \"cxx.math.hpp\" } },"
         "  \"target\": { \"kind\": \"static\" }"
         "}",
         nativePkg));
@@ -181,6 +181,14 @@ EOKAS_TEST_CASE(specToolchainPackage) {
         "\"target\":{\"kind\":\"static\"}}",
         nativePrefixHeader));
     EOKAS_EXPECT(nativePrefixHeader.error.contains("Native/"));
+
+    PackageManifest nativeHeaderBasename;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{\"name\":\"x\",\"version\":\"0.1.0\","
+        "\"native\":{\"engine\":\"cxx@17\",\"modules\":{\"cxx.math\":\"math.hpp\"}},"
+        "\"target\":{\"kind\":\"static\"}}",
+        nativeHeaderBasename));
+    EOKAS_EXPECT(nativeHeaderBasename.error.contains("native.modules"));
 
     PackageManifest nativeExecutable;
     EOKAS_EXPECT(PackageManifest::loadJson(

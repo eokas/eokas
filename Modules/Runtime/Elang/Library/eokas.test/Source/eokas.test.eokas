@@ -81,7 +81,7 @@ module eokas.test {
             if (this.actual == expected) {
                 return true;
             }
-            recordFail("expect.toBe failed");
+            recordFail("expect.toBe: actual and expected differ");
             return false;
         }
 
@@ -90,9 +90,24 @@ module eokas.test {
             if (this.actual != expected) {
                 return true;
             }
-            recordFail("expect.notToBe failed");
+            recordFail("expect.notToBe: actual equals forbidden value");
             return false;
         }
+    }
+
+    export func expectF64(val actual: F64, val expected: F64, val eps: F64) -> Bool {
+        recordPass();
+        val d = actual - expected;
+        val absD = d < 0.0 ? (0.0 - d) : d;
+        if (absD <= eps) {
+            return true;
+        }
+        recordFail(
+            join3(
+                "expectF64: ",
+                actual.toString(),
+                join2(" not within ", expected.toString())));
+        return false;
     }
 
     export func expect<T>(val actual: T) -> Expect<T> {

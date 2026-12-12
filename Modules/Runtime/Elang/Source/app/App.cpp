@@ -178,8 +178,7 @@ static bool collectDeclaredEokasModules(
 {
     modules.clear();
     for (const String& filePath : files) {
-        String path = filePath;
-        String source = readTextFile(path);
+        String source = readTextFile(filePath);
         Parser parser;
         std::vector<AstNodeModule*> mods = parser.parseAll(source.cstr());
         if (mods.empty()) {
@@ -198,13 +197,52 @@ static bool collectDeclaredEokasModules(
     return true;
 }
 
+static bool validateEokasSourceLayout(
+    const String& sourceDir,
+    const std::vector<String>& files,
+    String& error)
+{
+    String absSource = File::absolutePath(sourceDir);
+    if (absSource.endsWith("/") || absSource.endsWith("\\"))
+        absSource = absSource.substr(0, absSource.length() - 1);
+
+    for (const String& filePath : files) {
+        String parent = File::basePath(filePath);
+        if (File::absolutePath(parent) != absSource) {
+            error = String::format(
+                "Source/ must be flat; nested file '%s' is not allowed.",
+                filePath.cstr());
+            return false;
+        }
+        String baseName = File::fileName(filePath);
+        if (!baseName.endsWith(".eokas")) {
+            error = String::format(
+                "Source/ may only contain .eokas files; found '%s'.",
+                baseName.cstr());
+            return false;
+        }
+        String stem = File::fileNameWithoutExtension(filePath);
+        if (!Parser::isValidModulePath(stem)) {
+            error = String::format(
+                "Source/%s: file name (without .eokas) must be a valid ModulePath.",
+                baseName.cstr());
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool validateEokasModules(
     const PackageManifest& pkg,
+    const String& sourceDir,
     const std::vector<String>& files,
     String& error)
 {
     if (!pkg.hasEokas())
         return true;
+
+    if (!validateEokasSourceLayout(sourceDir, files, error))
+        return false;
 
     std::vector<String> found;
     if (!collectDeclaredEokasModules(files, found, error))
@@ -1480,7 +1518,7 @@ static int buildPackage(bool release, bool spawn, const std::vector<String>& arg
 
     String entryModule;
     String error;
-    if (!validateEokasModules(pkg, packageFiles, error))
+    if (!validateEokasModules(pkg, File::combinePath(pkgRoot, "Source"), packageFiles, error))
         return fail(error);
     if (pkg.isExecutable()) {
         if (!findPackageEntryModule(packageFiles, pkg, entryModule, error))

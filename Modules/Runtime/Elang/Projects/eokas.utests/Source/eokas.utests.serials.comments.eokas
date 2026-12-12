@@ -1,0 +1,14 @@
+module eokas.utests.serials.comments {
+    import eokas.test;
+
+    export func runSerialsComments() -> void {
+        describe("Go Comments", func() -> void {
+            test("block comment does not affect code", func() -> void {
+                var n: I32 = 1;
+                /* block comment */
+                n = n + 1;
+                expect(n).toBe(2);
+            });
+        });
+    }
+};

@@ -1,0 +1,12 @@
+module eokas.utests.serials.integer {
+    import eokas.test;
+
+    export func runSerialsInteger() -> void {
+        describe("Integer", func() -> void {
+            test("int storage", func() -> void {
+                var n: I32 = 123;
+                expect(n).toBe(123);
+            });
+        });
+    }
+};

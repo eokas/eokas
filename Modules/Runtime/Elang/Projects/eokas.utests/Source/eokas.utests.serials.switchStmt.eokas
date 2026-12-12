@@ -1,0 +1,17 @@
+module eokas.utests.serials.switchStmt {
+    import eokas.test;
+
+    export func runSerialsSwitchStmt() -> void {
+        describe("Go Switch", func() -> void {
+            test("switch on integer", func() -> void {
+                var expr: I32 = 1;
+                var n: I32 = 0;
+                switch (expr) {
+                    case 1: n = 10; break;
+                    default: n = 9; break;
+                }
+                expect(n).toBe(10);
+            });
+        });
+    }
+};

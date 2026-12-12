@@ -1,0 +1,11 @@
+module eokas.utests.serials.operators {
+    import eokas.test;
+
+    export func runSerialsOperators() -> void {
+        describe("Go Operators", func() -> void {
+            test("operator overview", func() -> void {
+                expect(1 + 2).toBe(3);
+            });
+        });
+    }
+};

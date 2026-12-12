@@ -1,0 +1,12 @@
+module eokas.utests.serials.output {
+    import eokas.test;
+
+    export func runSerialsOutput() -> void {
+        describe("Go Output", func() -> void {
+            test("println equivalent string", func() -> void {
+                var line = "Hello".concat(", ").concat("World");
+                expect(line).toBe("Hello, World");
+            });
+        });
+    }
+};

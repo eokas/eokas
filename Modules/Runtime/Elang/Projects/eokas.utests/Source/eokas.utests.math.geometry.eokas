@@ -1,0 +1,180 @@
+module eokas.utests.math.geometry {
+    import eokas.test;
+    import eokas.math;
+    import eokas.math.vector;
+    import eokas.math.geometry;
+
+    func geoAlmost(val a: F32, val b: F32) -> Bool {
+        val d = a - b;
+        return abs(d) <= 0.001f;
+    }
+
+    export func runGeometry() -> void {
+        describe("math/geometry", func() -> void {
+            test("spherical conversion", func() -> void {
+                var s = sphericalFromVector3(VECTOR3_ZERO);
+                assert(geoAlmost(s.radius, 0.0f), "zero r");
+                assert(geoAlmost(s.phi, 0.0f), "zero phi");
+                var p = Vector3 { x = 0.0f, y = 0.0f, z = 2.0f };
+                var sp = sphericalFromVector3(p);
+                assert(geoAlmost(sp.radius, 2.0f), "r");
+                var back = sphericalToVector3(sp);
+                expect(back.equals(p)).toBe(true);
+            });
+
+            test("ray point", func() -> void {
+                var ray = Ray { origin = VECTOR3_ZERO, direction = VECTOR3_FORWARD };
+                expect(ray.point(0.0f).equals(VECTOR3_ZERO)).toBe(true);
+                expect(ray.point(2.0f).equals(Vector3 { x = 0.0f, y = 0.0f, z = 2.0f })).toBe(true);
+            });
+
+            test("plane side and factories", func() -> void {
+                var plane = Plane { normal = VECTOR3_FORWARD, distance = 0.0f };
+                val s0 = plane.side(Vector3 { z = 1.0f });
+                expect(s0 > 0.0f).toBe(true);
+                var fromN = planeFromNormalPosition(VECTOR3_UP, VECTOR3_ZERO);
+                expect(fromN.normal.equals(VECTOR3_UP)).toBe(true);
+                assert(geoAlmost(fromN.distance, 0.0f), "dist");
+                var fromP = planeFromPoints(
+                    VECTOR3_ZERO,
+                    VECTOR3_RIGHT,
+                    VECTOR3_FORWARD
+                );
+                expect(fromP.normal.equals(VECTOR3_UP) || fromP.normal.equals(VECTOR3_DOWN)).toBe(true);
+            });
+
+            test("sphere include expand side", func() -> void {
+                var sph = Sphere { origin = VECTOR3_ZERO, radius = 2.0f };
+                expect(sph.include(Vector3 { x = 1.0f, y = 0.0f, z = 0.0f })).toBe(true);
+                expect(sph.include(Vector3 { x = 3.0f, y = 0.0f, z = 0.0f })).toBe(false);
+                assert(geoAlmost(sph.side(VECTOR3_ZERO), -2.0f), "inside side");
+                sph.expand(Vector3 { x = 1.0f, y = 0.0f, z = 0.0f });
+                assert(geoAlmost(sph.radius, 2.0f), "no expand");
+                sph.expand(Vector3 { x = 6.0f, y = 0.0f, z = 0.0f });
+                expect(sph.include(Vector3 { x = 6.0f, y = 0.0f, z = 0.0f })).toBe(true);
+            });
+
+            test("rect contains", func() -> void {
+                var r = Rect { origin = Vector2 { }, size = Vector2 { x = 10.0f, y = 10.0f } };
+                expect(r.contains(Vector2 { x = 5.0f, y = 5.0f })).toBe(true);
+                expect(r.contains(Vector2 { x = 0.0f, y = 0.0f })).toBe(true);
+                expect(r.contains(Vector2 { x = 10.0f, y = 10.0f })).toBe(true);
+                expect(r.contains(Vector2 { x = 11.0f, y = 5.0f })).toBe(false);
+                expect(r.contains(Vector2 { x = 5.0f, y = -1.0f })).toBe(false);
+            });
+
+            test("bounds2 size center extent expand", func() -> void {
+                var b = Bounds2 { min = Vector2 { }, max = Vector2 { x = 4.0f, y = 6.0f } };
+                assert(geoAlmost(b.width(), 4.0f), "w");
+                assert(geoAlmost(b.height(), 6.0f), "h");
+                expect(b.size().equals(Vector2 { x = 4.0f, y = 6.0f })).toBe(true);
+                expect(b.center().equals(Vector2 { x = 2.0f, y = 3.0f })).toBe(true);
+                expect(b.extent().equals(Vector2 { x = 2.0f, y = 3.0f })).toBe(true);
+                expect(b.contains(Vector2 { x = 1.0f, y = 1.0f })).toBe(true);
+                expect(b.contains(Vector2 { x = 9.0f, y = 1.0f })).toBe(false);
+                b.setWidth(8.0f);
+                assert(geoAlmost(b.width(), 8.0f), "setw");
+                b.setHeight(2.0f);
+                assert(geoAlmost(b.height(), 2.0f), "seth");
+                b.setSize(Vector2 { x = 4.0f, y = 4.0f });
+                expect(b.size().equals(Vector2 { x = 4.0f, y = 4.0f })).toBe(true);
+                b.setCenter(VECTOR2_ZERO);
+                expect(b.center().equals(VECTOR2_ZERO)).toBe(true);
+                b.setExtent(VECTOR2_ONE);
+                expect(b.extent().equals(VECTOR2_ONE)).toBe(true);
+                b.expand(Vector2 { x = 5.0f, y = -5.0f });
+                expect(b.contains(Vector2 { x = 5.0f, y = -5.0f })).toBe(true);
+                var extra = Bounds2 { min = Vector2 { x = -8.0f, y = -8.0f }, max = Vector2 { x = 8.0f, y = 8.0f } };
+                b.expandBounds(extra);
+                expect(b.contains(Vector2 { x = -8.0f, y = 8.0f })).toBe(true);
+            });
+
+            test("bounds3 size center extent expand", func() -> void {
+                var b = Bounds3 { min = VECTOR3_ZERO, max = Vector3 { x = 4.0f, y = 6.0f, z = 8.0f } };
+                assert(geoAlmost(b.width(), 4.0f), "w");
+                assert(geoAlmost(b.height(), 6.0f), "h");
+                assert(geoAlmost(b.depth(), 8.0f), "d");
+                expect(b.size().equals(Vector3 { x = 4.0f, y = 6.0f, z = 8.0f })).toBe(true);
+                expect(b.center().equals(Vector3 { x = 2.0f, y = 3.0f, z = 4.0f })).toBe(true);
+                expect(b.extent().equals(Vector3 { x = 2.0f, y = 3.0f, z = 4.0f })).toBe(true);
+                expect(b.contains(Vector3 { x = 1.0f, y = 1.0f, z = 1.0f })).toBe(true);
+                expect(b.contains(Vector3 { x = 9.0f, y = 0.0f, z = 0.0f })).toBe(false);
+                b.setWidth(10.0f);
+                assert(geoAlmost(b.width(), 10.0f), "setw");
+                b.setHeight(2.0f);
+                assert(geoAlmost(b.height(), 2.0f), "seth");
+                b.setDepth(4.0f);
+                assert(geoAlmost(b.depth(), 4.0f), "setd");
+                b.setCenter(VECTOR3_ZERO);
+                expect(b.center().equals(VECTOR3_ZERO)).toBe(true);
+                b.setExtent(VECTOR3_ONE);
+                expect(b.extent().equals(VECTOR3_ONE)).toBe(true);
+                b.expand(Vector3 { x = 5.0f, y = -5.0f, z = 3.0f });
+                expect(b.contains(Vector3 { x = 5.0f, y = -5.0f, z = 3.0f })).toBe(true);
+                var extra = Bounds3 { min = Vector3 { x = -8.0f, y = -8.0f, z = -8.0f }, max = Vector3 { x = 8.0f, y = 8.0f, z = 8.0f } };
+                b.expandBounds(extra);
+                expect(b.contains(Vector3 { x = -8.0f, y = 8.0f, z = 0.0f })).toBe(true);
+            });
+
+            test("ray plane sphere bounds triangle intersects", func() -> void {
+                var ray = Ray { origin = Vector3 { z = -5.0f }, direction = VECTOR3_FORWARD };
+                var plane = Plane { normal = VECTOR3_FORWARD, distance = 0.0f };
+                expect(intersectsRayPlane(ray, plane)).toBe(true);
+                var t: F32 = 0.0f;
+                expect(intersectsRayPlaneHit(t, ray, plane)).toBe(true);
+                expect(t >= 0.0f).toBe(true);
+                var missRay = Ray { origin = Vector3 { z = 5.0f }, direction = VECTOR3_FORWARD };
+                expect(intersectsRayPlane(missRay, plane)).toBe(false);
+                var para = Ray { origin = VECTOR3_ZERO, direction = VECTOR3_RIGHT };
+                expect(intersectsRayPlane(para, plane)).toBe(false);
+
+                var sph = Sphere { origin = VECTOR3_ZERO, radius = 2.0f };
+                var hitRay = Ray { origin = Vector3 { z = -5.0f }, direction = VECTOR3_FORWARD };
+                expect(intersectsRaySphere(hitRay, sph)).toBe(true);
+                var inside = Ray { origin = VECTOR3_ZERO, direction = VECTOR3_FORWARD };
+                expect(intersectsRaySphere(inside, sph)).toBe(false);
+                var away = Ray { origin = Vector3 { z = -5.0f }, direction = VECTOR3_BACK };
+                expect(intersectsRaySphere(away, sph)).toBe(false);
+                var ts: F32 = 0.0f;
+                expect(intersectsRaySphereHit(ts, hitRay, sph)).toBe(true);
+
+                var box = Bounds3 { min = Vector3 { x = -1.0f, y = -1.0f, z = -1.0f }, max = Vector3 { x = 1.0f, y = 1.0f, z = 1.0f } };
+                var bray = Ray { origin = Vector3 { x = 0.0f, y = 0.0f, z = -5.0f }, direction = VECTOR3_FORWARD };
+                expect(intersectsRayBounds3(bray, box)).toBe(false);
+                var tb: F32 = 0.0f;
+                expect(intersectsRayBounds3Hit(tb, bray, box)).toBe(false);
+                var cornerRay = Ray {
+                    origin = Vector3 { x = -5.0f, y = -5.0f, z = -5.0f },
+                    direction = Vector3 { x = 1.0f, y = 1.0f, z = 1.0f }
+                };
+                expect(intersectsRayBounds3(cornerRay, box)).toBe(true);
+                expect(intersectsRayBounds3Hit(tb, cornerRay, box)).toBe(true);
+                var backRay = Ray { origin = Vector3 { x = 0.0f, y = 0.0f, z = -5.0f }, direction = VECTOR3_BACK };
+                expect(intersectsRayBounds3(backRay, box)).toBe(false);
+                var leftRay = Ray { origin = Vector3 { x = -5.0f, y = 0.0f, z = 0.0f }, direction = VECTOR3_LEFT };
+                expect(intersectsRayBounds3(leftRay, box)).toBe(false);
+                var rightAway = Ray { origin = Vector3 { x = 5.0f, y = 0.0f, z = 0.0f }, direction = VECTOR3_RIGHT };
+                expect(intersectsRayBounds3(rightAway, box)).toBe(false);
+                var downRay = Ray { origin = Vector3 { x = 0.0f, y = -5.0f, z = 0.0f }, direction = VECTOR3_DOWN };
+                expect(intersectsRayBounds3(downRay, box)).toBe(false);
+                var upAway = Ray { origin = Vector3 { x = 0.0f, y = 5.0f, z = 0.0f }, direction = VECTOR3_UP };
+                expect(intersectsRayBounds3(upAway, box)).toBe(false);
+                var insideBox = Ray { origin = VECTOR3_ZERO, direction = VECTOR3_FORWARD };
+                expect(intersectsRayBounds3(insideBox, box)).toBe(false);
+
+                var tt: F32 = 0.0f;
+                var v0 = VECTOR3_ZERO;
+                var v1 = VECTOR3_RIGHT;
+                var v2 = VECTOR3_UP;
+                var tray = Ray { origin = Vector3 { x = 0.1f, y = 0.1f, z = -1.0f }, direction = VECTOR3_FORWARD };
+                expect(intersectsRayTriangle(tt, tray, v0, v1, v2)).toBe(true);
+                var missT = Ray { origin = Vector3 { x = 5.0f, y = 5.0f, z = -1.0f }, direction = VECTOR3_FORWARD };
+                expect(intersectsRayTriangle(tt, missT, v0, v1, v2)).toBe(false);
+                var flat = Ray { origin = VECTOR3_ZERO, direction = VECTOR3_RIGHT };
+                expect(intersectsRayTriangle(tt, flat, v0, v1, v2)).toBe(false);
+                var backFace = Ray { origin = Vector3 { x = 0.1f, y = 0.1f, z = 1.0f }, direction = VECTOR3_BACK };
+                expect(intersectsRayTriangle(tt, backFace, v0, v1, v2)).toBe(true);
+            });
+        });
+    }
+};

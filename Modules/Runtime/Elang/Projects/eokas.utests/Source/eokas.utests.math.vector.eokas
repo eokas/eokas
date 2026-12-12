@@ -1,0 +1,158 @@
+module eokas.utests.math.vector {
+    import eokas.test;
+    import eokas.math;
+    import eokas.math.vector;
+
+    func vecAlmost(val a: F32, val b: F32) -> Bool {
+        val d = a - b;
+        return abs(d) <= 0.001f;
+    }
+
+    export func runVector() -> void {
+        describe("math/vector", func() -> void {
+            test("vector2 constants", func() -> void {
+                expect(Vector2 { }.equals(VECTOR2_ZERO)).toBe(true);
+                expect(Vector2 { x = 1.0f, y = 1.0f }.equals(VECTOR2_ONE)).toBe(true);
+                expect(Vector2 { x = 0.0f, y = 1.0f }.equals(VECTOR2_UP)).toBe(true);
+                expect(Vector2 { x = 0.0f, y = -1.0f }.equals(VECTOR2_DOWN)).toBe(true);
+                expect(Vector2 { x = 1.0f, y = 0.0f }.equals(VECTOR2_RIGHT)).toBe(true);
+                expect(Vector2 { x = -1.0f, y = 0.0f }.equals(VECTOR2_LEFT)).toBe(true);
+            });
+
+            test("vector2 arithmetic and magnitude", func() -> void {
+                var a = Vector2 { x = 3.0f, y = 4.0f };
+                assert(vecAlmost(a.sqrmagnitude(), 25.0f), "sqr");
+                assert(vecAlmost(a.magnitude(), 5.0f), "mag");
+                expect(Vector2 { x = 1.0f, y = 2.0f }.add(Vector2 { x = 3.0f, y = 4.0f }).equals(Vector2 { x = 4.0f, y = 6.0f })).toBe(true);
+                expect(Vector2 { x = 4.0f, y = 6.0f }.sub(Vector2 { x = 1.0f, y = 2.0f }).equals(Vector2 { x = 3.0f, y = 4.0f })).toBe(true);
+                expect(Vector2 { x = 2.0f, y = 3.0f }.mul(Vector2 { x = 4.0f, y = 5.0f }).equals(Vector2 { x = 8.0f, y = 15.0f })).toBe(true);
+                expect(Vector2 { x = 1.0f, y = -2.0f }.neg().equals(Vector2 { x = -1.0f, y = 2.0f })).toBe(true);
+                expect(Vector2 { x = 1.0f, y = 2.0f }.scale(3.0f).equals(Vector2 { x = 3.0f, y = 6.0f })).toBe(true);
+                expect(a.equals(Vector2 { x = 3.0f, y = 4.0f })).toBe(true);
+                expect(a.equals(VECTOR2_ZERO)).toBe(false);
+            });
+
+            test("vector2 normalize zero and nonzero", func() -> void {
+                var n = Vector2 { x = 3.0f, y = 4.0f }.normalized();
+                assert(vecAlmost(n.magnitude(), 1.0f), "normalized");
+                var z = Vector2 { };
+                var zn = z.normalized();
+                expect(zn.equals(VECTOR2_ZERO)).toBe(true);
+                var m = Vector2 { x = 0.0f, y = 2.0f };
+                m.normalize();
+                assert(vecAlmost(m.y, 1.0f), "normalize in place");
+                var zero = Vector2 { };
+                zero.normalize();
+                expect(zero.equals(VECTOR2_ZERO)).toBe(true);
+            });
+
+            test("vector2 angles and random", func() -> void {
+                assert(vecAlmost(vector2Dot(VECTOR2_RIGHT, VECTOR2_UP), 0.0f), "dot");
+                assert(vecAlmost(vector2CosA(VECTOR2_RIGHT, VECTOR2_RIGHT), 1.0f), "cos");
+                assert(vecAlmost(vector2Radians(VECTOR2_RIGHT, VECTOR2_UP), PI_DIV_2), "rad");
+                assert(vecAlmost(vector2Angles(VECTOR2_RIGHT, VECTOR2_UP), 90.0f), "ang");
+                var rnd = vector2Random(5.0f);
+                assert(vecAlmost(rnd.magnitude(), 5.0f), "random mag");
+            });
+
+            test("vector3 constants and arithmetic", func() -> void {
+                expect(Vector3 { }.equals(VECTOR3_ZERO)).toBe(true);
+                expect(Vector3 { x = 1.0f, y = 1.0f, z = 1.0f }.equals(VECTOR3_ONE)).toBe(true);
+                expect(Vector3 { x = 0.0f, y = 1.0f, z = 0.0f }.equals(VECTOR3_UP)).toBe(true);
+                expect(Vector3 { x = 0.0f, y = -1.0f, z = 0.0f }.equals(VECTOR3_DOWN)).toBe(true);
+                expect(Vector3 { x = 1.0f, y = 0.0f, z = 0.0f }.equals(VECTOR3_RIGHT)).toBe(true);
+                expect(Vector3 { x = -1.0f, y = 0.0f, z = 0.0f }.equals(VECTOR3_LEFT)).toBe(true);
+                expect(Vector3 { x = 0.0f, y = 0.0f, z = 1.0f }.equals(VECTOR3_FORWARD)).toBe(true);
+                expect(Vector3 { x = 0.0f, y = 0.0f, z = -1.0f }.equals(VECTOR3_BACK)).toBe(true);
+                expect(vector3Cross(VECTOR3_RIGHT, VECTOR3_UP).equals(VECTOR3_FORWARD)).toBe(true);
+                expect(Vector3 { x = 1.0f, y = 2.0f, z = 3.0f }.add(Vector3 { x = 4.0f, y = 5.0f, z = 6.0f }).equals(Vector3 { x = 5.0f, y = 7.0f, z = 9.0f })).toBe(true);
+                expect(Vector3 { x = 5.0f, y = 7.0f, z = 9.0f }.sub(Vector3 { x = 1.0f, y = 2.0f, z = 3.0f }).equals(Vector3 { x = 4.0f, y = 5.0f, z = 6.0f })).toBe(true);
+                expect(Vector3 { x = 2.0f, y = 3.0f, z = 4.0f }.mul(Vector3 { x = 5.0f, y = 6.0f, z = 7.0f }).equals(Vector3 { x = 10.0f, y = 18.0f, z = 28.0f })).toBe(true);
+                expect(Vector3 { x = 1.0f, y = -2.0f, z = 3.0f }.neg().equals(Vector3 { x = -1.0f, y = 2.0f, z = -3.0f })).toBe(true);
+                expect(Vector3 { x = 1.0f, y = 2.0f, z = 3.0f }.scale(2.0f).equals(Vector3 { x = 2.0f, y = 4.0f, z = 6.0f })).toBe(true);
+                var v = Vector3 { x = 0.0f, y = 3.0f, z = 4.0f };
+                assert(vecAlmost(v.sqrmagnitude(), 25.0f), "sqr3");
+                assert(vecAlmost(v.magnitude(), 5.0f), "mag3");
+                assert(vecAlmost(vector3Dot(VECTOR3_RIGHT, VECTOR3_UP), 0.0f), "dot3");
+                var n = v.normalized();
+                assert(vecAlmost(n.magnitude(), 1.0f), "n3");
+                var m = Vector3 { x = 0.0f, y = 0.0f, z = 2.0f };
+                m.normalize();
+                assert(vecAlmost(m.z, 1.0f), "norm3");
+                var zero = Vector3 { };
+                zero.normalize();
+                expect(zero.equals(VECTOR3_ZERO)).toBe(true);
+                var zn = Vector3 { }.normalized();
+                expect(zn.equals(VECTOR3_ZERO)).toBe(true);
+            });
+
+            test("vector3 angles conversions and random", func() -> void {
+                expect(vector3FromVector2(Vector2 { x = 2.0f, y = 3.0f }).equals(Vector3 { x = 2.0f, y = 3.0f, z = 1.0f })).toBe(true);
+                assert(vecAlmost(vector3CosA(VECTOR3_RIGHT, VECTOR3_RIGHT), 1.0f), "cos3");
+                assert(vecAlmost(vector3Radians(VECTOR3_RIGHT, VECTOR3_UP), PI_DIV_2), "rad3");
+                assert(vecAlmost(vector3Angles(VECTOR3_RIGHT, VECTOR3_UP), 90.0f), "ang3");
+                var rnd = vector3Random(4.0f);
+                assert(vecAlmost(rnd.magnitude(), 4.0f), "rnd3");
+            });
+
+            test("vector4 arithmetic and conversions", func() -> void {
+                expect(Vector4 { }.equals(VECTOR4_ZERO)).toBe(true);
+                expect(Vector4 { x = 1.0f, y = 1.0f, z = 1.0f, w = 1.0f }.equals(VECTOR4_ONE)).toBe(true);
+                expect(Vector4 { x = 1.0f, y = 2.0f, z = 3.0f, w = 4.0f }.add(Vector4 { x = 4.0f, y = 3.0f, z = 2.0f, w = 1.0f }).equals(Vector4 { x = 5.0f, y = 5.0f, z = 5.0f, w = 5.0f })).toBe(true);
+                expect(Vector4 { x = 5.0f, y = 5.0f, z = 5.0f, w = 5.0f }.sub(Vector4 { x = 1.0f, y = 2.0f, z = 3.0f, w = 4.0f }).equals(Vector4 { x = 4.0f, y = 3.0f, z = 2.0f, w = 1.0f })).toBe(true);
+                expect(Vector4 { x = 1.0f, y = 2.0f, z = 3.0f, w = 4.0f }.mul(Vector4 { x = 2.0f, y = 3.0f, z = 4.0f, w = 5.0f }).equals(Vector4 { x = 2.0f, y = 6.0f, z = 12.0f, w = 20.0f })).toBe(true);
+                expect(Vector4 { x = 1.0f, y = -2.0f, z = 3.0f, w = -4.0f }.neg().equals(Vector4 { x = -1.0f, y = 2.0f, z = -3.0f, w = 4.0f })).toBe(true);
+                expect(Vector4 { x = 1.0f, y = 2.0f, z = 3.0f, w = 4.0f }.scale(2.0f).equals(Vector4 { x = 2.0f, y = 4.0f, z = 6.0f, w = 8.0f })).toBe(true);
+                var v = Vector4 { x = 0.0f, y = 0.0f, z = 3.0f, w = 4.0f };
+                assert(vecAlmost(v.sqrmagnitude(), 25.0f), "sqr4");
+                assert(vecAlmost(v.magnitude(), 5.0f), "mag4");
+                var n = v.normalized();
+                assert(vecAlmost(n.magnitude(), 1.0f), "n4");
+                var m = Vector4 { x = 0.0f, y = 0.0f, z = 0.0f, w = 2.0f };
+                m.normalize();
+                assert(vecAlmost(m.w, 1.0f), "norm4");
+                var zero = Vector4 { };
+                zero.normalize();
+                expect(zero.equals(VECTOR4_ZERO)).toBe(true);
+                var zn = Vector4 { }.normalized();
+                expect(zn.equals(VECTOR4_ZERO)).toBe(true);
+                assert(vecAlmost(vector4Dot(Vector4 { x = 1.0f, y = 0.0f, z = 0.0f, w = 0.0f }, Vector4 { x = 0.0f, y = 1.0f, z = 0.0f, w = 0.0f }), 0.0f), "dot4");
+                expect(vector4FromVector3(Vector3 { x = 1.0f, y = 2.0f, z = 3.0f }).equals(Vector4 { x = 1.0f, y = 2.0f, z = 3.0f, w = 1.0f })).toBe(true);
+            });
+
+            test("between clamp lerp slerp and bezier", func() -> void {
+                expect(betweenVector2(Vector2 { x = 1.0f, y = 1.0f }, VECTOR2_ZERO, VECTOR2_ONE)).toBe(true);
+                expect(betweenVector2(Vector2 { x = 2.0f, y = 0.0f }, VECTOR2_ZERO, VECTOR2_ONE)).toBe(false);
+                expect(betweenVector3(Vector3 { x = 0.5f, y = 0.5f, z = 0.5f }, VECTOR3_ZERO, VECTOR3_ONE)).toBe(true);
+                expect(betweenVector3(Vector3 { x = 2.0f, y = 0.0f, z = 0.0f }, VECTOR3_ZERO, VECTOR3_ONE)).toBe(false);
+                expect(clampVector2(Vector2 { x = -1.0f, y = 2.0f }, VECTOR2_ZERO, VECTOR2_ONE).equals(Vector2 { x = 0.0f, y = 1.0f })).toBe(true);
+                expect(clampVector3(Vector3 { x = -1.0f, y = 2.0f, z = 0.5f }, VECTOR3_ZERO, VECTOR3_ONE).equals(Vector3 { x = 0.0f, y = 1.0f, z = 0.5f })).toBe(true);
+                expect(lerpVector2(VECTOR2_ZERO, Vector2 { x = 10.0f, y = 20.0f }, 0.25f).equals(Vector2 { x = 2.5f, y = 5.0f })).toBe(true);
+                expect(lerpVector3(VECTOR3_ZERO, Vector3 { x = 10.0f, y = 20.0f, z = 40.0f }, 0.25f).equals(Vector3 { x = 2.5f, y = 5.0f, z = 10.0f })).toBe(true);
+                expect(lerpVector2Comp(VECTOR2_ZERO, Vector2 { x = 10.0f, y = 20.0f }, Vector2 { x = 0.5f, y = 0.25f }).equals(Vector2 { x = 5.0f, y = 5.0f })).toBe(true);
+                expect(lerpVector3Comp(VECTOR3_ZERO, Vector3 { x = 10.0f, y = 20.0f, z = 40.0f }, Vector3 { x = 0.5f, y = 0.25f, z = 0.0f }).equals(Vector3 { x = 5.0f, y = 5.0f, z = 0.0f })).toBe(true);
+                var s = slerpVector3(VECTOR3_RIGHT, VECTOR3_UP, 0.0f);
+                expect(s.equals(VECTOR3_RIGHT)).toBe(true);
+                var s1 = slerpVector3(VECTOR3_RIGHT, VECTOR3_UP, 1.0f);
+                expect(s1.equals(VECTOR3_UP)).toBe(true);
+                var smid = slerpVector3(VECTOR3_RIGHT, VECTOR3_UP, 0.5f);
+                assert(vecAlmost(smid.magnitude(), 1.0f), "slerp mag");
+                var zlerp = slerpVector3(VECTOR3_ZERO, VECTOR3_RIGHT, 0.5f);
+                expect(zlerp.equals(Vector3 { x = 0.5f, y = 0.0f, z = 0.0f })).toBe(true);
+                var zlerp2 = slerpVector3(VECTOR3_RIGHT, VECTOR3_ZERO, 0.5f);
+                expect(zlerp2.equals(Vector3 { x = 0.5f, y = 0.0f, z = 0.0f })).toBe(true);
+                var right = VECTOR3_RIGHT;
+                var para = slerpVector3(VECTOR3_RIGHT, right.scale(2.0f), 0.5f);
+                expect(para.equals(Vector3 { x = 1.5f, y = 0.0f, z = 0.0f })).toBe(true);
+                var b = sampleBezierCurve(VECTOR3_ZERO, VECTOR3_UP, VECTOR3_RIGHT, 0.0f);
+                expect(b.equals(VECTOR3_ZERO)).toBe(true);
+                var b1 = sampleBezierCurve(VECTOR3_ZERO, VECTOR3_UP, VECTOR3_RIGHT, 1.0f);
+                expect(b1.equals(VECTOR3_RIGHT)).toBe(true);
+                var c = sampleBezierCurveCubic(VECTOR3_ZERO, VECTOR3_UP, VECTOR3_FORWARD, VECTOR3_RIGHT, 0.0f);
+                expect(c.equals(VECTOR3_ZERO)).toBe(true);
+                var c1 = sampleBezierCurveCubic(VECTOR3_ZERO, VECTOR3_UP, VECTOR3_FORWARD, VECTOR3_RIGHT, 1.0f);
+                expect(c1.equals(VECTOR3_RIGHT)).toBe(true);
+            });
+        });
+    }
+};

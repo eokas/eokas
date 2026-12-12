@@ -1,0 +1,477 @@
+# Eokas 用户编程指南
+
+本文档面向**编写与维护 Eokas 程序**的开发者，侧重工程结构、日常用法与标准库导览。语法与语义的**权威定义**见同目录下的 [eokas-lang-spec.md](./eokas-lang-spec.md)；若与本指南表述不一致，**以语言规范为准**。
+
+## 1. Eokas 是什么
+
+Eokas 是一种更现代的 C 语言：保留 C 的核心习惯（显式类型、模块边界、可与 native 代码链接），同时提供：
+
+- 更清晰的命名与模块（`module` / `import` / `export`）
+- 内置 `String`、`Array<T>`、可选的显式堆 `Heap<T>` 与引用 `Ref<T>`
+- **契约**（`schema`）描述可调用能力，而非完整类继承
+- 与 Cargo 类似的**包**与工具链（`eokas.pkg`、`eokas build` / `run`）
+
+示例与演练工程位于 `Modules/Runtime/Elang/Projects/eokas.samples`；标准库位于 `Modules/Runtime/Elang/Library/`。
+
+## 2. 工程与目录
+
+每个 **包**（Package）在包根目录含有 `eokas.pkg`（JSON）。与 **逻辑模块**（`ModulePath`，如 `app.main`）是两回事：模块由源码中的 `module` 声明标识，包只登记本包提供哪些模块。
+
+| 路径 | 用途 |
+| ---- | ---- |
+| `Source/` | 全部 `.eokas` 源码 |
+| `Native/` | C/C++ 头文件与实现（互操作或混合包） |
+| `Binary/<profile>/` | 构建产物（默认 `debug`） |
+| `Tests/` | 可选集成测试源码 |
+| `eokas.pkg` | 包元数据、依赖、`eokas.modules` / `native.modules` |
+| `eokas.lock` | 依赖锁定（可执行包建议纳入版本控制） |
+
+**可执行包**须在本包 `Source/` 内定义**恰好一个**标准入口（签名必须与规范一致）：
+
+```eokas
+module app.main {
+    func main(val args: Array<String>) -> I32 {
+        return 0;
+    }
+};
+```
+
+`args` 仅包含传给程序的参数，不含 `eokas run` 的 flag，也不含可执行文件路径。
+
+### 2.1 最小 `eokas.pkg`（可执行）
+
+```json
+{
+  "name": "my-app",
+  "version": "0.1.0",
+  "eokas": {
+    "engine": "eokas@01",
+    "modules": ["app.main"]
+  },
+  "dependencies": {
+    "eokas.io": "^1.0.0"
+  },
+  "target": { "kind": "executable" }
+}
+```
+
+`eokas.modules` 中的模块列表必须与 `Source/` 下全部 `.eokas` 里 `module` 声明的 `ModulePath` **集合完全一致**（可多文件、多 `module` 块合并同一模块；源文件名见语言规范「源文件与 native 主头文件命名」）。
+
+### 2.2 常用工具链命令
+
+| 命令 | 说明 |
+| ---- | ---- |
+| `eokas new <name>` | 创建新包骨架 |
+| `eokas init` | 在当前目录初始化包 |
+| `eokas build` | 解析依赖并构建，输出到 `Binary/<profile>/` |
+| `eokas run [--release] [--] [参数...]` | 构建并运行可执行包 |
+| `eokas add <dep>` / `eokas remove <dep>` | 管理依赖与锁文件 |
+| `eokas clean` | 清理 `Binary/` 产物 |
+
+在包根目录执行 `build` / `run`；`--release` 选用 `release` profile。
+
+## 3. 源文件结构
+
+**所有**顶层声明必须写在某个 `module` 块内，块以分号结束：
+
+```eokas
+module my.demo {
+    import eokas.io.console;
+
+    func greet(val name: String) -> void {
+        writeLine("Hello, ".concat(name));
+    }
+
+    func main(val args: Array<String>) -> I32 {
+        greet("Eokas");
+        return 0;
+    }
+};
+```
+
+- **不允许**模块外顶层声明；**不允许**嵌套 `module`。
+- 默认导入：`import eokas.io.console;` 后直接使用 `writeLine(...)`，**不能**写 `eokas.io.console.writeLine`。
+- 别名导入：`import myIo = eokas.io.console;` 后使用 `myIo.writeLine(...)`。
+
+对外暴露 API 使用 `export`（须写出完整定义，函数不能只有签名）。详见语言规范「模块」。
+
+## 4. 从 C 迁移时必记的差异
+
+以下是最容易踩坑的点；细节以规范为准。
+
+| 主题 | Eokas | 常见 C 习惯 |
+| ---- | ----- | ----------- |
+| 条件 | `if` / `while` / `for` 的条件**必须是** `Bool` | 整数当真假 — **不支持** |
+| 移位 | **`\|<`** 左移、**`|>`** 右移；优先级**高于** `+` `-` | `<<` `>>`，优先级通常低于加减 |
+| 数组字面量 | `Array<I32>{1, 2, 3}` | `[1,2,3]` — **不支持** |
+| 结构体构造 | `Point { x = 1, y = 2 }` | `struct Point p = {1,2}` |
+| 字符串拼接 | `a.concat(b)` | `+` — **不支持**对 `String` |
+| 堆内存 | `import eokas.kernel` 后 `make` / `drop` | `malloc` / `free` 无直接对应 |
+| `void` | 仅出现在函数返回类型 `-> void` | 不能用于变量类型 |
+
+命名约定：**类型名**大驼峰（`MyStruct`），**变量与函数**小驼峰（`myFunc`）。
+
+## 5. 类型、变量与字面量
+
+### 5.1 内置标量与常用类型
+
+整数：`I8` … `I64`、`U8` … `U64`；浮点：`F32`、`F64`；`Bool`、`Char`、`String`。
+
+`var` 可重新赋值；`val` 初始化后不可再赋。
+
+```eokas
+var n: I32 = 0;
+val msg = "hello";
+var hex = 0xFF;
+var pi: F64 = 3.14;
+var coarse: F32 = 2.5e2f;
+var ch: Char = '中';
+```
+
+整数字面量默认 `I32`；无后缀浮点为 `F64`，带 `f`/`F` 为 `F32`。
+
+### 5.2 类型相容（实用摘要）
+
+- 同族整数/浮点允许**窄→宽**隐式升格（如 `I8` → `I32`），**无**隐式窄化。
+- 写入**槽位**（变量初始化与赋值、形参、返回值、数组元素等）时，可插入一次 `To*` 转换（如 `var x: I32 = someU8`）。
+- **表达式**里算术等只按同族升格，不会自动 `To*`；需要时显式 `.toI32()` 等。
+- 不能把整数字面量直接赋给浮点槽位，也不能把浮点字面量用于整数槽位。
+
+`ToI8` … `ToString` 契约名在模块根作用域可见，**无需** `import eokas.kernel`（与 `make`/`drop` 不同）。
+
+### 5.3 数组 `Array<T>`
+
+```eokas
+var xs = Array<I32>{1, 2, 3};
+xs.push(4);
+var last = xs.pop();
+xs[0] = xs[0] + 1;
+var n = xs.count();
+```
+
+- `val` 绑定的数组：可读、可 `count()`，**不可** `push`/`pop`/下标写入。
+- 下标类型为 **`I32`**。
+
+### 5.4 堆 `Heap<T>` 与 `Ref<T>`
+
+堆由内核显式管理；离开作用域**不会**自动释放。
+
+```eokas
+module demo.heap {
+    import eokas.kernel;
+
+    func useHeap() -> void {
+        val h = make<I64>(3);
+        h.push(42);
+        val r: Ref<I64> = h.at(0);
+        r.set(r.get() + 1);
+        drop(h);
+    }
+};
+```
+
+要点：
+
+- `Heap<T>` **没有**花括号字面量；**不能**用 `[]` 下标，用 `at` / `get`。
+- `drop` 必须对每个句柄恰好调用一次；重复 `drop` 或使用后未 `drop` 属于错误。
+- 由 `Heap.at` 得到的 `Ref` 会跟踪**元素身份**（插入/删除其它元素后仍可能有效；元素被删或 `drop` 后变为无效）。
+
+## 6. 控制流
+
+```eokas
+if (ok) {
+    // ...
+} else if (retry) {
+    // ...
+} else {
+    // ...
+}
+
+for (var i: I32 = 0; i < 10; i = i + 1) {
+    if (i == 5) {
+        continue;
+    }
+    if (i == 8) {
+        break;
+    }
+}
+
+while (running) {
+    // running 必须是 Bool
+}
+
+switch (code) {
+    case 1:
+        // ...
+        break;
+    default:
+        break;
+}
+```
+
+`switch` 判别式可为整数族、`Char`、`String` 或用户 `enum`；**禁止** C 式 fall-through。
+
+注释：`//` 行注释；`/* */` 块注释（不嵌套）。
+
+## 7. 函数
+
+### 7.1 顶层函数
+
+```eokas
+func add(val x: I32, val y: I32) -> I32 {
+    return x + y;
+}
+
+func log(val msg: String) -> void {
+    // ...
+    return;
+}
+```
+
+- 不支持重载：同一模块内函数名唯一。
+- 形参 `val` 按值；`var` 按可变引用（类似按引用修改调用方对象）。
+
+### 7.2 函数类型 `proc` 与函数值
+
+```eokas
+proc Predicate(val x: I32) -> Bool;
+
+val isPos = func(val x: I32) -> Bool {
+    return x > 0;
+};
+
+func apply(val pred: Predicate, val v: I32) -> Bool {
+    return pred(v);
+}
+```
+
+匿名函数体内可用 `self(...)` 递归。实例方法体内用 `this` 指当前结构体，用 `self(...)` 指当前方法可调用体。
+
+### 7.3 泛型（入门）
+
+```eokas
+func identity<T>(val x: T) -> T {
+    return x;
+}
+
+var a = identity<I32>(1);
+var b = identity(2);   // 若能从实参唯一推断 T
+```
+
+类型定义亦可带形参，如 `struct Box<T> { var v: T; }`，使用处写闭合形式 `Box<I32>`。
+
+## 8. 结构体与枚举
+
+### 8.1 结构体
+
+```eokas
+struct Point {
+    var x: I32 = 0;
+    var y: I32 = 0;
+
+    func translate(val dx: I32, val dy: I32) -> void {
+        this.x = this.x + dx;
+        this.y = this.y + dy;
+    }
+}
+
+var p = Point { x = 10, y = 20 };
+p.translate(1, -1);
+```
+
+字段可含**函数值**（类型由 `proc` 引入），调用时不注入 `this`。
+
+### 8.2 枚举
+
+```eokas
+enum Status { Ok, Err, Pending }
+
+var s: Status = Status.Ok;
+
+switch (s) {
+    case Status.Ok:
+        break;
+    case Status.Err:
+        break;
+    case Status.Pending:
+        break;
+}
+```
+
+## 9. 契约（`schema`）简介
+
+契约声明**一组方法签名**，由 `struct` 通过实例方法**遵循**（Satisfies）。契约类型可作为变量类型，运行时承载遵循该契约的某个 `struct` 实例，静态类型仍是契约名。
+
+```eokas
+schema Drawable {
+    func draw() -> void;
+}
+
+struct Circle : Drawable {
+    var r: F32 = 1.0f;
+    func draw() -> void {
+        // ...
+    }
+}
+
+var d: Drawable = Circle { r = 2.0f };
+d.draw();
+// d.r   // 编译错误：经契约类型不能访问具体字段
+```
+
+实现契约方法时，签名必须与契约**完全一致**（不能用 `Circle` 替换契约参数里的 `Drawable`）。子契约 `schema C : B` 可扩展方法集，但**禁止精化**基契约已有方法。
+
+泛型约束示例：`struct Holder<T: Number>` 要求类型实参 `T` 为对 `Number` 成立 Satisfies 的**结构体**。更多示例见 `eokas.samples.satisfies`。
+
+## 10. 标准库导览
+
+通过 `dependencies` 引用 Library 包后，在源码中 `import` 对应模块。以下为仓库内主要包（版本以各包 `eokas.pkg` 为准）。
+
+### 10.1 `eokas.io`
+
+| 模块 | 用途 |
+| ---- | ---- |
+| `eokas.io.console` | `write`、`writeLine`、`readLine`、`readKey` |
+| `eokas.io.streams` | 契约 `Stream`、`SeekOrigin`、`streamReadFrom` 等 |
+| `eokas.io.files` | `FileStream` 及文件读写 |
+| `eokas.io.process` | 进程相关 API |
+
+控制台示例：
+
+```eokas
+module app.hello {
+    import eokas.io.console;
+
+    func main(val args: Array<String>) -> I32 {
+        writeLine("Hello, Eokas");
+        return 0;
+    }
+};
+```
+
+流契约使多种后端（文件、内存绑定等）共享同一套 `open` / `read` / `write` 表面；`FileStream` 实现 `Stream`。
+
+### 10.2 `eokas.math`
+
+| 模块 | 用途 |
+| ---- | ---- |
+| `eokas.math` | 标量 `sin`/`cos`/`sqrt`、`lerp`、`clamp`、`PI` 等常量 |
+| `eokas.math.vector` | `Vector2`、`Vector3`、`Vector4` |
+| `eokas.math.matrix` | 矩阵类型与运算 |
+| `eokas.math.quat` | 四元数 |
+| `eokas.math.geometry` | 几何工具 |
+
+默认导入 `eokas.math` 后可直接调用 `sqrt`、`min` 等；向量类型在 `eokas.math.vector` 中 `export`。
+
+### 10.3 `eokas.base`
+
+| 模块 | 用途 |
+| ---- | ---- |
+| `eokas.base.time` | 时间点、时间戳、格式化字符串 |
+| `eokas.base.color` | 颜色表示与转换 |
+| `eokas.base.json` | JSON 相关 |
+| `eokas.base.os` | 操作系统接口封装 |
+| `eokas.base.hom` | HOM 相关数据结构 |
+
+### 10.4 `eokas.kernel`
+
+- `import eokas.kernel;` 后使用 `make<T>`、`drop<T>` 管理 `Heap<T>`。
+- 运算符与转换契约（`Add`、`ToString` 等）由内核注入，见语言规范「标准库模块 `eokas.kernel`」。
+
+### 10.5 `eokas.test`
+
+单元测试（非 `eokas test` CLI 扫描；由你的 `main` 或测试可执行体调用）：
+
+```eokas
+module my.tests {
+    import eokas.test;
+    import eokas.base.time;
+
+    func main(val args: Array<String>) -> I32 {
+        return suite(args, func() -> void {
+            describe("time", func() -> void {
+                test("epoch", func() -> void {
+                    expect(1 + 1).toBe(2);
+                    assert(true, "must hold");
+                });
+            });
+        });
+    }
+};
+```
+
+- `suite` 返回进程退出码：全部通过 `0`，有失败 `1`，过滤无匹配 `2`。
+- `expect` / `assert` 失败时**不抛异常**；若须中止当前 `test`，使用 `if (!assert(cond, "msg")) { return; }`。
+- `expect` / `assert` / `fail` / `skip` 仅在 `test { }` 体内使用。
+
+完整样例：`eokas.samples.test`。
+
+### 10.6 `eokas.lang`
+
+编译器前端相关（词法、语法、语义、C++ 代码生成）的 Eokas 实现，面向工具与编译器开发，一般应用可忽略。
+
+## 11. C / C++ 互操作入门
+
+在 `eokas.pkg` 中声明 `native.modules` 将头文件绑定到 `ModulePath`，即可在 Eokas 中 `import`：
+
+```eokas
+module eokas.samples.demo_c {
+    import stdio;
+
+    export func runDemoC() -> I32 {
+        printf("Hello, Eokas C interop.\n");
+        return 0;
+    }
+};
+```
+
+（`stdio` 模块由 `eokas.samples` 包的 `native.modules` 登记。）
+
+要点：
+
+- 互操作方向为 **Eokas 调用 native**；公开 API 应使用 `stdint` 定宽类型与 `extern "C"`（若需 C ABI）。
+- `const char*` / `std::string` 等映射为 Eokas `String`；指针映射为 `Ref<T>`。
+- 类型布局与 C 导入的 `struct` 一致；不要假设 Eokas 用户 `struct` 与 C 自动互通。
+
+混合包可同时含 `eokas` 与 `native` 段，见 `eokas.samples` 的 `eokas.pkg`。
+
+## 12. 元数据与注解（可选）
+
+用 `meta` 定义注解字段，用 `@MetaName(...)` 标注 `struct`、字段或实例方法（支持范围以语言规范为准）：
+
+```eokas
+meta VersionInfo {
+    var major: I32 = 0;
+    var minor: I32 = 0;
+}
+
+@VersionInfo(major=1, minor=0)
+struct ApiPoint {
+    var x: I32 = 0;
+}
+```
+
+运行期反射通过 `eokas.reflect`（须显式 `import`）查询已链接模块的反射数据。
+
+## 13. 推荐学习路径
+
+1. 阅读本指南第 2–4 节，在本地对 `eokas.samples` 执行 `eokas build` / `eokas run`。
+2. 对照 [eokas-lang-spec.md](./eokas-lang-spec.md) 查阅不熟悉的语法。
+3. 编写自己的小模块：先 `console` 输出，再接入 `eokas.math` 或 `eokas.io.files`。
+4. 需要共享可调用能力时，用 `schema` + `struct` 遵循，参考 `eokas.samples.satisfies`。
+5. 需要链接既有 C/C++ 库时，为依赖包配置 `native.modules`，参考 `eokas.samples` 的 `demo_c` / `demo_cpp`。
+
+## 14. 故障排查简表
+
+| 现象 | 常见原因 |
+| ---- | -------- |
+| `if (n)` 编译失败 | 条件不是 `Bool`；改为 `if (n != 0)` 或对可转换类型使用比较 |
+| 模块未找到 | `import` 的 `ModulePath` 不在依赖包的 `eokas.modules` / `native.modules` 中 |
+| `eokas.modules` 校验失败 | 清单登记的模块与 `Source` 中 `module` 声明不一致 |
+| 多个 `main` | 可执行包只能有一个标准签名 `func main(val args: Array<String>) -> I32` |
+| `Heap` 相关错误 | 未 `import eokas.kernel`、未 `drop`、或对 `Heap` 使用 `[]` |
+| 契约方法不匹配 | 实例方法签名必须与 `schema` 声明**逐字相同**（参数类型为契约名本身） |
+
+---
+
+**文档版本**：与仓库内 `eokas@01` 工具链及 `eokas-lang-spec.md` 同步维护。提交语言或标准库变更时，请同时更新本指南相应章节。
