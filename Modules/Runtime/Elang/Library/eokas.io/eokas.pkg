@@ -4,6 +4,7 @@
   "description": "Streams, files, process and console",
   "eokas": {
     "engine": "eokas@01",
+    "source": "./Source/",
     "modules": ["eokas.io.streams", "eokas.io.files", "eokas.io.process", "eokas.io.console"]
   },
   "native": {

@@ -4,6 +4,7 @@
   "description": "Eokas language compiler",
   "native": {
     "engine": "cxx@17",
+    "source": "./Native/",
     "modules": {}
   },
   "dependencies": {

@@ -1797,7 +1797,7 @@ export func skip(val msg: String) -> void;
 
 ### 概述与范围
 
-- **含 `native` 的包**：`eokas.pkg` 含顶层对象 **`native`**；`Native/` 容纳头文件与源文件（`.h`、`.hpp`、`.hh`、`.hxx`、`.c`、`.cpp`、`.cc`、`.cxx`），平台本地源位于 `Native/{Platform}/`，`Binary/<profile>/` 容纳编译与链接产物（见「工具链」之「包布局」）。C 源与 C ABI 均置于 `Native/` 内。
+- **含 `native` 的包**：`eokas.pkg` 含顶层对象 **`native`**；**`native.source`**（默认 `./Native/`）容纳头文件与源文件（`.h`、`.hpp`、`.hh`、`.hxx`、`.c`、`.cpp`、`.cc`、`.cxx`），平台本地源位于 `{native.source}/{Platform}/`，`Binary/<profile>/` 容纳编译与链接产物（见「工具链」之「包布局」）。C 源与 C ABI 均置于 native 源目录内。
 - **含 `eokas` 的包**：`eokas.pkg` 含顶层对象 **`eokas`**；互操作消费方**必须**含 `eokas`。同一包根可同时含 `eokas` 与 `native`（**混合包**）。
 - **单向**：Eokas 源码可 `import` `native.modules` 提供的 `ModulePath` 并调用其中的函数、使用映射后的类型；反向调用（C / C++ 调 Eokas）**不在本版**规定。
 - **本版符号表面**：native 模块对 Eokas 公开的互操作项见「头文件符号导出」；类、模板、函数重载、命名空间限定名、引用 `T&` 等 C++ 特有构造**不**作为模块导出项。**例外**：头文件类型位置上的 `const char*`、`std::string`、`const std::string`、`const std::string&`（及等价写法 `char const*`、`std::string const&`）按「类型映射」变为 Eokas **`String`**，不把 `std::string` 或引用类型引进语言类型系统。需要 **C ABI** 的声明须在头文件中写 **`extern "C"`**；未写时按目标平台 **C++ ABI** 链接。
@@ -1808,8 +1808,8 @@ export func skip(val msg: String) -> void;
 
 | 清单 | 包种类 | 说明 |
 | ---- | ------ | ---- |
-| 仅 **`eokas`** | 纯 Eokas 包 | `eokas.engine` 本版实现 **`eokas@01`**（另允许写出 `eokas@02` / `eokas@03` 但工具链须报不支持）；`Source/` 容纳 `.eokas` |
-| 仅 **`native`** | 纯 native 包 | `native.engine` 为 **`cxx@11`** / **`cxx@14`** / **`cxx@17`** / **`cxx@20`** / **`cxx@23`**；工具链**必须**按对应 ISO C++ 标准编译本包 `Native/` 下源文件（排除非当前平台的 `Native/{Platform}/`）并解析互操作头文件 |
+| 仅 **`eokas`** | 纯 Eokas 包 | `eokas.engine` 本版实现 **`eokas@01`**（另允许写出 `eokas@02` / `eokas@03` 但工具链须报不支持）；**`eokas.source`**（默认 `./Source/`）容纳 `.eokas` |
+| 仅 **`native`** | 纯 native 包 | `native.engine` 为 **`cxx@11`** / **`cxx@14`** / **`cxx@17`** / **`cxx@20`** / **`cxx@23`**；工具链**必须**按对应 ISO C++ 标准编译本包 **`native.source`** 下源文件（排除非当前平台的 `{native.source}/{Platform}/`）并解析互操作头文件 |
 | **`eokas` + `native`** | 混合包 | 同时适用上两行；本包 Eokas 源可直接 `import` 本包 `native.modules` |
 | 都缺 | 非法 | 包校验错误 |
 
@@ -1823,11 +1823,11 @@ native 逻辑模块**无** Eokas 源码级 `module { }` 块；由 `native.module
 
 | 规则 | 内容 |
 | ---- | ---- |
-| 字段 | 含 `native` 的包**必须**含 **`native.modules`** 对象（可为空对象）：键为 `ModulePath`，值为相对 **`Native/`** 的主头文件路径 |
+| 字段 | 含 `native` 的包**必须**含 **`native.modules`** 对象（可为空对象）：键为 `ModulePath`，值为相对 **`native.source`** 的主头文件路径 |
 | 路径 | **不得**写成包根相对路径，**不得**以 `Source/` 或 `Native/` 开头，**不得**含 `..` 或绝对路径 |
 | 空对象 | `{}` 表示本包不向 Eokas 提供可 `import` 的 native 模块（纯原生库或可执行包） |
 | 纯 Eokas 包 | **不得**出现 `native` |
-| 校验 | **不得**按 `Native/` 内文件路径或目录结构推断 `ModulePath` |
+| 校验 | **不得**按 native 源目录内文件路径或目录结构推断 `ModulePath` |
 
 示例：
 
@@ -1837,6 +1837,7 @@ native 逻辑模块**无** Eokas 源码级 `module { }` 块；由 `native.module
   "version": "0.1.0",
   "native": {
     "engine": "cxx@17",
+    "source": "./Native/",
     "modules": { "my.cxx.lib": "my.cxx.lib.hpp" }
   },
   "target": { "kind": "static" }
@@ -1847,7 +1848,7 @@ native 逻辑模块**无** Eokas 源码级 `module { }` 块；由 `native.module
 
 `import TargetModulePath;` 与 `import Alias = TargetModulePath;` 的语义与「模块」之「导入」**相同**。
 
-- 提供方为某包的 **`native.modules`** 键时，工具链**必须**加载 `Native/` 下对应主头文件，按本节规则生成该模块**对外可见**的符号表面（等效于已通过 `export` 注册的 Eokas 顶层项）。
+- 提供方为某包的 **`native.modules`** 键时，工具链**必须**加载该包 **`native.source`** 下对应主头文件，按本节规则生成该模块**对外可见**的符号表面（等效于已通过 `export` 注册的 Eokas 顶层项）。
 - native 提供方**无** `.eokas` 中的 `module` 声明；调用方**不得**因包种类改变 `import` 语句形式。
 - 由头文件绑定导入的顶层 **`func`** 为**无函数体**的函数声明，**仅**用于互操作；在 Eokas 源码包内 **`export func` 仍必须含函数体**（见「模块」之「导出」），本条**不**放宽该规则。
 
@@ -1998,7 +1999,7 @@ module app.main {
 
 **包产物**指链接生成的库或可执行文件（语义上对应 Rust Cargo 的 crate 产物），输出目录见「工具链」之「构建」之「构建配置」；包产物种类由 **`target.kind`** 决定，**不**替代 `ModulePath`。一个包可同时提供多个逻辑模块，但产出**恰好一个**库或可执行文件。
 
-本章约定的工作流与字段划分对齐 **Rust Cargo**：清单、锁文件、依赖解析、工作区与 CLI 子命令在 Eokas 中有具名对应物，但源码目录固定为 `Source/`（Eokas）与 `Native/`（C/C++）、产物根目录为 `Binary/`（**不**采用 Cargo 的 `src/` / `target/` 目录名）。下文分 **包管理**、**构建**、**运行** 三节：包管理定义清单、依赖与发布；构建规定编译、链接与产物目录；运行规定可执行入口与进程启动。
+本章约定的工作流与字段划分对齐 **Rust Cargo**：清单、锁文件、依赖解析、工作区与 CLI 子命令在 Eokas 中有具名对应物，但 Eokas / native 源码目录默认分别为 **`./Source/`**、**`./Native/`**（可由清单中 **`eokas.source`** / **`native.source`** 覆盖）、产物根目录为 `Binary/`（**不**采用 Cargo 的 `src/` / `target/` 目录名）。下文分 **包管理**、**构建**、**运行** 三节：包管理定义清单、依赖与发布；构建规定编译、链接与产物目录；运行规定可执行入口与进程启动。
 
 ### 包管理
 
@@ -2019,28 +2020,28 @@ module app.main {
 
 | 路径 / 文件 | 说明 |
 | ----------- | ---- |
-| `Source/` | 含 **`eokas`** 的包：全部 `.eokas` 源码。纯 native 包可无此目录 |
-| `Native/` | 含 **`native`** 的包：C/C++ 头文件与 `.c` / `.cpp` / `.cc` / `.cxx` 源文件（见「C 语言互操作」）。纯 Eokas 包可无此目录 |
-| `Native/{Platform}` | 平台本地源；`Platform` 仅 **`Windows`** / **`macOS`** / **`Linux`** / **`iOS`** / **`Android`**（大小写固定）。工具链编译 `Native/` 下公共源，并仅收集当前宿主对应的平台子目录 |
+| `{eokas.source}` | 含 **`eokas`** 的包：全部 `.eokas` 源码（见「`eokas` 对象」之 **`source`**，默认 **`./Source/`**）。纯 native 包可无此目录 |
+| `{native.source}` | 含 **`native`** 的包：C/C++ 头文件与 `.c` / `.cpp` / `.cc` / `.cxx` 源文件（见「C 语言互操作」；默认 **`./Native/`**）。纯 Eokas 包可无此目录 |
+| `{native.source}/{Platform}` | 平台本地源；`Platform` 仅 **`Windows`** / **`macOS`** / **`Linux`** / **`iOS`** / **`Android`**（大小写固定）。工具链编译 native 源目录下公共源，并仅收集当前宿主对应的平台子目录 |
 | `Binary/` | 构建产物根目录；具体产物位于 `Binary/<profile>/`（见「工具链」之「构建」之「构建配置」）；含 native 源文件的包须含与 `target.kind` 对应的静态库、动态库或可执行文件；头文件包不要求写出库文件 |
-| `Tests/` | 可选；与 `Source/` 并列的集成测试源码（`.eokas`）；**不得**替代 `Source/` 存放主工程源码 |
+| `Tests/` | 可选；与 Eokas 源目录并列的集成测试源码（`.eokas`）；**不得**替代 **`eokas.source`** 存放主工程源码 |
 | `eokas.pkg` | 包描述文件，语法为 **JSON**，键名采用 **camelCase** |
 | `eokas.lock` | 可选；依赖解析的精确锁定文件（见「工具链」之「包管理」之「锁文件」） |
 
-`eokas.pkg`**必须**位于包根目录，**不得**置于 `Source/`、`Native/`、`Binary/` 或 `Tests/` 内。工作区根的 `eokas.lock` 位于该根目录，为工作区内解析的统一锁文件（见「工具链」之「包管理」之「工作区」）。
+`eokas.pkg`**必须**位于包根目录，**不得**置于本包配置的 **`eokas.source`** / **`native.source`**、`Binary/` 或 `Tests/` 内（未写出 `source` 时默认分别为 `./Source/`、`./Native/`）。工作区根的 `eokas.lock` 位于该根目录，为工作区内解析的统一锁文件（见「工具链」之「包管理」之「工作区」）。
 
 ##### 源文件与 native 主头文件命名（工具链）
 
-除下列规则外，工具链**不得**根据 `Source/` 或 `Native/` 内路径推断 `ModulePath`（与「模块」一致）。**一份** `.eokas` 文件**可**含多个 `module` 块；**同一** `ModulePath` **可**分布在多份 `.eokas` 的多个 `module` 块中（编译器合并，见「模块」）；文件名与其中任一 `module` 名**无**绑定关系。
+除下列规则外，工具链**不得**根据 **`eokas.source`** 或 **`native.source`** 内路径推断 `ModulePath`（与「模块」一致）。**一份** `.eokas` 文件**可**含多个 `module` 块；**同一** `ModulePath` **可**分布在多份 `.eokas` 的多个 `module` 块中（编译器合并，见「模块」）；文件名与其中任一 `module` 名**无**绑定关系。
 
 | 位置 | 规则 |
 | ---- | ---- |
-| `Source/` 布局 | **扁平**：**不得**在 `Source/` 下创建子目录；目录内**仅**允许扩展名为 `.eokas` 的文件 |
+| Eokas 源目录布局 | **扁平**：**不得**在 **`eokas.source`** 下创建子目录；目录内**仅**允许扩展名为 `.eokas` 的文件 |
 | Eokas 源文件名 | 去掉 `.eokas` 后的基名**须**为合法 `ModulePath` 字符串（`Identifier ('.' Identifier)*`），用作工程内源文件的命名约定，**不**表示该文件只含该模块 |
-| `eokas.modules` 校验 | 扫描 `Source/` 内全部 `module` 声明得到的 `ModulePath` **集合**须与 `eokas.modules` **完全相同**（与是否一文件一模块无关） |
-| `native.modules` 主头文件 | 值为相对 `Native/` 的**单层**文件名（**不得**含 `/`）；去掉扩展名后的基名**必须**与对应键 `ModulePath` **完全相同**；扩展名**须**为 `.h`、`.hpp`、`.hh`、`.hxx` 之一 |
+| `eokas.modules` 校验 | 扫描 **`eokas.source`** 内全部 `module` 声明得到的 `ModulePath` **集合**须与 `eokas.modules` **完全相同**（与是否一文件一模块无关） |
+| `native.modules` 主头文件 | 值为相对 **`native.source`** 的**单层**文件名（**不得**含 `/`）；去掉扩展名后的基名**必须**与对应键 `ModulePath` **完全相同**；扩展名**须**为 `.h`、`.hpp`、`.hh`、`.hxx` 之一 |
 
-示例：`Source/eokas.io.console.eokas` 可只写 `module eokas.io.console { … }`，也可在同包其它文件中继续展开同一模块；`Native/eokas.io.native.hpp` 绑定 `eokas.io.native`；`Native/stdio.h` 绑定 `stdio`。
+示例（默认目录名）：`Source/eokas.io.console.eokas` 可只写 `module eokas.io.console { … }`，也可在同包其它文件中继续展开同一模块；`Native/eokas.io.native.hpp` 绑定 `eokas.io.native`；`Native/stdio.h` 绑定 `stdio`。
 
 #### 包描述文件
 
@@ -2077,9 +2078,10 @@ module app.main {
 | 字段 | 必填 | 说明 |
 | ---- | ---- | ---- |
 | `engine` | 是 | **`eokas@01`** / **`eokas@02`** / **`eokas@03`**（区分大小写）。本版工具链**仅实现** `eokas@01`；其余合法取值须报「不支持该 Eokas 标准」 |
+| `source` | 否 | 相对包根的 Eokas 源码目录，默认 **`"./Source/"`**。**不得**为绝对路径或含 `..` |
 | `modules` | 是 | 本包 `.eokas` 提供的 `ModulePath` 字符串数组 |
 
-工具链扫描 `Source/**/*.eokas` 中每个 `module` 声明得到的 `ModulePath` 集合**必须**与 `eokas.modules` **完全相同**（集合相等，顺序无关）。**不得**在本字段写入反射结构（见「元数据与反射」）。不一致、重复登记或登记不存在的路径均为**包校验错误**。
+工具链扫描 **`eokas.source`** 下全部 `.eokas` 中每个 `module` 声明得到的 `ModulePath` 集合**必须**与 `eokas.modules` **完全相同**（集合相等，顺序无关）。**不得**在本字段写入反射结构（见「元数据与反射」）。不一致、重复登记或登记不存在的路径均为**包校验错误**。
 
 ##### `native` 对象
 
@@ -2088,7 +2090,8 @@ module app.main {
 | 字段 | 必填 | 说明 |
 | ---- | ---- | ---- |
 | `engine` | 是 | **`cxx@11`** / **`cxx@14`** / **`cxx@17`** / **`cxx@20`** / **`cxx@23`**（区分大小写） |
-| `modules` | 是 | `ModulePath` → 相对 `Native/` 的主头文件路径；可为空对象 `{}` |
+| `source` | 否 | 相对包根的 C/C++ 源与头文件目录，默认 **`"./Native/"`**。**不得**为绝对路径或含 `..` |
+| `modules` | 是 | `ModulePath` → 相对 **`native.source`** 的主头文件路径；可为空对象 `{}` |
 
 规则见「C 语言互操作」之「native 模块登记（`native.modules`）」。空 `modules` 表示本包不向 Eokas 提供可 `import` 的逻辑模块。其它含 `native` 的包仍可依赖本包以获取头文件与（非 `executable` 的）链接输入。
 
@@ -2131,7 +2134,7 @@ module app.main {
 与 `kind` 正交的语言规则：
 
 - **含 `eokas`**：对象来自本包 `.eokas`；`executable` 入口为本包唯一标准 `func main`（见「运行」之「入口函数」），不在清单中写出模块名或源文件路径。依赖本包时，使用方按 `eokas.modules` 编译其 `.eokas`（本版**不**链入该包自己的 Eokas 库产物）。若同时含 `native`，使用方**必须**链入本包 native 库产物（头文件包除外）。
-- **含 `native`**：对象来自 `Native/` 下 `.c` / `.cpp` / `.cc` / `.cxx`（排除非当前宿主的 `Native/{Platform}/`），按该包 `native.engine` 对应 ISO C++ 标准编译（`.c` 亦按 C++ 编译）；纯 native 的 `executable` 入口为宿主编译器所接受的原生 C++ `main`。无此类源文件时为**头文件包**：`static` / `dynamic` 的 `eokas build` **必须**成功且**不得**要求写出库文件；纯 native 的 `executable` **必须**报错。依赖本包时，链入其 native 库产物（头文件包除外）。
+- **含 `native`**：对象来自 **`native.source`** 下 `.c` / `.cpp` / `.cc` / `.cxx`（排除非当前宿主的 `{native.source}/{Platform}/`），按该包 `native.engine` 对应 ISO C++ 标准编译（`.c` 亦按 C++ 编译）；纯 native 的 `executable` 入口为宿主编译器所接受的原生 C++ `main`。无此类源文件时为**头文件包**：`static` / `dynamic` 的 `eokas build` **必须**成功且**不得**要求写出库文件；纯 native 的 `executable` **必须**报错。依赖本包时，链入其 native 库产物（头文件包除外）。
 
 ##### `profile` 对象
 
@@ -2177,14 +2180,14 @@ module app.main {
 
 **本地缓存**（用户主目录下由实现规定的根，如 `.eokas/registry/`、`.eokas/git/`）存放自注册表下载或自 Git 检出的包内容。解析 `eokas.lock` 后，工具链在缓存与路径依赖中定位各依赖包的包根及其 `eokas.pkg`，供模块查找与编译。
 
-`eokas publish` 将当前包版本（须与顶层 `version` 一致且未占用）上传至注册表，并校验：含 `eokas` 时 `eokas.modules` 与 `Source/**/*.eokas` 扫描一致；含 `native` 时 `native.modules` 所列头文件及对应源文件可构建。
+`eokas publish` 将当前包版本（须与顶层 `version` 一致且未占用）上传至注册表，并校验：含 `eokas` 时 `eokas.modules` 与 **`eokas.source`** 扫描一致；含 `native` 时 `native.modules` 所列头文件及对应源文件可构建。
 
 #### 依赖解析与模块查找
 
 1. 读取当前包（及工作区上下文）的 `eokas.pkg` 与 `eokas.lock`（若存在）。
 2. 合并 `dependencies`（及当前命令所需的 `devDependencies` / `buildDependencies`）得到依赖图，按 SemVer 与锁文件解析为具体包版本；校验各包 `eokas.engine` / `native.engine` 为允许取值，且与本节角色一致（见「C 语言互操作」）。
 3. 对每个待编译包，加载其 `eokas.modules` 与 `native.modules`（若有）。
-4. 编译期解析 `import` / `export` 中的 `TargetModulePath` 时，在**当前包**与**已解析依赖包**的 `eokas.modules` ∪ `native.modules` 键并集中查找提供方。提供方为 `eokas.modules` 时，加载对应 `.eokas` 中的 `module` 定义；提供方为 `native.modules` 时，加载主头文件并按「C 语言互操作」生成符号表面。**不得**按 `Source/` 或 `Native/` 内文件路径或目录结构推断 `ModulePath`。**不得**用依赖包名作为 `ModulePath` 前缀。
+4. 编译期解析 `import` / `export` 中的 `TargetModulePath` 时，在**当前包**与**已解析依赖包**的 `eokas.modules` ∪ `native.modules` 键并集中查找提供方。提供方为 `eokas.modules` 时，加载对应 `.eokas` 中的 `module` 定义；提供方为 `native.modules` 时，加载主头文件并按「C 语言互操作」生成符号表面。**不得**按各包 **`eokas.source`** / **`native.source`** 内文件路径或目录结构推断 `ModulePath`。**不得**用依赖包名作为 `ModulePath` 前缀。
 
 #### 功能特性
 
@@ -2204,7 +2207,7 @@ module app.main {
 
 | 命令 | 行为 |
 | ---- | ---- |
-| `eokas new <name>` | 创建包目录、`eokas.pkg`、`Source/` 骨架；默认可执行模板含 `"eokas": { "engine": "eokas@01", "modules": [...] }` 且 `"target": { "kind": "executable" }`，含标准入口函数（见「运行」之「入口函数」）。native 骨架使用同一套 `target.kind` 三值 |
+| `eokas new <name>` | 创建包目录、`eokas.pkg`、默认 **`eokas.source`** 目录骨架；默认可执行模板含 `"eokas": { "engine": "eokas@01", "source": "./Source/", "modules": [...] }` 且 `"target": { "kind": "executable" }`，含标准入口函数（见「运行」之「入口函数」）。native 骨架使用同一套 `target.kind` 三值 |
 | `eokas init` | 在当前目录初始化包根与默认 `eokas.pkg` |
 | `eokas add <dep>[@ver]` | 向 `dependencies` 增加条目并更新 `eokas.lock` |
 | `eokas remove <dep>` | 从清单移除依赖并更新锁文件 |
@@ -2223,6 +2226,7 @@ module app.main {
   "license": "MIT",
   "eokas": {
     "engine": "eokas@01",
+    "source": "./Source/",
     "modules": ["eokas.math", "eokas.math.vec2"]
   },
   "dependencies": {
@@ -2240,6 +2244,7 @@ module app.main {
   "version": "0.1.0",
   "native": {
     "engine": "cxx@17",
+    "source": "./Native/",
     "modules": { "my.cxx.lib": "my.cxx.lib.hpp" }
   },
   "target": { "kind": "static" }
@@ -2254,6 +2259,7 @@ module app.main {
   "version": "0.1.0",
   "native": {
     "engine": "cxx@17",
+    "source": "./Native/",
     "modules": { "my.cxx.dyn": "dyn.hpp" }
   },
   "target": { "kind": "dynamic" }
@@ -2268,6 +2274,7 @@ module app.main {
   "version": "0.1.0",
   "native": {
     "engine": "cxx@17",
+    "source": "./Native/",
     "modules": {}
   },
   "dependencies": {
@@ -2285,10 +2292,12 @@ module app.main {
   "version": "1.0.0",
   "eokas": {
     "engine": "eokas@01",
+    "source": "./Source/",
     "modules": ["eokas.base.time"]
   },
   "native": {
     "engine": "cxx@17",
+    "source": "./Native/",
     "modules": { "eokas.base.native": "eokas.base.native.hpp" }
   },
   "target": { "kind": "static" }
@@ -2303,6 +2312,7 @@ module app.main {
   "version": "0.1.0",
   "eokas": {
     "engine": "eokas@01",
+    "source": "./Source/",
     "modules": ["app.main", "app.ui"]
   },
   "dependencies": {
@@ -2330,7 +2340,7 @@ module app.main {
 
 `eokas.pkg` 中的 `profile` 对象键名为 `debug`、`release`（可扩展时须在规范后续版本列出）；未在清单中写出 `profile` 时，`eokas build` 默认使用 **`debug`**。`--release` 等价于选用 `release` profile。
 
-`eokas build` 行为概要：解析依赖（见「包管理」之「依赖解析与模块查找」）→ 构建依赖图中含 **`native`** 的库包（各包按其 `target.kind`；头文件包除外）→ 构建当前包（含 `eokas` 则编译 `.eokas`，含 `native` 则编译 `Native/`）并按本包 `target.kind` 链接 → 输出至 `Binary/<profile>/`。依赖规则见「包管理」之「`target` 对象」与本节「包产物」。
+`eokas build` 行为概要：解析依赖（见「包管理」之「依赖解析与模块查找」）→ 构建依赖图中含 **`native`** 的库包（各包按其 `target.kind`；头文件包除外）→ 构建当前包（含 `eokas` 则编译 **`eokas.source`** 下 `.eokas`，含 `native` 则编译 **`native.source`**）并按本包 `target.kind` 链接 → 输出至 `Binary/<profile>/`。依赖规则见「包管理」之「`target` 对象」与本节「包产物」。
 
 #### 包产物
 
@@ -2370,7 +2380,7 @@ module app.main {
 
 #### 入口函数
 
-当 `target.kind` 为 `executable` 且清单含 **`eokas`** 时，**当前包**（`Source/` 内、且 `ModulePath` 属于本包 `eokas.modules` 的逻辑模块）必须定义**恰好一个**入口函数，且签名必须与下列标准定义**字面一致**（不是「相容」）：
+当 `target.kind` 为 `executable` 且清单含 **`eokas`** 时，**当前包**（**`eokas.source`** 内、且 `ModulePath` 属于本包 `eokas.modules` 的逻辑模块）必须定义**恰好一个**入口函数，且签名必须与下列标准定义**字面一致**（不是「相容」）：
 
 ```eokas
 func main(val args: Array<String>) -> I32 {

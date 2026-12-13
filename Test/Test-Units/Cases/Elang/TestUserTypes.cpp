@@ -1,5 +1,5 @@
 #include "ElangTestUtil.h"
-#include "Elang/Source/sema/SemaTypeBuiltin.h"
+#include "Elang/Native/sema/SemaTypeBuiltin.h"
 
 using namespace eokas;
 using namespace eokas::elang_test;

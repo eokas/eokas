@@ -1,14 +1,14 @@
 #pragma once
 
 #include "Unit.h"
-#include "Elang/Source/compiler/Parser.h"
-#include "Elang/Source/compiler/Scanner.h"
-#include "Elang/Source/cpp/CppBackend.h"
-#include "Elang/Source/sema/SemaAnalyzer.h"
-#include "Elang/Source/sema/SemaExpr.h"
-#include "Elang/Source/sema/SemaSatisfaction.h"
-#include "Elang/Source/pkg/Package.h"
-#include "Elang/Source/pkg/CxxMapper.h"
+#include "Elang/Native/compiler/Parser.h"
+#include "Elang/Native/compiler/Scanner.h"
+#include "Elang/Native/cpp/CppBackend.h"
+#include "Elang/Native/sema/SemaAnalyzer.h"
+#include "Elang/Native/sema/SemaExpr.h"
+#include "Elang/Native/sema/SemaSatisfaction.h"
+#include "Elang/Native/pkg/Package.h"
+#include "Elang/Native/pkg/CxxMapper.h"
 
 namespace eokas {
 namespace elang_test {

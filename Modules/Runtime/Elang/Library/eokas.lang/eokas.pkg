@@ -4,6 +4,7 @@
   "description": "Eokas language compiler: lexer, parser, AST, semantic analysis and C++ codegen",
   "eokas": {
     "engine": "eokas@01",
+    "source": "./Source/",
     "modules": [
       "eokas.lang.lexer",
       "eokas.lang.parser",

@@ -4,6 +4,7 @@
   "description": "Eokas runtime base library",
   "native": {
     "engine": "cxx@17",
+    "source": "./Native/",
     "modules": {}
   },
   "target": { "name": "Base", "kind": "static" }

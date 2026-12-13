@@ -4,6 +4,7 @@
   "description": "Vectors, matrices, quaternions and geometry",
   "eokas": {
     "engine": "eokas@01",
+    "source": "./Source/",
     "modules": [
       "eokas.math",
       "eokas.math.vector",

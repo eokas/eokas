@@ -4,6 +4,7 @@
   "description": "Language-level unit test engine",
   "eokas": {
     "engine": "eokas@01",
+    "source": "./Source/",
     "modules": ["eokas.test"]
   },
   "dependencies": {

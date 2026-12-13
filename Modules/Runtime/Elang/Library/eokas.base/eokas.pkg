@@ -4,6 +4,7 @@
   "description": "Time, color, pixels, HOM, JSON and OS",
   "eokas": {
     "engine": "eokas@01",
+    "source": "./Source/",
     "modules": [
       "eokas.base.time",
       "eokas.base.color",
@@ -14,6 +15,7 @@
   },
   "native": {
     "engine": "cxx@17",
+    "source": "./Native/",
     "modules": {
       "eokas.base.native": "eokas.base.native.hpp"
     }

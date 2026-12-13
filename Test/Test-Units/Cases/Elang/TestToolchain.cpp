@@ -18,6 +18,7 @@ EOKAS_TEST_CASE(specToolchainPackage) {
     EOKAS_EXPECT(pkg.hasEokas());
     EOKAS_EXPECT(!pkg.hasNative());
     EOKAS_EXPECT(pkg.eokas.engine == "eokas@01");
+    EOKAS_EXPECT(pkg.eokas.source == "./Source/");
     EOKAS_EXPECT(pkg.eokas.modules.size() == 1);
     EOKAS_EXPECT(pkg.eokas.modules[0] == "app.main");
     EOKAS_EXPECT(pkg.isExecutable());
@@ -138,6 +139,7 @@ EOKAS_TEST_CASE(specToolchainPackage) {
         "}",
         nativePkg));
     EOKAS_EXPECT(nativePkg.hasNative());
+    EOKAS_EXPECT(nativePkg.native.source == "./Native/");
     EOKAS_EXPECT(!nativePkg.hasEokas());
     EOKAS_EXPECT(nativePkg.cxxYear() == "17");
     EOKAS_EXPECT(nativePkg.native.modules.size() == 1);
@@ -172,7 +174,7 @@ EOKAS_TEST_CASE(specToolchainPackage) {
         "\"native\":{\"engine\":\"cxx@17\",\"modules\":{\"x\":\"Source/x.hpp\"}},"
         "\"target\":{\"kind\":\"static\"}}",
         sourceHeader));
-    EOKAS_EXPECT(sourceHeader.error.contains("Native/"));
+    EOKAS_EXPECT(sourceHeader.error.contains("native source"));
 
     PackageManifest nativePrefixHeader;
     EOKAS_EXPECT(!PackageManifest::loadJson(
@@ -180,7 +182,31 @@ EOKAS_TEST_CASE(specToolchainPackage) {
         "\"native\":{\"engine\":\"cxx@17\",\"modules\":{\"x\":\"Native/x.hpp\"}},"
         "\"target\":{\"kind\":\"static\"}}",
         nativePrefixHeader));
-    EOKAS_EXPECT(nativePrefixHeader.error.contains("Native/"));
+    EOKAS_EXPECT(nativePrefixHeader.error.contains("native source"));
+
+    PackageManifest badEokasSource;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{\"name\":\"x\",\"version\":\"0.1.0\","
+        "\"eokas\":{\"engine\":\"eokas@01\",\"source\":\"/abs\",\"modules\":[\"app.main\"]},"
+        "\"target\":{\"kind\":\"executable\"}}",
+        badEokasSource));
+    EOKAS_EXPECT(badEokasSource.error.contains("eokas.source"));
+
+    PackageManifest customEokasSource;
+    EOKAS_EXPECT(PackageManifest::loadJson(
+        "{\"name\":\"x\",\"version\":\"0.1.0\","
+        "\"eokas\":{\"engine\":\"eokas@01\",\"source\":\"./Lang/\",\"modules\":[\"app.main\"]},"
+        "\"target\":{\"kind\":\"executable\"}}",
+        customEokasSource));
+    EOKAS_EXPECT(customEokasSource.eokas.source == "./Lang/");
+
+    PackageManifest badNativeSource;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{\"name\":\"x\",\"version\":\"0.1.0\","
+        "\"native\":{\"engine\":\"cxx@17\",\"source\":\"../out\",\"modules\":{}},"
+        "\"target\":{\"kind\":\"static\"}}",
+        badNativeSource));
+    EOKAS_EXPECT(badNativeSource.error.contains("native.source"));
 
     PackageManifest nativeHeaderBasename;
     EOKAS_EXPECT(!PackageManifest::loadJson(
@@ -242,6 +268,27 @@ EOKAS_TEST_CASE(specToolchainPackage) {
         "\"target\":{\"kind\":\"static\"}}",
         badNativeKey));
     EOKAS_EXPECT(badNativeKey.error.contains("ModulePath"));
+
+    PackageManifest devDeps;
+    EOKAS_EXPECT(PackageManifest::loadJson(
+        "{\"name\":\"x\",\"version\":\"0.1.0\","
+        "\"eokas\":{\"engine\":\"eokas@01\",\"modules\":[\"app.main\"]},"
+        "\"devDependencies\":{\"eokas.test\":{\"path\":\"../eokas.test\"}},"
+        "\"target\":{\"kind\":\"executable\"}}",
+        devDeps));
+    EOKAS_EXPECT(devDeps.devDependencies.size() == 1);
+    EOKAS_EXPECT(devDeps.devDependencies[0].name == "eokas.test");
+    EOKAS_EXPECT(devDeps.devDependencies[0].path == "../eokas.test");
+    EOKAS_EXPECT(devDeps.dependencies.empty());
+
+    PackageManifest devVersion;
+    EOKAS_EXPECT(!PackageManifest::loadJson(
+        "{\"name\":\"x\",\"version\":\"0.1.0\","
+        "\"eokas\":{\"engine\":\"eokas@01\",\"modules\":[\"app.main\"]},"
+        "\"devDependencies\":{\"eokas.test\":\"^1.0.0\"},"
+        "\"target\":{\"kind\":\"executable\"}}",
+        devVersion));
+    EOKAS_EXPECT(devVersion.error.contains("version constraint"));
 
     PackageLock lock;
     EOKAS_EXPECT(PackageLock::loadJson(

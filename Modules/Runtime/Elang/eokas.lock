@@ -1,0 +1,10 @@
+{
+  "lockVersion": 1,
+  "packages": [
+    {
+      "name": "eokas.base",
+      "version": "1.0.0",
+      "source": { "path": "../Base" }
+    }
+  ]
+}

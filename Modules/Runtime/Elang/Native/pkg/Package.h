@@ -32,6 +32,7 @@ namespace eokas
     {
         bool present = false;
         String engine = "";
+        String source = "./Source/";
         std::vector<String> modules = {};
     };
 
@@ -39,6 +40,7 @@ namespace eokas
     {
         bool present = false;
         String engine = "";
+        String source = "./Native/";
         std::map<String, String> modules = {};
     };
 
@@ -50,6 +52,7 @@ namespace eokas
         PackageEokasSection eokas;
         PackageNativeSection native;
         std::vector<PackageDep> dependencies = {};
+        std::vector<PackageDep> devDependencies = {};
         PackageTarget target;
         String error = "";
 
@@ -66,6 +69,8 @@ namespace eokas
             return target.kind == PackageTargetKind::Static || target.kind == PackageTargetKind::Dynamic;
         }
         String artifactName() const;
+        String eokasSourceRoot(const String& pkgRoot) const;
+        String nativeSourceRoot(const String& pkgRoot) const;
         String nativeHeaderPath(const String& pkgRoot, const String& header) const;
     };
 

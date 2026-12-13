@@ -118,6 +118,55 @@ namespace eokas
             return true;
         }
 
+        bool isPackageRelativeDir(const String& path)
+        {
+            String n = normalizeSlashes(path);
+            if (n.isEmpty())
+                return false;
+            if (n.startsWith("/") || n.startsWith("\\"))
+                return false;
+            if (n.contains(".."))
+                return false;
+            if (n.length() >= 2 && n.at(1) == ':')
+                return false;
+            return true;
+        }
+
+        String packageRelativeToFsPath(const String& rel)
+        {
+            String n = normalizeSlashes(rel);
+            while (n.startsWith("./"))
+                n = n.substr(2);
+            while (n.endsWith("/") && n.length() > 1)
+                n = n.substr(0, n.length() - 1);
+            return n;
+        }
+
+        bool parseOptionalSourceDir(
+            const HomNode& obj,
+            const char* field,
+            String& dest,
+            PackageManifest& out)
+        {
+            HomNode node = obj.get("source");
+            if (node.isNull())
+                return true;
+            if (!readNonemptyString(node, dest))
+            {
+                return fail(out, String::format(
+                    "eokas.pkg field '%s' must be a non-empty string.",
+                    field).cstr());
+            }
+            dest = normalizeSlashes(dest);
+            if (!isPackageRelativeDir(dest))
+            {
+                return fail(out, String::format(
+                    "eokas.pkg field '%s' must be a path relative to the package root.",
+                    field).cstr());
+            }
+            return true;
+        }
+
         bool isNativeHeaderRelative(const String& path)
         {
             String n = normalizeSlashes(path);
@@ -193,7 +242,10 @@ namespace eokas
                 return true;
 
             out.eokas.present = true;
+            out.eokas.source = "./Source/";
             HomNode obj = node;
+            if (!parseOptionalSourceDir(obj, "eokas.source", out.eokas.source, out))
+                return false;
             if (!readNonemptyString(obj.get("engine"), out.eokas.engine))
                 return fail(out, "eokas.pkg field 'eokas.engine' must be a non-empty string.");
             if (!isAllowedEokasEngine(out.eokas.engine))
@@ -236,13 +288,13 @@ namespace eokas
                 if (!isNativeHeaderRelative(header))
                 {
                     return fail(out, String::format(
-                        "eokas.pkg native.modules['%s'] must be a path relative to Native/.",
+                        "eokas.pkg native.modules['%s'] must be a path relative to the native source directory.",
                         key.cstr()));
                 }
                 if (!isCanonicalNativeHeaderPath(key, header))
                 {
                     return fail(out, String::format(
-                        "eokas.pkg native.modules['%s'] must map to Native/%s.h or .hpp/.hh/.hxx.",
+                        "eokas.pkg native.modules['%s'] must map to %s.h or .hpp/.hh/.hxx in the native source directory.",
                         key.cstr(), key.cstr()));
                 }
                 if (out.native.modules.find(key) != out.native.modules.end())
@@ -265,7 +317,10 @@ namespace eokas
                 return true;
 
             out.native.present = true;
+            out.native.source = "./Native/";
             HomNode obj = node;
+            if (!parseOptionalSourceDir(obj, "native.source", out.native.source, out))
+                return false;
             if (!readNonemptyString(obj.get("engine"), out.native.engine))
                 return fail(out, "eokas.pkg field 'native.engine' must be a non-empty string.");
             if (!isAllowedCxxEngine(out.native.engine))
@@ -276,17 +331,24 @@ namespace eokas
             return parseNativeModules(obj.get("modules"), out);
         }
 
-        bool parseDependencies(const HomNode& node, PackageManifest& out)
+        bool parseDependencyField(
+            const HomNode& node,
+            PackageManifest& out,
+            const char* field,
+            std::vector<PackageDep>& dest)
         {
             bool present = false;
-            if (!optionalObject(node, out, "eokas.pkg field 'dependencies' must be an object.", present))
+            String typeError = String::format("eokas.pkg field '%s' must be an object.", field);
+            if (!optionalObject(node, out, typeError.cstr(), present))
                 return false;
             if (!present)
                 return true;
 
+            String emptyError = String::format(
+                "eokas.pkg field '%s' must not contain empty package names.", field);
             return eachKv(node, [&](const String& key, const HomNode& val) {
                 if (key.isEmpty())
-                    return fail(out, "eokas.pkg field 'dependencies' must not contain empty package names.");
+                    return fail(out, emptyError);
                 if (val.isString())
                 {
                     return fail(out, String::format(
@@ -305,7 +367,7 @@ namespace eokas
                 PackageDep dep;
                 dep.name = key;
                 dep.path = path;
-                out.dependencies.push_back(dep);
+                dest.push_back(dep);
                 return true;
             });
         }
@@ -393,7 +455,9 @@ namespace eokas
         if (!out.hasEokas() && !out.hasNative())
             return fail(out, "eokas.pkg must contain 'eokas' and/or 'native'.");
 
-        if (!parseDependencies(root.get("dependencies"), out))
+        if (!parseDependencyField(root.get("dependencies"), out, "dependencies", out.dependencies))
+            return false;
+        if (!parseDependencyField(root.get("devDependencies"), out, "devDependencies", out.devDependencies))
             return false;
         return parseTarget(root.get("target"), out);
     }
@@ -417,9 +481,21 @@ namespace eokas
         return target.name.isEmpty() ? name : target.name;
     }
 
+    String PackageManifest::eokasSourceRoot(const String& pkgRoot) const
+    {
+        String rel = hasEokas() ? eokas.source : String("./Source/");
+        return File::combinePath(pkgRoot, packageRelativeToFsPath(rel));
+    }
+
+    String PackageManifest::nativeSourceRoot(const String& pkgRoot) const
+    {
+        String rel = hasNative() ? native.source : String("./Native/");
+        return File::combinePath(pkgRoot, packageRelativeToFsPath(rel));
+    }
+
     String PackageManifest::nativeHeaderPath(const String& pkgRoot, const String& header) const
     {
-        return File::combinePath(File::combinePath(pkgRoot, "Native"), header);
+        return File::combinePath(nativeSourceRoot(pkgRoot), header);
     }
 
     bool PackageLock::loadFile(const String& path, PackageLock& out)

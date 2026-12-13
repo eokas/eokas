@@ -7,7 +7,7 @@ message("EOKAS_TARGET_DIR = ${EOKAS_TARGET_DIR}")
 
 set(EOKAS_HEADER_DIRS
         "${EOKAS_RUNTIME_DIR}"
-        "${EOKAS_TARGET_DIR}/Source"
+        "${EOKAS_TARGET_DIR}/Native"
 )
 
 set(EOKAS_LIBRARY_DIRS
@@ -16,10 +16,10 @@ set(EOKAS_LIBRARY_DIRS
 
 
 file(GLOB_RECURSE EOKAS_HEADER_FILES
-        "${EOKAS_TARGET_DIR}/Source/*.h"
+        "${EOKAS_TARGET_DIR}/Native/*.h"
 )
 file(GLOB_RECURSE EOKAS_SOURCE_FILES
-        "${EOKAS_TARGET_DIR}/Source/*.cpp"
+        "${EOKAS_TARGET_DIR}/Native/*.cpp"
 )
 
 set(EOKAS_LIBRARY_FILES
@@ -33,7 +33,7 @@ message("EOKAS_SOURCE_FILES = ${EOKAS_SOURCE_FILES}")
 message("EOKAS_LIBRARY_FILES = ${EOKAS_LIBRARY_FILES}")
 
 add_library(${EOKAS_TARGET_NAME} STATIC ${EOKAS_HEADER_FILES} ${EOKAS_SOURCE_FILES})
-target_include_directories(${EOKAS_TARGET_NAME} PUBLIC "${EOKAS_TARGET_DIR}/Source")
+target_include_directories(${EOKAS_TARGET_NAME} PUBLIC "${EOKAS_TARGET_DIR}/Native")
 target_include_directories(${EOKAS_TARGET_NAME} PRIVATE ${EOKAS_HEADER_DIRS})
 target_link_directories(${EOKAS_TARGET_NAME} PRIVATE ${EOKAS_LIBRARY_DIRS})
 target_link_libraries(${EOKAS_TARGET_NAME} ${EOKAS_LIBRARY_FILES})

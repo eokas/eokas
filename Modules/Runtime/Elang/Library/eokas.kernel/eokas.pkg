@@ -4,6 +4,7 @@
   "description": "Language kernel: operator/conversion schemas; Heap make/drop are compiler exports of this module",
   "eokas": {
     "engine": "eokas@01",
+    "source": "./Source/",
     "modules": ["eokas.kernel"]
   },
   "target": { "kind": "static" }

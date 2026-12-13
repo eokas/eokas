@@ -4,6 +4,7 @@
   "description": "Pure eokas language unit tests (incl. W3School Go serials)",
   "eokas": {
     "engine": "eokas@01",
+    "source": "./Source/",
     "modules": [
       "eokas.utests",
       "eokas.utests.support",

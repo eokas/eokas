@@ -4,6 +4,7 @@
   "description": "Elang language samples",
   "eokas": {
     "engine": "eokas@01",
+    "source": "./Source/",
     "modules": [
       "eokas.samples",
       "eokas.samples.time",
