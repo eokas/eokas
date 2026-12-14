@@ -143,7 +143,7 @@ namespace eokas
         }
 
         bool parseOptionalSourceDir(
-            const HomNode& obj,
+            HomNode& obj,
             const char* field,
             String& dest,
             PackageManifest& out)

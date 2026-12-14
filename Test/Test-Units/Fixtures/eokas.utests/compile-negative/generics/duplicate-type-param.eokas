@@ -1,0 +1,10 @@
+module demo {
+    struct Pair<T, T> {
+        var a: T;
+        var b: T;
+    }
+
+    func f() -> I32 {
+        return 0;
+    }
+};

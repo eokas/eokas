@@ -1,0 +1,9 @@
+module demo {
+    func twice(val x: I32) -> I32 {
+        return x + x;
+    }
+
+    func f() -> I32 {
+        return twice<I32>(1);
+    }
+};

@@ -1,0 +1,13 @@
+module demo {
+    struct Box<T> {
+        var n: I32 = 0;
+        func id<U>(val x: U) -> U {
+            return x;
+        }
+    }
+
+    func f() -> I32 {
+        var b = Box<I32> { n = 0 };
+        return b.id(3);
+    }
+};

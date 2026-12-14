@@ -7,26 +7,28 @@
 using namespace eokas;
 using namespace eokas::elang_test;
 
-static String utestsPackageRoot() {
+// Compiler snippet catalog for eokas.utests-related regressions (spec: package Tests/
+// is only for .eokas integration tests; manifests and nested snippets live in Test-Units).
+static String compileSnippetCatalogRoot() {
     std::vector<String> candidates;
-#ifdef EOKAS_ELANG_LIBRARY_DIR
-    candidates.push_back(
-        File::combinePath(String(EOKAS_ELANG_LIBRARY_DIR), "../Projects/eokas.utests"));
-#endif
     String exeDir = File::basePath(Process::executingPath());
     if (!exeDir.isEmpty()) {
         candidates.push_back(File::combinePath(
-            File::combinePath(File::combinePath(exeDir, "Elang"), "Projects"), "eokas.utests"));
+            File::combinePath(File::combinePath(exeDir, ".."), ".."),
+            "Test/Test-Units/Fixtures/eokas.utests"));
         candidates.push_back(File::combinePath(
-            File::combinePath(
-                File::combinePath(File::combinePath(exeDir, "Modules"), "Runtime"),
-                "Elang"),
-            "Projects/eokas.utests"));
+            File::combinePath(exeDir, "Test-Units"),
+            "Fixtures/eokas.utests"));
     }
+#ifdef EOKAS_ELANG_LIBRARY_DIR
+    candidates.push_back(File::combinePath(
+        File::combinePath(String(EOKAS_ELANG_LIBRARY_DIR), "../../../.."),
+        "Test/Test-Units/Fixtures/eokas.utests"));
+#endif
     for (const String& root : candidates) {
         if (root.isEmpty())
             continue;
-        String manifest = File::combinePath(File::combinePath(root, "Tests"), "cases.negative.json");
+        String manifest = File::combinePath(root, "cases.negative.json");
         if (File::exists(manifest))
             return File::absolutePath(root);
     }
@@ -34,7 +36,7 @@ static String utestsPackageRoot() {
 }
 
 static bool runNegativeCase(
-    const String& utestsRoot,
+    const String& catalogRoot,
     const String& suite,
     const String& name,
     const String& relFile,
@@ -42,7 +44,7 @@ static bool runNegativeCase(
     const String& errorContains)
 {
     String path = File::combinePath(
-        File::combinePath(utestsRoot, "Tests/compile-negative"),
+        File::combinePath(catalogRoot, "compile-negative"),
         relFile);
     String source;
     if (!File::readText(path, source)) {
@@ -85,30 +87,74 @@ static bool runNegativeCase(
     return true;
 }
 
-EOKAS_TEST_CASE(utestsNegativeCatalog) {
-    String utestsRoot = utestsPackageRoot();
-    if (utestsRoot.isEmpty()) {
-        printf("utestsNegativeCatalog: eokas.utests package not found\n");
-        return 1;
+static bool runPositiveCase(
+    const String& catalogRoot,
+    const String& suite,
+    const String& name,
+    const String& relFile,
+    const String& phase,
+    const String& contains)
+{
+    String path = File::combinePath(
+        File::combinePath(catalogRoot, "compile-positive"),
+        relFile);
+    String source;
+    if (!File::readText(path, source)) {
+        printf("  utests/%s/%s ... failed\n", suite.cstr(), name.cstr());
+        printf("    missing snippet: %s\n", path.cstr());
+        return false;
     }
-    String manifestPath = File::combinePath(File::combinePath(utestsRoot, "Tests"), "cases.negative.json");
+
+    if (phase == "codegen") {
+        String out = codegen(source);
+        if (out.isEmpty() || (!contains.isEmpty() && !out.contains(contains))) {
+            printf("  utests/%s/%s ... failed\n", suite.cstr(), name.cstr());
+            if (out.isEmpty()) {
+                printf("    expected codegen, sema or backend failed\n");
+                printf("    %s\n", semaDump(source).cstr());
+            } else {
+                printf("    expected generated source to contain: %s\n", contains.cstr());
+            }
+            return false;
+        }
+        printf("  utests/%s/%s ... ok\n", suite.cstr(), name.cstr());
+        return true;
+    }
+
+    if (!semaOk(source)) {
+        printf("  utests/%s/%s ... failed\n", suite.cstr(), name.cstr());
+        printf("    expected sema success\n");
+        printf("    %s\n", semaDump(source).cstr());
+        return false;
+    }
+    printf("  utests/%s/%s ... ok\n", suite.cstr(), name.cstr());
+    return true;
+}
+
+static int runManifest(
+    const String& catalogRoot,
+    const String& manifestRel,
+    const char* banner,
+    bool positive)
+{
+    String manifestPath = File::combinePath(catalogRoot, manifestRel);
     String jsonText;
     if (!File::readText(manifestPath, jsonText)) {
-        printf("utestsNegativeCatalog: missing %s\n", manifestPath.cstr());
+        printf("%s: missing %s\n", banner, manifestPath.cstr());
         return 1;
     }
     HomNode root = JSON::parse(jsonText);
     if (!root.isObject()) {
-        printf("utestsNegativeCatalog: invalid manifest root\n");
+        printf("%s: invalid manifest root\n", banner);
         return 1;
     }
     HomNode casesNode = root.get("cases");
     if (!casesNode.isArray()) {
-        printf("utestsNegativeCatalog: missing cases array\n");
+        printf("%s: missing cases array\n", banner);
         return 1;
     }
 
-    printf("eokas.utests (compile-negative)\n");
+    printf("%s\n", banner);
     int failed = 0;
     int count = 0;
     casesNode.foreach([&](const HomNode& raw) {
@@ -118,10 +164,38 @@ EOKAS_TEST_CASE(utestsNegativeCatalog) {
         String name = item.get("name").asString();
         String file = item.get("file").asString();
         String phase = item.get("phase").asString();
-        String errorContains = item.get("errorContains").asString();
-        if (!runNegativeCase(utestsRoot, suite, name, file, phase, errorContains))
-            failed += 1;
+        if (positive) {
+            String contains = item.get("contains").asString();
+            if (!runPositiveCase(catalogRoot, suite, name, file, phase, contains))
+                failed += 1;
+        } else {
+            String errorContains = item.get("errorContains").asString();
+            if (!runNegativeCase(catalogRoot, suite, name, file, phase, errorContains))
+                failed += 1;
+        }
     });
-    printf("eokas.utests (compile-negative): %d failed, %d passed\n", failed, count - failed);
+    printf("%s: %d failed, %d passed\n", banner, failed, count - failed);
+    return failed;
+}
+
+EOKAS_TEST_CASE(utestsGenericsCatalog) {
+    String catalogRoot = compileSnippetCatalogRoot();
+    if (catalogRoot.isEmpty()) {
+        printf("utestsGenericsCatalog: compile snippet catalog not found "
+               "(expected Test/Test-Units/Fixtures/eokas.utests)\n");
+        return 1;
+    }
+    int failed = 0;
+    failed += runManifest(catalogRoot, "cases.negative.json", "eokas.utests (compile-negative)", false);
+    failed += runManifest(catalogRoot, "cases.positive.json", "eokas.utests (compile-positive)", true);
     return failed == 0 ? 0 : 1;
+}
+
+EOKAS_TEST_CASE(utestsNegativeCatalog) {
+    String catalogRoot = compileSnippetCatalogRoot();
+    if (catalogRoot.isEmpty()) {
+        printf("utestsNegativeCatalog: compile snippet catalog not found\n");
+        return 1;
+    }
+    return runManifest(catalogRoot, "cases.negative.json", "eokas.utests (compile-negative)", false) == 0 ? 0 : 1;
 }

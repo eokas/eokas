@@ -589,6 +589,17 @@ namespace eokas
                     break;
                 }
             }
+            if (!method->typeParams.empty())
+            {
+                String tps;
+                for (size_t i = 0; i < method->typeParams.size(); i++)
+                {
+                    if (i > 0) tps += ", ";
+                    tps += "typename ";
+                    tps += method->typeParams[i];
+                }
+                this->line(String::format("template<%s>", tps.cstr()));
+            }
             this->line(this->genFuncSignature(method->name, method, true, isOverride));
             this->genFuncBody(method);
         }

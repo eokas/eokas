@@ -1,0 +1,23 @@
+module demo {
+    schema Box<T> {
+        func get() -> T;
+    }
+
+    struct Cell<T> : Box<T> {
+        var v: T;
+        func get() -> T {
+            return this.v;
+        }
+    }
+
+    func unwrap<T>(val b: Box<T>) -> T {
+        return b.get();
+    }
+
+    func f() -> I32 {
+        var c: Cell<I32> = Cell<I32> { v = 4 };
+        var b: Box<I32> = c;
+        var n: I32 = unwrap(b);
+        return n;
+    }
+};

@@ -1,0 +1,20 @@
+module demo {
+    schema Identifiable {
+        func id() -> I32;
+    }
+
+    struct Point {
+        var x: I32 = 0;
+        func id() -> I32 {
+            return this.x;
+        }
+    }
+
+    func readId<T: Identifiable>(val item: T) -> I32 {
+        return item.id();
+    }
+
+    func f() -> I32 {
+        return readId<Point>(Point { x = 3 });
+    }
+};

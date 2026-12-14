@@ -1,0 +1,9 @@
+module demo {
+    func identity<T>(val x: T) -> T {
+        return x;
+    }
+
+    func f() -> I32 {
+        return identity<I32, Bool>(1);
+    }
+};

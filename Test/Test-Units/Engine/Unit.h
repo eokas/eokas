@@ -39,20 +39,24 @@ public:
         return failed == 0 ? 0 : 1;
     }
 
-    int execOne(const String& name) {
-        auto iter = cases.find(name);
-        if (iter == cases.end()) {
-            printf("unknown unit case: %s\n", name.cstr());
+    int execOne(const char* name) {
+        if (name == nullptr || name[0] == '\0') {
+            printf("unknown unit case: (empty)\n");
             return 2;
         }
-        printf("case: %s\n", name.cstr());
+        auto iter = cases.find(String(name));
+        if (iter == cases.end()) {
+            printf("unknown unit case: %s\n", name);
+            return 2;
+        }
+        printf("case: %s\n", name);
         fflush(stdout);
         int ret = iter->second();
         if (ret == 0) {
-            printf("case: %s [ok]\n", name.cstr());
+            printf("case: %s [ok]\n", name);
         }
         else {
-            printf("case: %s [failed] %d\n", name.cstr(), ret);
+            printf("case: %s [failed] %d\n", name, ret);
         }
         fflush(stdout);
         return ret == 0 ? 0 : 1;

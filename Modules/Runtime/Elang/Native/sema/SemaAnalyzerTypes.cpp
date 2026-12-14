@@ -140,7 +140,6 @@ namespace eokas
         inst->typeArgs = args;
         inst->node = tpl->node;
         inst->origin = tpl;
-        inst->methods = tpl->methods;
         module->cacheInstance(key, inst);
 
         if (tpl->node == nullptr)
@@ -161,6 +160,19 @@ namespace eokas
             field.name = m.name;
             field.type = this->resolveType(m.type, paramScope);
             field.isConst = m.isConst;
+            if (m.value != nullptr)
+            {
+                field.value = this->analyzeExpr(m.value, paramScope);
+                if (field.value != nullptr && field.type != nullptr
+                    && !this->couldConvertTo(field.value, field.type))
+                {
+                    module->diagnostics().error(field.name,
+                        "field '%s' expects type '%s' but got '%s'.",
+                        field.name.cstr(),
+                        SemaTypeRegistry::describe(field.type).cstr(),
+                        SemaTypeRegistry::describe(field.value->type).cstr());
+                }
+            }
             inst->fields.push_back(field);
         }
         for (auto* schemaType : tpl->node->schemas)
@@ -168,6 +180,17 @@ namespace eokas
             SemaType* s = this->resolveType(schemaType, paramScope);
             if (s != nullptr && s->isSchema())
                 inst->schemas.push_back(static_cast<SemaTypeSchema*>(s));
+        }
+
+        for (auto* method : tpl->node->methods)
+        {
+            if (method == nullptr)
+                continue;
+            SemaFunc* instFn = this->analyzeFuncSignature(method, method->name, paramScope);
+            auto* thisSym = this->addValueSymbol(instFn->scope, "this", true, nullptr);
+            thisSym->type = inst;
+            this->analyzeFuncBody(instFn);
+            inst->methods.push_back(instFn);
         }
 
         this->checkStructSatisfies(inst);
@@ -377,6 +400,88 @@ namespace eokas
             }
             return true;
         }
+        if (paramType->isStruct() && argType->isStruct())
+        {
+            auto* ps = static_cast<SemaTypeStruct*>(paramType);
+            auto* as = static_cast<SemaTypeStruct*>(argType);
+            if (ps->getName() == as->getName() && !as->typeArgs.empty())
+            {
+                bool ok = true;
+                if (!ps->typeArgs.empty() && ps->typeArgs.size() == as->typeArgs.size())
+                {
+                    for (size_t i = 0; i < ps->typeArgs.size(); i++)
+                    {
+                        if (ps->typeArgs[i]->isGenericParam())
+                        {
+                            auto it = binding.find(ps->typeArgs[i]->getName());
+                            if (it == binding.end())
+                                binding[ps->typeArgs[i]->getName()] = as->typeArgs[i];
+                            else if (!SemaTypeRegistry::equals(it->second, as->typeArgs[i]))
+                                ok = false;
+                        }
+                        else if (!SemaTypeRegistry::equals(ps->typeArgs[i], as->typeArgs[i]))
+                            ok = false;
+                    }
+                    if (ok)
+                        return true;
+                }
+                else if (!ps->typeParams.empty() && ps->typeArgs.empty()
+                    && as->typeArgs.size() == ps->typeParams.size())
+                {
+                    for (size_t i = 0; i < ps->typeParams.size(); i++)
+                    {
+                        auto it = binding.find(ps->typeParams[i]);
+                        if (it == binding.end())
+                            binding[ps->typeParams[i]] = as->typeArgs[i];
+                        else if (!SemaTypeRegistry::equals(it->second, as->typeArgs[i]))
+                            ok = false;
+                    }
+                    if (ok)
+                        return true;
+                }
+            }
+        }
+        if (paramType->isSchema() && argType->isSchema())
+        {
+            auto* ps = static_cast<SemaTypeSchema*>(paramType);
+            auto* as = static_cast<SemaTypeSchema*>(argType);
+            if (ps->getName() == as->getName() && !as->typeArgs.empty())
+            {
+                bool ok = true;
+                if (!ps->typeArgs.empty() && ps->typeArgs.size() == as->typeArgs.size())
+                {
+                    for (size_t i = 0; i < ps->typeArgs.size(); i++)
+                    {
+                        if (ps->typeArgs[i]->isGenericParam())
+                        {
+                            auto it = binding.find(ps->typeArgs[i]->getName());
+                            if (it == binding.end())
+                                binding[ps->typeArgs[i]->getName()] = as->typeArgs[i];
+                            else if (!SemaTypeRegistry::equals(it->second, as->typeArgs[i]))
+                                ok = false;
+                        }
+                        else if (!SemaTypeRegistry::equals(ps->typeArgs[i], as->typeArgs[i]))
+                            ok = false;
+                    }
+                    if (ok)
+                        return true;
+                }
+                else if (!ps->typeParams.empty() && ps->typeArgs.empty()
+                    && as->typeArgs.size() == ps->typeParams.size())
+                {
+                    for (size_t i = 0; i < ps->typeParams.size(); i++)
+                    {
+                        auto it = binding.find(ps->typeParams[i]);
+                        if (it == binding.end())
+                            binding[ps->typeParams[i]] = as->typeArgs[i];
+                        else if (!SemaTypeRegistry::equals(it->second, as->typeArgs[i]))
+                            ok = false;
+                    }
+                    if (ok)
+                        return true;
+                }
+            }
+        }
         return SemaTypeRegistry::equals(paramType, argType);
     }
 
@@ -417,6 +522,11 @@ namespace eokas
         {
             if (gd == nullptr)
                 continue;
+            if (parentScope != nullptr && parentScope->getType(gd->name) != nullptr)
+            {
+                module->diagnostics().error(gd->name,
+                    "type '%s' is already defined.", gd->name.cstr());
+            }
             func->typeParams.push_back(gd->name);
         }
         this->bindGenericParams(scope, func->typeParams);
@@ -431,6 +541,13 @@ namespace eokas
             if (!gd->constrains.empty())
                 c = this->resolveType(gd->constrains[0], scope);
             ft->typeParamConstrains.push_back(c);
+            if (c != nullptr && c->isSchema())
+            {
+                SemaTypeSymbol* tsym = scope->getType(gd->name, false);
+                if (tsym != nullptr && tsym->type != nullptr && tsym->type->isGenericParam())
+                    static_cast<SemaTypeGenericParam*>(tsym->type)->constrain =
+                        static_cast<SemaTypeSchema*>(c);
+            }
         }
 
         for (auto* arg : node->funcArgs)

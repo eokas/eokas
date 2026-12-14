@@ -1,0 +1,18 @@
+module demo {
+    schema Ping {
+        func ping() -> I32;
+    }
+
+    struct Plain {
+        var n: I32 = 0;
+    }
+
+    struct Holder<T: Ping> {
+        var inner: T;
+    }
+
+    func f() -> I32 {
+        var h: Holder<Plain> = Holder<Plain> { inner = Plain { } };
+        return 0;
+    }
+};

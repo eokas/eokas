@@ -1,0 +1,18 @@
+module demo {
+    schema Box<T> {
+        func get() -> T;
+    }
+
+    struct Cell<T> : Box<T> {
+        var v: T;
+        func get() -> T {
+            return this.v;
+        }
+    }
+
+    func f() -> I32 {
+        var b: Box<I32> = Cell<I32> { v = 4 };
+        var n: I32 = b.get();
+        return n;
+    }
+};

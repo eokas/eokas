@@ -1,0 +1,9 @@
+module demo {
+    func both<A, B>(val a: A, val b: B) -> A {
+        return a;
+    }
+
+    func f() -> I32 {
+        return both<I32>(1, 2);
+    }
+};

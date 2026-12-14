@@ -1,0 +1,10 @@
+module demo {
+    schema Box<T> {
+        func get() -> T;
+    }
+
+    func f() -> I32 {
+        var box: Box;
+        return 0;
+    }
+};

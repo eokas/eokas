@@ -1,0 +1,21 @@
+module demo {
+    schema Ping {
+        func ping() -> I32;
+    }
+
+    struct Dot : Ping {
+        var n: I32 = 0;
+        func ping() -> I32 {
+            return this.n;
+        }
+    }
+
+    struct Holder<T: Ping> {
+        var inner: T;
+    }
+
+    func f() -> I32 {
+        var h: Holder<Dot> = Holder<Dot> { inner = Dot { n = 9 } };
+        return h.inner.ping();
+    }
+};

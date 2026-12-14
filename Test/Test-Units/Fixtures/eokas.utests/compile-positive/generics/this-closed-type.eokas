@@ -1,0 +1,14 @@
+module demo {
+    struct Cell<T> {
+        var v: T;
+        func copy() -> Cell<T> {
+            return this;
+        }
+    }
+
+    func f() -> I32 {
+        var c: Cell<I32> = Cell<I32> { v = 1 };
+        var c2: Cell<I32> = c.copy();
+        return c2.v;
+    }
+};

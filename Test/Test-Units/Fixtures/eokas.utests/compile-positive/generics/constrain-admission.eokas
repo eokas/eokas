@@ -1,0 +1,19 @@
+module demo {
+    schema Ping {
+        func ping() -> I32;
+    }
+
+    struct Dot : Ping {
+        func ping() -> I32 {
+            return 1;
+        }
+    }
+
+    func readId<T: Ping>(val item: T) -> I32 {
+        return 0;
+    }
+
+    func f() -> I32 {
+        return readId<Dot>(Dot { });
+    }
+};

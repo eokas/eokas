@@ -1,0 +1,12 @@
+module demo {
+    struct Box<T> {
+        var v: T;
+        func id<T>(val x: T) -> T {
+            return x;
+        }
+    }
+
+    func f() -> I32 {
+        return 0;
+    }
+};

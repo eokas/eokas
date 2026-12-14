@@ -1,0 +1,10 @@
+module demo {
+    func identity<T>(val x: T) -> T {
+        return x;
+    }
+
+    func f() -> I32 {
+        var n: I32 = identity<I32>(42);
+        return n;
+    }
+};

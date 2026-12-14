@@ -1,0 +1,15 @@
+module demo {
+    struct Box<T> {
+        var v: T;
+    }
+
+    func unwrap<T>(val b: Box<T>) -> T {
+        return b.v;
+    }
+
+    func f() -> I32 {
+        var b: Box<I32> = Box<I32> { v = 7 };
+        var n: I32 = unwrap<I32>(b);
+        return n;
+    }
+};

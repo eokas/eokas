@@ -1,0 +1,102 @@
+{
+  "cases": [
+    {
+      "suite": "generics",
+      "name": "unclosed struct name",
+      "file": "generics/unclosed-struct.eokas",
+      "phase": "sema",
+      "errorContains": "requires type arguments"
+    },
+    {
+      "suite": "generics",
+      "name": "unclosed schema name",
+      "file": "generics/unclosed-schema.eokas",
+      "phase": "sema",
+      "errorContains": "requires type arguments"
+    },
+    {
+      "suite": "generics",
+      "name": "struct type argument count too small",
+      "file": "generics/type-arity-too-few.eokas",
+      "phase": "sema",
+      "errorContains": "expects"
+    },
+    {
+      "suite": "generics",
+      "name": "struct type argument count too large",
+      "file": "generics/type-arity-too-many.eokas",
+      "phase": "sema",
+      "errorContains": "expects"
+    },
+    {
+      "suite": "generics",
+      "name": "type arguments on a non-generic struct",
+      "file": "generics/not-generic.eokas",
+      "phase": "sema",
+      "errorContains": "is not generic"
+    },
+    {
+      "suite": "generics",
+      "name": "duplicate type parameter",
+      "file": "generics/duplicate-type-param.eokas",
+      "phase": "sema",
+      "errorContains": "already defined"
+    },
+    {
+      "suite": "generics",
+      "name": "constraint is not a schema",
+      "file": "generics/constrain-not-schema.eokas",
+      "phase": "sema",
+      "errorContains": "must be a schema"
+    },
+    {
+      "suite": "generics",
+      "name": "constraint argument is not a struct",
+      "file": "generics/constrain-arg-not-struct.eokas",
+      "phase": "sema",
+      "errorContains": "must be a closed struct"
+    },
+    {
+      "suite": "generics",
+      "name": "function constraint argument is not a struct",
+      "file": "generics/call-constrain-not-struct.eokas",
+      "phase": "sema",
+      "errorContains": "must be a closed struct"
+    },
+    {
+      "suite": "generics",
+      "name": "constraint argument does not satisfy schema",
+      "file": "generics/constrain-unsatisfied.eokas",
+      "phase": "sema",
+      "errorContains": "does not satisfy"
+    },
+    {
+      "suite": "generics",
+      "name": "explicit type argument count too small",
+      "file": "generics/call-arity-too-few.eokas",
+      "phase": "sema",
+      "errorContains": "type argument"
+    },
+    {
+      "suite": "generics",
+      "name": "explicit type argument count too large",
+      "file": "generics/call-arity-too-many.eokas",
+      "phase": "sema",
+      "errorContains": "type argument"
+    },
+    {
+      "suite": "generics",
+      "name": "type arguments on a non-generic function",
+      "file": "generics/nongeneric-call-type-args.eokas",
+      "phase": "sema",
+      "errorContains": "type argument"
+    },
+    {
+      "suite": "generics",
+      "name": "method type parameter shadows outer parameter",
+      "file": "generics/method-param-shadows.eokas",
+      "phase": "sema",
+      "errorContains": "already defined"
+    }
+  ]
+}

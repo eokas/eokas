@@ -242,6 +242,9 @@ namespace eokas
         SemaTypeGenericParam(const String& name)
             : SemaType(SemaTypeKind::GENERIC_PARAM, name)
         {}
+
+        /** Non-null when this param was declared as `Name: SomeSchema` in a func/proc signature. */
+        SemaTypeSchema* constrain = nullptr;
     };
 
     /**

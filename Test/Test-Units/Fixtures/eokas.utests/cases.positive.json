@@ -1,0 +1,109 @@
+{
+  "cases": [
+    {
+      "suite": "generics",
+      "name": "closed struct field uses the type argument",
+      "file": "generics/closed-field-access.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "explicit identity call",
+      "file": "generics/explicit-identity.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "infer type argument through Array",
+      "file": "generics/infer-array.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "explicit unwrap of Box",
+      "file": "generics/explicit-box-unwrap.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "constrained holder of a satisfying struct",
+      "file": "generics/holder-satisfied.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "constraint admits a satisfying struct at call site",
+      "file": "generics/constrain-admission.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "closed schema method uses the type argument",
+      "file": "generics/closed-schema-method.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "explicit schema unwrap",
+      "file": "generics/explicit-schema-unwrap.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "method-level type parameter on instance call",
+      "file": "generics/method-own-param.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "closed struct method uses the type argument",
+      "file": "generics/closed-method-return.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "this has the closed struct type",
+      "file": "generics/this-closed-type.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "constrained parameter exposes schema methods in body",
+      "file": "generics/constraint-body-call.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "infer type argument through struct constructor",
+      "file": "generics/infer-struct-ctor.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "infer type argument through schema constructor",
+      "file": "generics/infer-schema-ctor.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "generics",
+      "name": "inferred call emits explicit template args",
+      "file": "generics/infer-call-emits-args.eokas",
+      "phase": "codegen",
+      "contains": "identity<std::int32_t>"
+    },
+    {
+      "suite": "generics",
+      "name": "method type parameter emits a template header",
+      "file": "generics/method-type-param-template.eokas",
+      "phase": "codegen",
+      "contains": "template<typename U>"
+    },
+    {
+      "suite": "generics",
+      "name": "closed struct keeps field default after instantiation",
+      "file": "generics/closed-field-default.eokas",
+      "phase": "codegen",
+      "contains": "Wrap<std::int32_t>"
+    }
+  ]
+}

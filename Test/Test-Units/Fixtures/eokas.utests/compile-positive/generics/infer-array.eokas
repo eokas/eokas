@@ -1,0 +1,11 @@
+module demo {
+    func idArray<T>(val xs: Array<T>) -> Array<T> {
+        return xs;
+    }
+
+    func f() -> I32 {
+        var xs = Array<I32> { 1 };
+        var ys: Array<I32> = idArray(xs);
+        return 0;
+    }
+};

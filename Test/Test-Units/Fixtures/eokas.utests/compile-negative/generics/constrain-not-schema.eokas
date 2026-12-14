@@ -1,0 +1,10 @@
+module demo {
+    struct Holder<T: I32> {
+        var inner: T;
+    }
+
+    func f() -> I32 {
+        var h: Holder<I32>;
+        return 0;
+    }
+};

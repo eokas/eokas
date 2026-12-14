@@ -1,0 +1,11 @@
+module demo {
+    struct Wrap<T> {
+        var tag: I32 = 7;
+        var v: T;
+    }
+
+    func f() -> I32 {
+        var w = Wrap<I32> { v = 1 };
+        return w.tag;
+    }
+};

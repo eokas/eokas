@@ -157,12 +157,31 @@ namespace eokas
 
         auto* ft = static_cast<SemaTypeFunc*>(calleeType);
 
+        if (ft->typeParams.empty())
+        {
+            if (!out->typeArgs.empty())
+            {
+                module->diagnostics().error("call",
+                    "non-generic function does not take type arguments.");
+                out->type = registry->typeError();
+                return out;
+            }
+        }
+        else if (!out->typeArgs.empty() && out->typeArgs.size() != ft->typeParams.size())
+        {
+            module->diagnostics().error("call",
+                "expected %d type arguments, got %d.",
+                (int) ft->typeParams.size(), (int) out->typeArgs.size());
+            out->type = registry->typeError();
+            return out;
+        }
+
         std::map<String, SemaType*> binding;
         if (!ft->typeParams.empty())
         {
             if (!out->typeArgs.empty())
             {
-                for (size_t i = 0; i < ft->typeParams.size() && i < out->typeArgs.size(); i++)
+                for (size_t i = 0; i < ft->typeParams.size(); i++)
                     binding[ft->typeParams[i]] = out->typeArgs[i];
             }
             else
@@ -213,6 +232,16 @@ namespace eokas
                     continue;
                 SemaType* subst = this->substituteType(constrain, binding);
                 this->checkConstrain("call", ft->typeParams[i], it->second, subst);
+            }
+        }
+
+        if (!binding.empty() && node->typeArgs.empty())
+        {
+            for (const auto& tp : ft->typeParams)
+            {
+                auto it = binding.find(tp);
+                if (it != binding.end())
+                    out->typeArgs.push_back(it->second);
             }
         }
 
@@ -497,6 +526,31 @@ namespace eokas
                         st->getName().cstr(), node->key.cstr());
                     out->type = registry->typeError();
                 }
+            }
+        }
+        else if (objType->isGenericParam())
+        {
+            auto* gp = static_cast<SemaTypeGenericParam*>(objType);
+            if (gp->constrain != nullptr)
+            {
+                const SemaTypeSchema::Method* method =
+                    SemaSatisfaction::findEffective(gp->constrain, node->key);
+                if (method != nullptr && method->type != nullptr)
+                    out->type = method->type;
+                else
+                {
+                    module->diagnostics().error(node->key,
+                        "constrained type parameter has no method '%s'.",
+                        node->key.cstr());
+                    out->type = registry->typeError();
+                }
+            }
+            else
+            {
+                module->diagnostics().error(node->key,
+                    "type '%s' has no member '%s'.",
+                    SemaTypeRegistry::describe(objType).cstr(), node->key.cstr());
+                out->type = registry->typeError();
             }
         }
         else

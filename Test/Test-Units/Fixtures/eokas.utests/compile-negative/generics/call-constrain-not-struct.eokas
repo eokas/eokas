@@ -1,0 +1,13 @@
+module demo {
+    schema Ping {
+        func ping() -> I32;
+    }
+
+    func readId<T: Ping>(val item: T) -> I32 {
+        return 0;
+    }
+
+    func f() -> I32 {
+        return readId<I32>(1);
+    }
+};
