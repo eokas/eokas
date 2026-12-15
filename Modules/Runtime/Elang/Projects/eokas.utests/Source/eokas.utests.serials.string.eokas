@@ -2,10 +2,8 @@ module eokas.utests.serials.string {
     import eokas.test;
 
     export func runSerialsString() -> void {
-        describe("String", func() -> void {
-            test("string literal", func() -> void {
-                expect("Hello World").toBe("Hello World");
-            });
+        test("serials.string.stringLiteral", func() -> void {
+            expect("Hello World").toBe("Hello World");
         });
     }
 };

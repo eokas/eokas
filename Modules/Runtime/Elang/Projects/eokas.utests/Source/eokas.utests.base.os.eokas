@@ -245,257 +245,255 @@ module eokas.utests.base.os {
     }
 
     export func runOs() -> void {
-        describe("base/os", func() -> void {
-            test("constants and defaults", func() -> void {
-                var memory = MemoryState { };
-                expect(memory.total == 0).toBe(true);
-                expect(memory.available == 0).toBe(true);
-                expect(memory.process == 0).toBe(true);
-                var times = CpuTimes { };
-                expect(times.user == 0).toBe(true);
-                expect(times.nice == 0).toBe(true);
-                expect(times.sys == 0).toBe(true);
-                expect(times.idle == 0).toBe(true);
-                expect(times.irq == 0).toBe(true);
-                var cpu = CpuInfo { };
-                expect(cpu.model == "").toBe(true);
-                expect(cpu.speed == 0).toBe(true);
-                var user = UserInfo { };
-                expect(user.name == "").toBe(true);
-                expect(user.uid == (0 - 1)).toBe(true);
-                expect(user.gid == (0 - 1)).toBe(true);
-                var nic = NetInterface { };
-                expect(nic.internal).toBe(false);
-                if (getSystemName() == "Windows") {
-                    expect(lineSep()).toBe("\r\n");
-                    expect(pathSep()).toBe("\\");
-                    expect(pathDelim()).toBe(";");
-                    expect(devNull()).toBe("NUL");
-                } else {
-                    expect(lineSep()).toBe("\n");
-                    expect(pathSep()).toBe("/");
-                    expect(pathDelim()).toBe(":");
-                    expect(devNull()).toBe("/dev/null");
-                }
-                expect(lineSep() != pathSep()).toBe(true);
-                expect(pathSep() != pathDelim()).toBe(true);
-                expect(!strContains(devNull(), pathSep()) || devNull().startsWith(pathSep())).toBe(true);
-            });
+        test("base.os.constantsAndDefaults", func() -> void {
+            var memory = MemoryState { };
+            expect(memory.total == 0).toBe(true);
+            expect(memory.available == 0).toBe(true);
+            expect(memory.process == 0).toBe(true);
+            var times = CpuTimes { };
+            expect(times.user == 0).toBe(true);
+            expect(times.nice == 0).toBe(true);
+            expect(times.sys == 0).toBe(true);
+            expect(times.idle == 0).toBe(true);
+            expect(times.irq == 0).toBe(true);
+            var cpu = CpuInfo { };
+            expect(cpu.model == "").toBe(true);
+            expect(cpu.speed == 0).toBe(true);
+            var user = UserInfo { };
+            expect(user.name == "").toBe(true);
+            expect(user.uid == (0 - 1)).toBe(true);
+            expect(user.gid == (0 - 1)).toBe(true);
+            var nic = NetInterface { };
+            expect(nic.internal).toBe(false);
+            if (getSystemName() == "Windows") {
+                expect(lineSep()).toBe("\r\n");
+                expect(pathSep()).toBe("\\");
+                expect(pathDelim()).toBe(";");
+                expect(devNull()).toBe("NUL");
+            } else {
+                expect(lineSep()).toBe("\n");
+                expect(pathSep()).toBe("/");
+                expect(pathDelim()).toBe(":");
+                expect(devNull()).toBe("/dev/null");
+            }
+            expect(lineSep() != pathSep()).toBe(true);
+            expect(pathSep() != pathDelim()).toBe(true);
+            expect(!strContains(devNull(), pathSep()) || devNull().startsWith(pathSep())).toBe(true);
+        });
 
-            test("system", func() -> void {
-                val name = getSystemName();
-                expect(name == "Windows" || name == "Linux" || name == "macOS" || name == "iOS" || name == "Android" || name == "Unknown").toBe(true);
-                expect(getSystemName()).toBe(name);
-                val version = getSystemVersion();
-                val device = getDeviceName();
-                expect(!strContains(version, "\n") && !strContains(version, "\r")).toBe(true);
-                expect(!strContains(device, "\n") && !strContains(device, "\r")).toBe(true);
-                if (isDesktop()) {
-                    expect(isVersionLike(version)).toBe(true);
-                    expect(device.count() > 0).toBe(true);
-                }
-                if (name == "Windows") {
-                    expect(split(version, ".").count() >= 3).toBe(true);
-                }
-                val endian = getEndianness();
-                expect(endian == "LE" || endian == "BE").toBe(true);
-                expect(getEndianness()).toBe(endian);
-            });
+        test("base.os.system", func() -> void {
+            val name = getSystemName();
+            expect(name == "Windows" || name == "Linux" || name == "macOS" || name == "iOS" || name == "Android" || name == "Unknown").toBe(true);
+            expect(getSystemName()).toBe(name);
+            val version = getSystemVersion();
+            val device = getDeviceName();
+            expect(!strContains(version, "\n") && !strContains(version, "\r")).toBe(true);
+            expect(!strContains(device, "\n") && !strContains(device, "\r")).toBe(true);
+            if (isDesktop()) {
+                expect(isVersionLike(version)).toBe(true);
+                expect(device.count() > 0).toBe(true);
+            }
+            if (name == "Windows") {
+                expect(split(version, ".").count() >= 3).toBe(true);
+            }
+            val endian = getEndianness();
+            expect(endian == "LE" || endian == "BE").toBe(true);
+            expect(getEndianness()).toBe(endian);
+        });
 
-            test("cpu", func() -> void {
-                val ncpu = getCpuCount();
-                expect(ncpu > 0).toBe(true);
-                expect(getCpuCount() == ncpu).toBe(true);
-                val arch = getCpuArch();
-                expect(isKnownArch(arch)).toBe(true);
-                expect(getCpuArch()).toBe(arch);
-                val cpus = getCpus();
-                val again = getCpus();
-                expect(cpus.count() > 0).toBe(true);
-                expect(again.count() == cpus.count()).toBe(true);
-                if (isDesktop() || getSystemName() == "iOS") {
-                    expect(cpus.count().toU32() == ncpu).toBe(true);
-                }
-                var i: I32 = 0;
-                while (i < cpus.count()) {
-                    expect(again[i].model == cpus[i].model).toBe(true);
-                    expect(again[i].speed == cpus[i].speed).toBe(true);
-                    i = i + 1;
-                }
-                if (getSystemName() == "Windows" || getSystemName() == "macOS") {
-                    expect(cpus[0].model.count() > 0).toBe(true);
-                }
-                if (isDesktop()) {
-                    var hasTicks = false;
-                    var k: I32 = 0;
-                    while (k < cpus.count()) {
-                        if (cpus[k].times.user + cpus[k].times.sys + cpus[k].times.idle > 0) {
-                            hasTicks = true;
-                        }
-                        k = k + 1;
+        test("base.os.cpu", func() -> void {
+            val ncpu = getCpuCount();
+            expect(ncpu > 0).toBe(true);
+            expect(getCpuCount() == ncpu).toBe(true);
+            val arch = getCpuArch();
+            expect(isKnownArch(arch)).toBe(true);
+            expect(getCpuArch()).toBe(arch);
+            val cpus = getCpus();
+            val again = getCpus();
+            expect(cpus.count() > 0).toBe(true);
+            expect(again.count() == cpus.count()).toBe(true);
+            if (isDesktop() || getSystemName() == "iOS") {
+                expect(cpus.count().toU32() == ncpu).toBe(true);
+            }
+            var i: I32 = 0;
+            while (i < cpus.count()) {
+                expect(again[i].model == cpus[i].model).toBe(true);
+                expect(again[i].speed == cpus[i].speed).toBe(true);
+                i = i + 1;
+            }
+            if (getSystemName() == "Windows" || getSystemName() == "macOS") {
+                expect(cpus[0].model.count() > 0).toBe(true);
+            }
+            if (isDesktop()) {
+                var hasTicks = false;
+                var k: I32 = 0;
+                while (k < cpus.count()) {
+                    if (cpus[k].times.user + cpus[k].times.sys + cpus[k].times.idle > 0) {
+                        hasTicks = true;
                     }
-                    expect(hasTicks).toBe(true);
+                    k = k + 1;
                 }
-            });
+                expect(hasTicks).toBe(true);
+            }
+        });
 
-            test("memory and uptime", func() -> void {
-                val dirty = getMemoryState();
-                expect(dirty.total > 0).toBe(true);
-                expect(dirty.process > 0).toBe(true);
-                expect(dirty.available <= dirty.total).toBe(true);
-                expect(dirty.process <= dirty.total).toBe(true);
-                if (isDesktop()) {
-                    expect(dirty.available > 0).toBe(true);
-                }
-                val memory = getMemoryState();
-                expect(memory.total == dirty.total).toBe(true);
-                val a = getUptime();
-                val b = getUptime();
-                expect(a > 0).toBe(true);
-                expect(b >= a).toBe(true);
-                expect(b - a < 5).toBe(true);
-            });
+        test("base.os.memoryAndUptime", func() -> void {
+            val dirty = getMemoryState();
+            expect(dirty.total > 0).toBe(true);
+            expect(dirty.process > 0).toBe(true);
+            expect(dirty.available <= dirty.total).toBe(true);
+            expect(dirty.process <= dirty.total).toBe(true);
+            if (isDesktop()) {
+                expect(dirty.available > 0).toBe(true);
+            }
+            val memory = getMemoryState();
+            expect(memory.total == dirty.total).toBe(true);
+            val a = getUptime();
+            val b = getUptime();
+            expect(a > 0).toBe(true);
+            expect(b >= a).toBe(true);
+            expect(b - a < 5).toBe(true);
+        });
 
-            test("env", func() -> void {
-                val missing = "EOKAS_UNIT_OS_MISSING_KEY_XYZ";
-                expect(getEnv(missing) == "").toBe(true);
-                val before = getEnvs();
-                expect(before.count() > 0).toBe(true);
-                expect(envHasKey(before, missing)).toBe(false);
-                val path = getEnv("PATH");
-                expect(path.count() > 0).toBe(true);
-                expect(envHasKey(before, "PATH")).toBe(true);
-                expect(envValue(before, "PATH") == path).toBe(true);
-                var i: I32 = 0;
-                while (i < before.count()) {
-                    expect(before[i].name.count() > 0).toBe(true);
-                    expect(before[i].name.at(0) != '=').toBe(true);
-                    expect(!strContains(before[i].name, "=")).toBe(true);
-                    expect(getEnv(before[i].name) == before[i].value).toBe(true);
-                    i = i + 1;
-                }
-                val key = "EOKAS_UNIT_OS_ENV";
-                unsetEnv(key);
-                expect(getEnv(key) == "").toBe(true);
-                expect(setEnv(key, "eokas")).toBe(true);
-                expect(getEnv(key)).toBe("eokas");
-                expect(envValue(getEnvs(), key)).toBe("eokas");
-                expect(setEnv(key, "rewrite")).toBe(true);
-                expect(getEnv(key)).toBe("rewrite");
-                expect(setEnv(key, "a=b;c")).toBe(true);
-                expect(getEnv(key)).toBe("a=b;c");
-                expect(setEnv(key, "")).toBe(true);
-                expect(getEnv(key) == "").toBe(true);
-                if (getSystemName() == "Windows") {
-                    expect(envHasKey(getEnvs(), key)).toBe(false);
-                } else {
-                    expect(envHasKey(getEnvs(), key)).toBe(true);
-                    expect(unsetEnv(key)).toBe(true);
-                    expect(envHasKey(getEnvs(), key)).toBe(false);
-                }
+        test("base.os.env", func() -> void {
+            val missing = "EOKAS_UNIT_OS_MISSING_KEY_XYZ";
+            expect(getEnv(missing) == "").toBe(true);
+            val before = getEnvs();
+            expect(before.count() > 0).toBe(true);
+            expect(envHasKey(before, missing)).toBe(false);
+            val path = getEnv("PATH");
+            expect(path.count() > 0).toBe(true);
+            expect(envHasKey(before, "PATH")).toBe(true);
+            expect(envValue(before, "PATH") == path).toBe(true);
+            var i: I32 = 0;
+            while (i < before.count()) {
+                expect(before[i].name.count() > 0).toBe(true);
+                expect(before[i].name.at(0) != '=').toBe(true);
+                expect(!strContains(before[i].name, "=")).toBe(true);
+                expect(getEnv(before[i].name) == before[i].value).toBe(true);
+                i = i + 1;
+            }
+            val key = "EOKAS_UNIT_OS_ENV";
+            unsetEnv(key);
+            expect(getEnv(key) == "").toBe(true);
+            expect(setEnv(key, "eokas")).toBe(true);
+            expect(getEnv(key)).toBe("eokas");
+            expect(envValue(getEnvs(), key)).toBe("eokas");
+            expect(setEnv(key, "rewrite")).toBe(true);
+            expect(getEnv(key)).toBe("rewrite");
+            expect(setEnv(key, "a=b;c")).toBe(true);
+            expect(getEnv(key)).toBe("a=b;c");
+            expect(setEnv(key, "")).toBe(true);
+            expect(getEnv(key) == "").toBe(true);
+            if (getSystemName() == "Windows") {
+                expect(envHasKey(getEnvs(), key)).toBe(false);
+            } else {
+                expect(envHasKey(getEnvs(), key)).toBe(true);
                 expect(unsetEnv(key)).toBe(true);
-                expect(getEnv(key) == "").toBe(true);
-            });
+                expect(envHasKey(getEnvs(), key)).toBe(false);
+            }
+            expect(unsetEnv(key)).toBe(true);
+            expect(getEnv(key) == "").toBe(true);
+        });
 
-            test("user and home", func() -> void {
-                val user = getCurrentUser();
-                if (isDesktop()) {
-                    expect(user.count() > 0).toBe(true);
-                    expect(!strContains(user, "\n")).toBe(true);
-                    expect(getCurrentUser()).toBe(user);
-                }
-                val home = getHomeDir();
-                val info = getUserInfo();
-                expect(info.home).toBe(home);
-                if (getSystemName() == "Windows") {
-                    expect(home.count() > 0).toBe(true);
-                    expect(fileIsFolder(home)).toBe(true);
-                    expect(isRootPath(home) || !strEndsWith(home, pathSep())).toBe(true);
-                    expect(info.name).toBe(user);
-                    expect(info.uid == (0 - 1)).toBe(true);
-                    expect(info.gid == (0 - 1)).toBe(true);
-                    expect(info.shell == "").toBe(true);
-                    val profile = getEnv("USERPROFILE");
-                    if (profile.count() > 0) {
-                        var norm = profile;
-                        while (norm.count() > 1 && strEndsWith(norm, pathSep())) {
-                            if (norm.count() == 3 && norm.at(1) == ':') {
-                                break;
-                            }
-                            norm = norm.slice(0, norm.count() - 1);
+        test("base.os.userAndHome", func() -> void {
+            val user = getCurrentUser();
+            if (isDesktop()) {
+                expect(user.count() > 0).toBe(true);
+                expect(!strContains(user, "\n")).toBe(true);
+                expect(getCurrentUser()).toBe(user);
+            }
+            val home = getHomeDir();
+            val info = getUserInfo();
+            expect(info.home).toBe(home);
+            if (getSystemName() == "Windows") {
+                expect(home.count() > 0).toBe(true);
+                expect(fileIsFolder(home)).toBe(true);
+                expect(isRootPath(home) || !strEndsWith(home, pathSep())).toBe(true);
+                expect(info.name).toBe(user);
+                expect(info.uid == (0 - 1)).toBe(true);
+                expect(info.gid == (0 - 1)).toBe(true);
+                expect(info.shell == "").toBe(true);
+                val profile = getEnv("USERPROFILE");
+                if (profile.count() > 0) {
+                    var norm = profile;
+                    while (norm.count() > 1 && strEndsWith(norm, pathSep())) {
+                        if (norm.count() == 3 && norm.at(1) == ':') {
+                            break;
                         }
-                        expect(home).toBe(norm);
+                        norm = norm.slice(0, norm.count() - 1);
                     }
+                    expect(home).toBe(norm);
                 }
-                if (getSystemName() == "Linux" || getSystemName() == "macOS" || getSystemName() == "iOS") {
-                    expect(home.count() > 0).toBe(true);
-                    expect(fileIsFolder(home)).toBe(true);
-                    expect(info.uid >= 0).toBe(true);
-                    expect(info.gid >= 0).toBe(true);
-                }
-                expect(getHomeDir()).toBe(home);
-            });
+            }
+            if (getSystemName() == "Linux" || getSystemName() == "macOS" || getSystemName() == "iOS") {
+                expect(home.count() > 0).toBe(true);
+                expect(fileIsFolder(home)).toBe(true);
+                expect(info.uid >= 0).toBe(true);
+                expect(info.gid >= 0).toBe(true);
+            }
+            expect(getHomeDir()).toBe(home);
+        });
 
-            test("temp dir file", func() -> void {
-                val tmp = getTempDir();
-                if (getSystemName() == "iOS") {
-                    expect(tmp.count() == 0 || fileIsFolder(tmp)).toBe(true);
-                } else {
-                    expect(tmp.count() > 0).toBe(true);
-                    expect(fileIsFolder(tmp)).toBe(true);
-                    expect(isRootPath(tmp) || !strEndsWith(tmp, pathSep())).toBe(true);
-                    expect(getTempDir()).toBe(tmp);
-                    val path = tmp.concat(pathSep()).concat("eokas-os-unit.tmp");
-                    var content = "eokas-os-temp";
-                    expect(fileWriteText(path, content)).toBe(true);
-                    expect(fileExists(path)).toBe(true);
-                    expect(fileIsFile(path)).toBe(true);
-                    expect(osReadPathText(path)).toBe("eokas-os-temp");
-                }
-            });
+        test("base.os.tempDirFile", func() -> void {
+            val tmp = getTempDir();
+            if (getSystemName() == "iOS") {
+                expect(tmp.count() == 0 || fileIsFolder(tmp)).toBe(true);
+            } else {
+                expect(tmp.count() > 0).toBe(true);
+                expect(fileIsFolder(tmp)).toBe(true);
+                expect(isRootPath(tmp) || !strEndsWith(tmp, pathSep())).toBe(true);
+                expect(getTempDir()).toBe(tmp);
+                val path = tmp.concat(pathSep()).concat("eokas-os-unit.tmp");
+                var content = "eokas-os-temp";
+                expect(fileWriteText(path, content)).toBe(true);
+                expect(fileExists(path)).toBe(true);
+                expect(fileIsFile(path)).toBe(true);
+                expect(osReadPathText(path)).toBe("eokas-os-temp");
+            }
+        });
 
-            test("net", func() -> void {
-                val ifs = getNetInterfaces();
-                val again = getNetInterfaces();
-                if (isDesktop()) {
-                    expect(ifs.count() > 0).toBe(true);
-                    expect(again.count() == ifs.count()).toBe(true);
-                }
-                var hasLoopback = false;
-                var hasLoopbackV4 = false;
-                var i: I32 = 0;
-                while (i < ifs.count()) {
-                    val nic = ifs[i];
-                    expect(nic.name.count() > 0).toBe(true);
-                    expect(!strContains(nic.name, "\n")).toBe(true);
-                    expect(!nic.name.startsWith("{")).toBe(true);
-                    expect(isMac(nic.mac)).toBe(true);
-                    expect(nic.family.count() == 0 || nic.family == "IPv4" || nic.family == "IPv6").toBe(true);
-                    if (nic.family == "IPv4") {
-                        expect(isIPv4(nic.address)).toBe(true);
-                        if (isLoopbackAddress(nic)) {
-                            expect(nic.netmask.count() > 0).toBe(true);
-                            hasLoopbackV4 = true;
-                        }
-                    } else {
-                        if (nic.family == "IPv6") {
-                            expect(isIPv6(nic.address)).toBe(true);
-                        } else {
-                            expect(nic.address == "").toBe(true);
-                            expect(nic.netmask == "").toBe(true);
-                        }
-                    }
+        test("base.os.net", func() -> void {
+            val ifs = getNetInterfaces();
+            val again = getNetInterfaces();
+            if (isDesktop()) {
+                expect(ifs.count() > 0).toBe(true);
+                expect(again.count() == ifs.count()).toBe(true);
+            }
+            var hasLoopback = false;
+            var hasLoopbackV4 = false;
+            var i: I32 = 0;
+            while (i < ifs.count()) {
+                val nic = ifs[i];
+                expect(nic.name.count() > 0).toBe(true);
+                expect(!strContains(nic.name, "\n")).toBe(true);
+                expect(!nic.name.startsWith("{")).toBe(true);
+                expect(isMac(nic.mac)).toBe(true);
+                expect(nic.family.count() == 0 || nic.family == "IPv4" || nic.family == "IPv6").toBe(true);
+                if (nic.family == "IPv4") {
+                    expect(isIPv4(nic.address)).toBe(true);
                     if (isLoopbackAddress(nic)) {
-                        expect(nic.internal).toBe(true);
-                        hasLoopback = true;
+                        expect(nic.netmask.count() > 0).toBe(true);
+                        hasLoopbackV4 = true;
                     }
-                    i = i + 1;
+                } else {
+                    if (nic.family == "IPv6") {
+                        expect(isIPv6(nic.address)).toBe(true);
+                    } else {
+                        expect(nic.address == "").toBe(true);
+                        expect(nic.netmask == "").toBe(true);
+                    }
                 }
-                if (isDesktop()) {
-                    expect(hasLoopback).toBe(true);
-                    expect(hasLoopbackV4).toBe(true);
+                if (isLoopbackAddress(nic)) {
+                    expect(nic.internal).toBe(true);
+                    hasLoopback = true;
                 }
-            });
+                i = i + 1;
+            }
+            if (isDesktop()) {
+                expect(hasLoopback).toBe(true);
+                expect(hasLoopbackV4).toBe(true);
+            }
         });
     }
 };

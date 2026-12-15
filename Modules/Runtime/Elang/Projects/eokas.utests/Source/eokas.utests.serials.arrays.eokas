@@ -2,12 +2,10 @@ module eokas.utests.serials.arrays {
     import eokas.test;
 
     export func runSerialsArrays() -> void {
-        describe("Go Arrays", func() -> void {
-            test("same type multiple values", func() -> void {
-                var xs = Array<I32>{10, 11, 12};
-                expect(xs[0]).toBe(10);
-                expect(xs.count()).toBe(3);
-            });
+        test("serials.arrays.sameTypeMultipleValues", func() -> void {
+            var xs = Array<I32>{10, 11, 12};
+            expect(xs[0]).toBe(10);
+            expect(xs.count()).toBe(3);
         });
     }
 };

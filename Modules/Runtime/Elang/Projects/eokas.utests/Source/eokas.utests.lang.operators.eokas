@@ -9,84 +9,82 @@ module eokas.utests.lang.operators {
     enum OpsTag { One, Two }
 
     export func runOperators() -> void {
-        describe("lang/operators", func() -> void {
-            test("arithmetic and grouping", func() -> void {
-                expect(1 + 2 * 3).toBe(7);
-                expect((1 + 2) * 3).toBe(9);
-                expect(10 % 3).toBe(1);
-                expect(10 - 4).toBe(6);
-                expect(8 / 2).toBe(4);
-                var a: I32 = 5;
-                expect(-a).toBe(-5);
-                expect(+a).toBe(5);
-            });
+        test("lang.operators.arithmeticAndGrouping", func() -> void {
+            expect(1 + 2 * 3).toBe(7);
+            expect((1 + 2) * 3).toBe(9);
+            expect(10 % 3).toBe(1);
+            expect(10 - 4).toBe(6);
+            expect(8 / 2).toBe(4);
+            var a: I32 = 5;
+            expect(-a).toBe(-5);
+            expect(+a).toBe(5);
+        });
 
-            test("relational equality and string order", func() -> void {
-                expect(2 > 1).toBe(true);
-                expect(2 >= 2).toBe(true);
-                expect(1 < 2).toBe(true);
-                expect(1 <= 1).toBe(true);
-                expect(1 == 1).toBe(true);
-                expect(1 != 2).toBe(true);
-                expect("aa" < "ab").toBe(true);
-            });
+        test("lang.operators.relationalEqualityAndStringOrder", func() -> void {
+            expect(2 > 1).toBe(true);
+            expect(2 >= 2).toBe(true);
+            expect(1 < 2).toBe(true);
+            expect(1 <= 1).toBe(true);
+            expect(1 == 1).toBe(true);
+            expect(1 != 2).toBe(true);
+            expect("aa" < "ab").toBe(true);
+        });
 
-            test("logical and not", func() -> void {
-                expect(true && true).toBe(true);
-                expect(true && false).toBe(false);
-                expect(false || true).toBe(true);
-                expect(false || false).toBe(false);
-                expect(!false).toBe(true);
-                expect(!true).toBe(false);
-            });
+        test("lang.operators.logicalAndNot", func() -> void {
+            expect(true && true).toBe(true);
+            expect(true && false).toBe(false);
+            expect(false || true).toBe(true);
+            expect(false || false).toBe(false);
+            expect(!false).toBe(true);
+            expect(!true).toBe(false);
+        });
 
-            test("bitwise and shift", func() -> void {
-                var a: I32 = 6;
-                var b: I32 = 3;
-                expect(a & b).toBe(2);
-                expect(a | b).toBe(7);
-                expect(a ^ b).toBe(5);
-                expect(~0).toBe(-1);
-                var x: U32 = 1;
-                var y: U32 = x |< 2;
-                var z: U32 = x |> 1;
-                expect(y == 4).toBe(true);
-                expect(z == 0).toBe(true);
-            });
+        test("lang.operators.bitwiseAndShift", func() -> void {
+            var a: I32 = 6;
+            var b: I32 = 3;
+            expect(a & b).toBe(2);
+            expect(a | b).toBe(7);
+            expect(a ^ b).toBe(5);
+            expect(~0).toBe(-1);
+            var x: U32 = 1;
+            var y: U32 = x |< 2;
+            var z: U32 = x |> 1;
+            expect(y == 4).toBe(true);
+            expect(z == 0).toBe(true);
+        });
 
-            test("shift binds tighter than add unlike C", func() -> void {
-                expect(1 + 2 |< 3).toBe(17);
-                expect((1 + 2) |< 3).toBe(24);
-            });
+        test("lang.operators.shiftBindsTighterThanAddUnlikeC", func() -> void {
+            expect(1 + 2 |< 3).toBe(17);
+            expect((1 + 2) |< 3).toBe(24);
+        });
 
-            test("ternary condition", func() -> void {
-                var ok: Bool = true;
-                var n: I32 = ok ? 1 : 0;
-                expect(n).toBe(1);
-                expect(false ? 4 : 5).toBe(5);
-            });
+        test("lang.operators.ternaryCondition", func() -> void {
+            var ok: Bool = true;
+            var n: I32 = ok ? 1 : 0;
+            expect(n).toBe(1);
+            expect(false ? 4 : 5).toBe(5);
+        });
 
-            test("member access on struct and enum", func() -> void {
-                var point = OpsPoint { x = 1, y = 2 };
-                expect(point.x).toBe(1);
-                point.x = 3;
-                expect(point.x).toBe(3);
-                var tag: OpsTag = OpsTag.Two;
-                var n: I32 = 0;
-                switch (tag) {
-                    case OpsTag.Two: n = 2; break;
-                    default: n = 0; break;
-                }
-                expect(n).toBe(2);
-            });
+        test("lang.operators.memberAccessOnStructAndEnum", func() -> void {
+            var point = OpsPoint { x = 1, y = 2 };
+            expect(point.x).toBe(1);
+            point.x = 3;
+            expect(point.x).toBe(3);
+            var tag: OpsTag = OpsTag.Two;
+            var n: I32 = 0;
+            switch (tag) {
+                case OpsTag.Two: n = 2; break;
+                default: n = 0; break;
+            }
+            expect(n).toBe(2);
+        });
 
-            test("array subscript", func() -> void {
-                var arr = Array<I32>{1, 2, 3};
-                var item: I32 = arr[0];
-                arr[0] = item + 1;
-                expect(arr[0]).toBe(2);
-                expect(arr[1 + 1]).toBe(3);
-            });
+        test("lang.operators.arraySubscript", func() -> void {
+            var arr = Array<I32>{1, 2, 3};
+            var item: I32 = arr[0];
+            arr[0] = item + 1;
+            expect(arr[0]).toBe(2);
+            expect(arr[1 + 1]).toBe(3);
         });
     }
 };

@@ -2,11 +2,9 @@ module eokas.utests.serials.getStarted {
     import eokas.test;
 
     export func runSerialsGetStarted() -> void {
-        describe("Go Get Started", func() -> void {
-            test("minimal main semantics", func() -> void {
-                var n: I32 = 1;
-                expect(n).toBe(1);
-            });
+        test("serials.getStarted.minimalMainSemantics", func() -> void {
+            var n: I32 = 1;
+            expect(n).toBe(1);
         });
     }
 };

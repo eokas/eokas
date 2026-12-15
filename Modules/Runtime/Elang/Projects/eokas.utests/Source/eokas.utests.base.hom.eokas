@@ -3,35 +3,33 @@ module eokas.utests.base.hom {
     import eokas.base.hom;
 
     export func runHom() -> void {
-        describe("base/hom", func() -> void {
-            test("homArray add getAt", func() -> void {
-                var arr = homArray();
-                arr.add(homNumber(1.0));
-                arr.add(homNumber(2.0));
-                expect(arr.isArray()).toBe(true);
-                expect(arr.getAt(0).isNumber()).toBe(true);
-                expect(arr.getAt(0).asNumber()).toBe(1.0);
-                expect(arr.getAt(1).asNumber()).toBe(2.0);
-            });
+        test("base.hom.homarrayAddGetat", func() -> void {
+            var arr = homArray();
+            arr.add(homNumber(1.0));
+            arr.add(homNumber(2.0));
+            expect(arr.isArray()).toBe(true);
+            expect(arr.getAt(0).isNumber()).toBe(true);
+            expect(arr.getAt(0).asNumber()).toBe(1.0);
+            expect(arr.getAt(1).asNumber()).toBe(2.0);
+        });
 
-            test("homObject set get overwrite", func() -> void {
-                var obj = homObject();
-                obj.set("a", homString("one"));
-                expect(obj.get("a").asString()).toBe("one");
-                obj.set("a", homString("two"));
-                expect(obj.get("a").asString()).toBe("two");
-            });
+        test("base.hom.homobjectSetGetOverwrite", func() -> void {
+            var obj = homObject();
+            obj.set("a", homString("one"));
+            expect(obj.get("a").asString()).toBe("one");
+            obj.set("a", homString("two"));
+            expect(obj.get("a").asString()).toBe("two");
+        });
 
-            test("wrong kind accessors return empty", func() -> void {
-                var num = homNumber(3.0);
-                expect(num.isObject()).toBe(false);
-                expect(num.get("x").isNull()).toBe(true);
-                expect(num.isArray()).toBe(false);
-                expect(num.getAt(0).isNull()).toBe(true);
-                var s = homString("hi");
-                expect(s.asNumber()).toBe(0.0);
-                expect(s.asString()).toBe("hi");
-            });
+        test("base.hom.wrongKindAccessorsReturnEmpty", func() -> void {
+            var num = homNumber(3.0);
+            expect(num.isObject()).toBe(false);
+            expect(num.get("x").isNull()).toBe(true);
+            expect(num.isArray()).toBe(false);
+            expect(num.getAt(0).isNull()).toBe(true);
+            var s = homString("hi");
+            expect(s.asNumber()).toBe(0.0);
+            expect(s.asString()).toBe("hi");
         });
     }
 };

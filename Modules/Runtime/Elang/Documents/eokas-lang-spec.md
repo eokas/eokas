@@ -1764,7 +1764,7 @@ export func drop<T>(val heap: Heap<T>) -> void
 
 ## 标准库模块 `eokas.test`
 
-标准库模块 **`eokas.test`** 提供语言级单元测试表面，由 Library 包 `eokas.test` 实现（**不是**编译器 intrinsic）。使用方须在 `eokas.pkg` 中依赖该包，并显式 `import eokas.test;`；默认**不**隐式导入。本模块打印走 `eokas.io.console`（`writeLine`）。本版本**不**实现 `eokas test` CLI，也不扫描 `Tests/`。
+标准库模块 **`eokas.test`** 提供语言级单元测试表面，由 Library 包 `eokas.test` 实现（**不是**编译器 intrinsic）。使用方须在 `eokas.pkg` 中依赖该包，并显式 `import eokas.test;`；默认**不**隐式导入。本模块打印走 `eokas.io.console`（`writeLine`）。本版本**不**实现 `eokas test` CLI，也不扫描 `Tests/`。本模块**不提供**「期望编译失败」类断言；依赖 `parse`/`sema` 负例、`codegen` 输出检查或编译器内部 API 的回归须使用实现侧原生测试（本仓库中为 `Test/Test-Units`，含 `Cases/Elang/Fixtures/eokas.utests` 编译片段 catalog）；用户可见正向语义的可执行回归可置于依赖 `eokas.test` 的包中（本仓库参考实现为工程 `eokas.utests`），与上述原生测试**双轨**互补。
 
 失败模型：无 `throw` / `panic`。`expect` / `assert` 记录失败并继续当前 `test`（软断言），返回 `Bool`；须提前结束时由调用方 `if (!assert(...)) { return; }`。
 
@@ -1772,7 +1772,6 @@ export func drop<T>(val heap: Heap<T>) -> void
 export proc SuiteFn() -> void;
 
 export func suite(val args: Array<String>, val body: SuiteFn) -> I32;
-export func describe(val name: String, val body: SuiteFn) -> void;
 export func test(val name: String, val body: SuiteFn) -> void;
 
 export struct Expect<T> {
@@ -1788,7 +1787,7 @@ export func skip(val msg: String) -> void;
 ```
 
 - `suite`：保存 `args[0]` 为过滤子串（无参则跑全部），执行 `body`，打印摘要。退出码：全过 `0`，有失败 `1`，过滤无匹配 `2`。
-- `describe` / `test`：立即执行；全名为前缀 `/` 拼接。`test` 外调用 `expect` / `assert` / `fail` / `skip` 为错误。
+- `test`：立即执行单个用例。`name` 为**完整**用例名，须为 `ModulePath` 风格的点分标识符串（`Identifier ('.' Identifier)*`）；过滤与日志均用该全名。`test` 体（`SuiteFn` 回调）外调用 `expect` / `assert` / `fail` / `skip` 为错误。
 - `expect(x).toBe(y)`：以 `==` 比较（标量与 `String` 为内置相等；用户 `struct` 若 **Satisfies** `Equals` 则走该契约）。
 
 ## C 语言互操作

@@ -2,11 +2,9 @@ module eokas.utests.serials.float {
     import eokas.test;
 
     export func runSerialsFloat() -> void {
-        describe("Float", func() -> void {
-            test("float storage", func() -> void {
-                var x = 3.5;
-                expect(x).toBe(3.5);
-            });
+        test("serials.float.floatStorage", func() -> void {
+            var x = 3.5;
+            expect(x).toBe(3.5);
         });
     }
 };

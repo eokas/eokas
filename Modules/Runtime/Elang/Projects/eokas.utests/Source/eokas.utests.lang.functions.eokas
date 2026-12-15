@@ -46,53 +46,51 @@ module eokas.utests.lang.functions {
     }
 
     export func runFunctions() -> void {
-        describe("lang/functions", func() -> void {
-            test("top-level function call", func() -> void {
-                expect(twice(2)).toBe(4);
-                expect(take(9)).toBe(9);
-            });
+        test("lang.functions.topLevelFunctionCall", func() -> void {
+            expect(twice(2)).toBe(4);
+            expect(take(9)).toBe(9);
+        });
 
-            test("var params can be assigned in the callee", func() -> void {
-                var n = 1;
-                expect(bump(n)).toBe(2);
-                expect(take(9)).toBe(9);
-            });
+        test("lang.functions.varParamsCanBeAssignedInTheCallee", func() -> void {
+            var n = 1;
+            expect(bump(n)).toBe(2);
+            expect(take(9)).toBe(9);
+        });
 
-            test("function value bound to proc type", func() -> void {
-                val myFunc: Checker = func(val x: I32) -> Bool {
-                    return x > 0;
+        test("lang.functions.functionValueBoundToProcType", func() -> void {
+            val myFunc: Checker = func(val x: I32) -> Bool {
+                return x > 0;
+            };
+            expect(myFunc(1)).toBe(true);
+            expect(myFunc(-1)).toBe(false);
+        });
+
+        test("lang.functions.namedFunctionRecursion", func() -> void {
+            expect(fib(6)).toBe(8);
+        });
+
+        test("lang.functions.nestedFunctionValueSelfIsInnermost", func() -> void {
+            val outer = func() -> I32 {
+                val inner = func() -> I32 {
+                    return 7;
                 };
-                expect(myFunc(1)).toBe(true);
-                expect(myFunc(-1)).toBe(false);
-            });
+                return inner();
+            };
+            expect(outer()).toBe(7);
+        });
 
-            test("named function recursion", func() -> void {
-                expect(fib(6)).toBe(8);
-            });
+        test("lang.functions.voidReturnAndGenericCall", func() -> void {
+            none();
+            expect(identity<I32>(42)).toBe(42);
+            expect(identity("ok")).toBe("ok");
+            expect(isValid<I32>(1)).toBe(true);
+            expect(isValid(true)).toBe(true);
+        });
 
-            test("nested function value self is innermost", func() -> void {
-                val outer = func() -> I32 {
-                    val inner = func() -> I32 {
-                        return 7;
-                    };
-                    return inner();
-                };
-                expect(outer()).toBe(7);
-            });
-
-            test("void return and generic call", func() -> void {
-                none();
-                expect(identity<I32>(42)).toBe(42);
-                expect(identity("ok")).toBe("ok");
-                expect(isValid<I32>(1)).toBe(true);
-                expect(isValid(true)).toBe(true);
-            });
-
-            test("return from switch ends the function", func() -> void {
-                expect(sign(0)).toBe(0);
-                expect(sign(8)).toBe(1);
-                expect(sign(-3)).toBe(-1);
-            });
+        test("lang.functions.returnFromSwitchEndsTheFunction", func() -> void {
+            expect(sign(0)).toBe(0);
+            expect(sign(8)).toBe(1);
+            expect(sign(-3)).toBe(-1);
         });
     }
 };

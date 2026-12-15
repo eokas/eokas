@@ -2,11 +2,9 @@ module eokas.utests.serials.formattingVerbs {
     import eokas.test;
 
     export func runSerialsFormattingVerbs() -> void {
-        describe("Formatting Verbs", func() -> void {
-            test("value to string", func() -> void {
-                var n: I32 = 65;
-                expect(n.toString()).toBe("65");
-            });
+        test("serials.formattingVerbs.valueToString", func() -> void {
+            var n: I32 = 65;
+            expect(n.toString()).toBe("65");
         });
     }
 };

@@ -2,12 +2,10 @@ module eokas.utests.serials.assignment {
     import eokas.test;
 
     export func runSerialsAssignment() -> void {
-        describe("Assignment", func() -> void {
-            test("assign and add assign", func() -> void {
-                var n: I32 = 1;
-                n = n + 5;
-                expect(n).toBe(6);
-            });
+        test("serials.assignment.assignAndAddAssign", func() -> void {
+            var n: I32 = 1;
+            n = n + 5;
+            expect(n).toBe(6);
         });
     }
 };

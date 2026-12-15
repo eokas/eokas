@@ -2,13 +2,11 @@ module eokas.utests.serials.nestedIf {
     import eokas.test;
 
     export func runSerialsNestedIf() -> void {
-        describe("Nested if", func() -> void {
-            test("nested branches", func() -> void {
-                var s = "b";
-                var n: I32 = 0;
-                if (s == "a") { n = 1; } else { if (s == "b") { n = 2; } else { n = 3; } }
-                expect(n).toBe(2);
-            });
+        test("serials.nestedIf.nestedBranches", func() -> void {
+            var s = "b";
+            var n: I32 = 0;
+            if (s == "a") { n = 1; } else { if (s == "b") { n = 2; } else { n = 3; } }
+            expect(n).toBe(2);
         });
     }
 };

@@ -373,12 +373,40 @@ module app.hello {
 | `eokas.base.os` | 操作系统接口封装 |
 | `eokas.base.hom` | HOM 相关数据结构 |
 
-### 10.4 `eokas.kernel`
+### 10.4 `eokas.crypto`
+
+纯 Eokas 实现的摘要算法（与运行时 C++ `Base/Hash` 行为对齐）：
+
+| 模块 | 用途 |
+| ---- | ---- |
+| `eokas.crypto.hash` | `MD5`、`SHA256` 及便捷函数 `md5`、`sha256`（小写十六进制字符串） |
+
+```eokas
+module app {
+    import eokas.crypto.hash;
+
+    func digestFileName(val name: String) -> String {
+        return sha256(name);
+    }
+
+    func incrementalSha(val partA: Array<U8>, val partB: Array<U8>) -> String {
+        var h = SHA256 { };
+        h.reset();
+        h.update(partA, 0, partA.count());
+        h.update(partB, 0, partB.count());
+        return h.finish();
+    }
+};
+```
+
+一次性计算可用 `SHA256 { }.compute(text)` 或 `computeBytes(bytes, offset, length)`；与 C++ `eokas::SHA256` 相同，支持 `reset` / `update` / `finish` 流式输入。
+
+### 10.5 `eokas.kernel`
 
 - `import eokas.kernel;` 后使用 `make<T>`、`drop<T>` 管理 `Heap<T>`。
 - 运算符与转换契约（`Add`、`ToString` 等）由内核注入，见语言规范「标准库模块 `eokas.kernel`」。
 
-### 10.5 `eokas.test`
+### 10.6 `eokas.test`
 
 单元测试（非 `eokas test` CLI 扫描；由你的 `main` 或测试可执行体调用）：
 
@@ -389,11 +417,9 @@ module my.tests {
 
     func main(val args: Array<String>) -> I32 {
         return suite(args, func() -> void {
-            describe("time", func() -> void {
-                test("epoch", func() -> void {
-                    expect(1 + 1).toBe(2);
-                    assert(true, "must hold");
-                });
+            test("time.epoch", func() -> void {
+                expect(1 + 1).toBe(2);
+                assert(true, "must hold");
             });
         });
     }
@@ -402,11 +428,20 @@ module my.tests {
 
 - `suite` 返回进程退出码：全部通过 `0`，有失败 `1`，过滤无匹配 `2`。
 - `expect` / `assert` 失败时**不抛异常**；若须中止当前 `test`，使用 `if (!assert(cond, "msg")) { return; }`。
-- `expect` / `assert` / `fail` / `skip` 仅在 `test { }` 体内使用。
+- 用例名写作点分全名（如 `lang.variables.varCanBeReassigned`）；`expect` / `assert` / `fail` / `skip` 仅在 `test(..., func() { ... })` 回调体内使用。
 
 完整样例：`eokas.samples.test`。
 
-### 10.6 `eokas.lang`
+**仓库内两层测试（`Test-Units` 与 `eokas.utests`）**
+
+| 层 | 位置 | 作用 |
+|----|------|------|
+| 原生快测 | 仓库 `Test/Test-Units/`（C++） | 编译器白盒（`parse`/`sema` 失败、`codegen` 子串、`Scanner`、`Analyze` 等）、全仓库 native 子系统；Elang 片段目录 `Cases/Elang/Fixtures/eokas.utests/` 含 **compile-negative** 与 **codegen** 正向 manifest，由 `TestUtestsCatalog` 驱动，**不属于** `eokas.utests` 包源码。 |
+| Eokas 集成测 | `Modules/Runtime/Elang/Projects/eokas.utests/` | 可执行体 `eokas.utests`，通过 `eokas.test` 做端到端 `test`/`expect`；`eokas.utests.lang.*` 覆盖语言正向语义（含 `lang.generics` 中与 Fixtures **sema** 正向片段对应的运行期回归）。 |
+
+约定：**负例与 codegen 专用 snippet 仅保留在 Test-Units**；与 Fixtures `compile-positive/generics`（`phase: sema`）等价的用户可见语义，在 `eokas.utests` 中**双轨**维护（拷贝改写为 `test`，不删除 Test-Units 侧 snippet）。
+
+### 10.7 `eokas.lang`
 
 编译器前端相关（词法、语法、语义、C++ 代码生成）的 Eokas 实现，面向工具与编译器开发，一般应用可忽略。
 

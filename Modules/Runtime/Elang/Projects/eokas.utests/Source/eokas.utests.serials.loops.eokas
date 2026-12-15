@@ -2,12 +2,10 @@ module eokas.utests.serials.loops {
     import eokas.test;
 
     export func runSerialsLoops() -> void {
-        describe("Go Loops", func() -> void {
-            test("for loop sum", func() -> void {
-                var sum: I32 = 0;
-                for (var i: I32 = 0; i < 4; i = i + 1) { sum = sum + i; }
-                expect(sum).toBe(6);
-            });
+        test("serials.loops.forLoopSum", func() -> void {
+            var sum: I32 = 0;
+            for (var i: I32 = 0; i < 4; i = i + 1) { sum = sum + i; }
+            expect(sum).toBe(6);
         });
     }
 };

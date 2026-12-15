@@ -12,7 +12,6 @@ module eokas.test {
         var fails: I32 = 0;
     }
 
-    var gPrefix: String = "";
     var gFilter: String = "";
     var gCurrent: CaseState = CaseState { };
     var gMessages: Array<String> = Array<String>{ };
@@ -48,14 +47,42 @@ module eokas.test {
         return false;
     }
 
-    func caseName(val leaf: String) -> String {
-        if (gPrefix.count() == 0) {
-            return leaf;
+    func nameContains(val name: String, val sub: String) -> Bool {
+        if (sub.count() == 0) {
+            return false;
         }
-        return join3(gPrefix, "/", leaf);
+        val scount = sub.count();
+        val n = name.count() - scount;
+        if (n < 0) {
+            return false;
+        }
+        var i: I32 = 0;
+        while (i <= n) {
+            if (name.slice(i, scount) == sub) {
+                return true;
+            }
+            i = i + 1;
+        }
+        return false;
     }
 
-    func recordFail(val msg: String) -> void {
+    func caseNameLooksInvalid(val name: String) -> Bool {
+        if (name.count() == 0) {
+            return true;
+        }
+        if (!nameContains(name, ".")) {
+            return true;
+        }
+        if (nameContains(name, "/")) {
+            return true;
+        }
+        if (nameContains(name, " ")) {
+            return true;
+        }
+        return false;
+    }
+
+    export func recordFail(val msg: String) -> void {
         if (!gCurrent.active) {
             writeLine(join2("eokas.test: assertion outside test: ", msg));
             gFailed = gFailed + 1;
@@ -66,7 +93,7 @@ module eokas.test {
         gMessages.push(msg);
     }
 
-    func recordPass() -> void {
+    export func recordPass() -> void {
         if (!gCurrent.active) {
             return;
         }
@@ -138,24 +165,15 @@ module eokas.test {
         }
     }
 
-    export func describe(val name: String, val body: SuiteFn) -> void {
-        val saved = gPrefix;
-        if (gPrefix.count() == 0) {
-            gPrefix = name;
-        } else {
-            gPrefix = join3(gPrefix, "/", name);
-        }
-        body();
-        gPrefix = saved;
-    }
-
     export func test(val name: String, val body: SuiteFn) -> void {
-        val full = caseName(name);
-        if (!nameHasFilter(full, gFilter)) {
+        if (caseNameLooksInvalid(name)) {
+            writeLine(join2("eokas.test: invalid case name: ", name));
+        }
+        if (!nameHasFilter(name, gFilter)) {
             return;
         }
         gMatched = gMatched + 1;
-        gCurrent.name = full;
+        gCurrent.name = name;
         gCurrent.active = true;
         gCurrent.failed = false;
         gCurrent.skipped = false;
@@ -166,14 +184,14 @@ module eokas.test {
         gCurrent.active = false;
         if (gCurrent.skipped) {
             gSkipped = gSkipped + 1;
-            writeLine(join3("  ", full, " ... skipped"));
+            writeLine(join3("  ", name, " ... skipped"));
         } else {
             if (gCurrent.failed) {
                 gFailed = gFailed + 1;
-                writeLine(join3("  ", full, " ... failed"));
+                writeLine(join3("  ", name, " ... failed"));
             } else {
                 gPassed = gPassed + 1;
-                writeLine(join3("  ", full, " ... ok"));
+                writeLine(join3("  ", name, " ... ok"));
             }
         }
         var i: I32 = 0;
@@ -189,7 +207,6 @@ module eokas.test {
         if (args.count() > 0) {
             gFilter = args[0];
         }
-        gPrefix = "";
         gMatched = 0;
         gPassed = 0;
         gFailed = 0;

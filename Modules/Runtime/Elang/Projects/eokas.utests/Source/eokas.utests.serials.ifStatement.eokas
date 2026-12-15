@@ -2,13 +2,11 @@ module eokas.utests.serials.ifStatement {
     import eokas.test;
 
     export func runSerialsIfStatement() -> void {
-        describe("if Statement", func() -> void {
-            test("if only", func() -> void {
-                var x: I32 = 10;
-                var y: I32 = 0;
-                if (x > 5) { y = 1; }
-                expect(y).toBe(1);
-            });
+        test("serials.ifStatement.ifOnly", func() -> void {
+            var x: I32 = 10;
+            var y: I32 = 0;
+            if (x > 5) { y = 1; }
+            expect(y).toBe(1);
         });
     }
 };

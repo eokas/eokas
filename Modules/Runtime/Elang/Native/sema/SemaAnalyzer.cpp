@@ -469,8 +469,7 @@ namespace eokas
             auto* thisSym = this->addValueSymbol(func->scope, "this", true, nullptr);
             thisSym->type = type;
             type->methods.push_back(func);
-            if (type->typeParams.empty())
-                pendingMethods.push_back(func);
+            pendingMethods.push_back(func);
         }
 
         this->checkStructSatisfies(type);

@@ -8,84 +8,82 @@ module eokas.utests.math {
     }
 
     export func runMath() -> void {
-        describe("math", func() -> void {
-            test("exported constants", func() -> void {
-                assert(EPSILON_4 > 0.0f, "eps4");
-                assert(EPSILON_5 > 0.0f, "eps5");
-                assert(EPSILON_6 > 0.0f, "eps6");
-                assert(almostEq(PI, 3.1415927f), "pi");
-                assert(almostEq(PI_MUL_2, PI + PI), "pi2");
-                assert(almostEq(PI_DIV_2, PI * 0.5f), "pi/2");
-                assert(almostEq(INV_PI * PI, 1.0f), "inv pi");
-                assert(almostEq(SQRT_2 * SQRT_2, 2.0f), "sqrt2");
-                assert(almostEq(SQRT_3 * SQRT_3, 3.0f), "sqrt3");
-                assert(almostEq(radianToAngle(1.0f), DEGREES_PER_RADIAN), "deg/rad");
-                assert(almostEq(angleToRadian(1.0f), RADIANS_PER_DEGREE), "rad/deg");
-            });
+        test("math.constants.exportedConstants", func() -> void {
+            assert(EPSILON_4 > 0.0f, "eps4");
+            assert(EPSILON_5 > 0.0f, "eps5");
+            assert(EPSILON_6 > 0.0f, "eps6");
+            assert(almostEq(PI, 3.1415927f), "pi");
+            assert(almostEq(PI_MUL_2, PI + PI), "pi2");
+            assert(almostEq(PI_DIV_2, PI * 0.5f), "pi/2");
+            assert(almostEq(INV_PI * PI, 1.0f), "inv pi");
+            assert(almostEq(SQRT_2 * SQRT_2, 2.0f), "sqrt2");
+            assert(almostEq(SQRT_3 * SQRT_3, 3.0f), "sqrt3");
+            assert(almostEq(radianToAngle(1.0f), DEGREES_PER_RADIAN), "deg/rad");
+            assert(almostEq(angleToRadian(1.0f), RADIANS_PER_DEGREE), "rad/deg");
+        });
 
-            test("abs min max", func() -> void {
-                assert(almostEq(abs(-4.0f), 4.0f), "abs neg");
-                assert(almostEq(abs(4.0f), 4.0f), "abs pos");
-                assert(almostEq(abs(0.0f), 0.0f), "abs zero");
-                assert(almostEq(min(3.0f, 7.0f), 3.0f), "min");
-                assert(almostEq(min(7.0f, 3.0f), 3.0f), "min swap");
-                assert(almostEq(max(3.0f, 7.0f), 7.0f), "max");
-                assert(almostEq(max(7.0f, 3.0f), 7.0f), "max swap");
-            });
+        test("math.abs.absMinMax", func() -> void {
+            assert(almostEq(abs(-4.0f), 4.0f), "abs neg");
+            assert(almostEq(abs(4.0f), 4.0f), "abs pos");
+            assert(almostEq(abs(0.0f), 0.0f), "abs zero");
+            assert(almostEq(min(3.0f, 7.0f), 3.0f), "min");
+            assert(almostEq(min(7.0f, 3.0f), 3.0f), "min swap");
+            assert(almostEq(max(3.0f, 7.0f), 7.0f), "max");
+            assert(almostEq(max(7.0f, 3.0f), 7.0f), "max swap");
+        });
 
-            test("clamp both bound orders", func() -> void {
-                assert(almostEq(clamp(5.0f, 0.0f, 3.0f), 3.0f), "hi");
-                assert(almostEq(clamp(-1.0f, 0.0f, 3.0f), 0.0f), "lo");
-                assert(almostEq(clamp(1.5f, 0.0f, 3.0f), 1.5f), "mid");
-                assert(almostEq(clamp(5.0f, 3.0f, 0.0f), 3.0f), "swapped hi");
-                assert(almostEq(clamp(-1.0f, 3.0f, 0.0f), 0.0f), "swapped lo");
-            });
+        test("math.clamp.clampBothBoundOrders", func() -> void {
+            assert(almostEq(clamp(5.0f, 0.0f, 3.0f), 3.0f), "hi");
+            assert(almostEq(clamp(-1.0f, 0.0f, 3.0f), 0.0f), "lo");
+            assert(almostEq(clamp(1.5f, 0.0f, 3.0f), 1.5f), "mid");
+            assert(almostEq(clamp(5.0f, 3.0f, 0.0f), 3.0f), "swapped hi");
+            assert(almostEq(clamp(-1.0f, 3.0f, 0.0f), 0.0f), "swapped lo");
+        });
 
-            test("lerp and between", func() -> void {
-                assert(almostEq(lerp(0.0f, 10.0f, 0.25f), 2.5f), "lerp");
-                assert(almostEq(lerp(10.0f, 0.0f, 0.25f), 7.5f), "lerp reverse");
-                expect(between(2.0f, 1.0f, 3.0f)).toBe(true);
-                expect(between(0.0f, 1.0f, 3.0f)).toBe(false);
-                expect(between(2.0f, 3.0f, 1.0f)).toBe(true);
-                expect(between(4.0f, 3.0f, 1.0f)).toBe(false);
-            });
+        test("math.interp.lerpAndBetween", func() -> void {
+            assert(almostEq(lerp(0.0f, 10.0f, 0.25f), 2.5f), "lerp");
+            assert(almostEq(lerp(10.0f, 0.0f, 0.25f), 7.5f), "lerp reverse");
+            expect(between(2.0f, 1.0f, 3.0f)).toBe(true);
+            expect(between(0.0f, 1.0f, 3.0f)).toBe(false);
+            expect(between(2.0f, 3.0f, 1.0f)).toBe(true);
+            expect(between(4.0f, 3.0f, 1.0f)).toBe(false);
+        });
 
-            test("angle conversion", func() -> void {
-                assert(almostEq(radianToAngle(PI), 180.0f), "rad to deg");
-                assert(almostEq(angleToRadian(180.0f), PI), "deg to rad");
-                assert(almostEq(radianToAngle(0.0f), 0.0f), "zero rad");
-                assert(almostEq(angleToRadian(0.0f), 0.0f), "zero deg");
-            });
+        test("math.angles.angleConversion", func() -> void {
+            assert(almostEq(radianToAngle(PI), 180.0f), "rad to deg");
+            assert(almostEq(angleToRadian(180.0f), PI), "deg to rad");
+            assert(almostEq(radianToAngle(0.0f), 0.0f), "zero rad");
+            assert(almostEq(angleToRadian(0.0f), 0.0f), "zero deg");
+        });
 
-            test("trig and sqrt", func() -> void {
-                assert(almostEq(sin(0.0f), 0.0f), "sin 0");
-                assert(almostEq(sin(PI), 0.0f), "sin pi");
-                assert(almostEq(sin(PI_DIV_2), 1.0f), "sin pi/2");
-                assert(almostEq(cos(0.0f), 1.0f), "cos 0");
-                assert(almostEq(cos(PI), -1.0f), "cos pi");
-                assert(almostEq(tan(0.0f), 0.0f), "tan 0");
-                assert(almostEq(acos(1.0f), 0.0f), "acos 1");
-                assert(almostEq(acos(0.0f), PI_DIV_2), "acos 0");
-                assert(almostEq(asin(0.0f), 0.0f), "asin 0");
-                assert(almostEq(asin(1.0f), PI_DIV_2), "asin 1");
-                assert(almostEq(atan2(0.0f, 1.0f), 0.0f), "atan2");
-                assert(almostEq(atan2(1.0f, 0.0f), PI_DIV_2), "atan2 y");
-                assert(almostEq(sqrt(25.0f), 5.0f), "sqrt");
-                assert(almostEq(sqrt(0.0f), 0.0f), "sqrt 0");
-            });
+        test("math.trig.trigAndSqrt", func() -> void {
+            assert(almostEq(sin(0.0f), 0.0f), "sin 0");
+            assert(almostEq(sin(PI), 0.0f), "sin pi");
+            assert(almostEq(sin(PI_DIV_2), 1.0f), "sin pi/2");
+            assert(almostEq(cos(0.0f), 1.0f), "cos 0");
+            assert(almostEq(cos(PI), -1.0f), "cos pi");
+            assert(almostEq(tan(0.0f), 0.0f), "tan 0");
+            assert(almostEq(acos(1.0f), 0.0f), "acos 1");
+            assert(almostEq(acos(0.0f), PI_DIV_2), "acos 0");
+            assert(almostEq(asin(0.0f), 0.0f), "asin 0");
+            assert(almostEq(asin(1.0f), PI_DIV_2), "asin 1");
+            assert(almostEq(atan2(0.0f, 1.0f), 0.0f), "atan2");
+            assert(almostEq(atan2(1.0f, 0.0f), PI_DIV_2), "atan2 y");
+            assert(almostEq(sqrt(25.0f), 5.0f), "sqrt");
+            assert(almostEq(sqrt(0.0f), 0.0f), "sqrt 0");
+        });
 
-            test("random is in unit interval", func() -> void {
-                val r = random();
-                expect(r >= 0.0f).toBe(true);
-                expect(r <= 1.0f).toBe(true);
-            });
+        test("math.random.randomIsInUnitInterval", func() -> void {
+            val r = random();
+            expect(r >= 0.0f).toBe(true);
+            expect(r <= 1.0f).toBe(true);
+        });
 
-            test("sample sin and cos curves", func() -> void {
-                assert(almostEq(sampleSinCurve(2.0f, 1.0f, 0.0f, 1.0f, 0.0f, PI, 0.0f), 1.0f), "sin t0");
-                assert(almostEq(sampleSinCurve(2.0f, 1.0f, 0.0f, 1.0f, 0.0f, PI, 0.5f), 3.0f), "sin t mid");
-                assert(almostEq(sampleCosCurve(2.0f, 1.0f, 0.0f, 1.0f, 0.0f, PI, 0.0f), 3.0f), "cos t0");
-                assert(almostEq(sampleCosCurve(2.0f, 1.0f, 0.0f, 1.0f, 0.0f, PI, 1.0f), -1.0f), "cos t1");
-            });
+        test("math.curves.sampleSinAndCosCurves", func() -> void {
+            assert(almostEq(sampleSinCurve(2.0f, 1.0f, 0.0f, 1.0f, 0.0f, PI, 0.0f), 1.0f), "sin t0");
+            assert(almostEq(sampleSinCurve(2.0f, 1.0f, 0.0f, 1.0f, 0.0f, PI, 0.5f), 3.0f), "sin t mid");
+            assert(almostEq(sampleCosCurve(2.0f, 1.0f, 0.0f, 1.0f, 0.0f, PI, 0.0f), 3.0f), "cos t0");
+            assert(almostEq(sampleCosCurve(2.0f, 1.0f, 0.0f, 1.0f, 0.0f, PI, 1.0f), -1.0f), "cos t1");
         });
     }
 };

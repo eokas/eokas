@@ -3,10 +3,8 @@ module eokas.utests.serials.parameters {
     import eokas.utests.serials.demo;
 
     export func runSerialsParameters() -> void {
-        describe("Parameters/Arguments", func() -> void {
-            test("pass by value", func() -> void {
-                expect(serialDemoTake(9)).toBe(9);
-            });
+        test("Parameters.Arguments.passByValue", func() -> void {
+            expect(serialDemoTake(9)).toBe(9);
         });
     }
 };

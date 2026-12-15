@@ -22,6 +22,7 @@ module eokas.utests {
     import eokas.utests.base.json;
     import eokas.utests.base.hom;
     import eokas.utests.base.os;
+    import eokas.utests.crypto.hash;
     import eokas.utests.io;
     import eokas.utests.serials;
 
@@ -51,6 +52,7 @@ module eokas.utests {
             runHom();
             runIo();
             runOs();
+            runCryptoHash();
         });
     }
 

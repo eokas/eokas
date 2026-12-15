@@ -2,12 +2,10 @@ module eokas.utests.serials.ifElse {
     import eokas.test;
 
     export func runSerialsIfElse() -> void {
-        describe("if else Statement", func() -> void {
-            test("if else", func() -> void {
-                var n: I32 = 0;
-                if (false) { n = 1; } else { n = 2; }
-                expect(n).toBe(2);
-            });
+        test("serials.ifElse.ifElse", func() -> void {
+            var n: I32 = 0;
+            if (false) { n = 1; } else { n = 2; }
+            expect(n).toBe(2);
         });
     }
 };

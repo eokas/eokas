@@ -44,85 +44,83 @@ module eokas.utests.lang.compat {
     }
 
     export func runCompat() -> void {
-        describe("lang/compat", func() -> void {
-            test("signed integer family widens narrow to wide", func() -> void {
-                var a: I8 = 3;
-                var b: I16 = a;
-                var c: I32 = b;
-                var d: I64 = c;
-                expect(b == 3).toBe(true);
-                expect(c).toBe(3);
-                expect(d == 3).toBe(true);
-            });
+        test("lang.compat.signedIntegerFamilyWidensNarrowToWide", func() -> void {
+            var a: I8 = 3;
+            var b: I16 = a;
+            var c: I32 = b;
+            var d: I64 = c;
+            expect(b == 3).toBe(true);
+            expect(c).toBe(3);
+            expect(d == 3).toBe(true);
+        });
 
-            test("unsigned integer family widens narrow to wide", func() -> void {
-                var u: U8 = 3;
-                var v: U16 = u;
-                var w: U32 = v;
-                var x: U64 = w;
-                expect(v == 3).toBe(true);
-                expect(w == 3).toBe(true);
-                expect(x == 3).toBe(true);
-            });
+        test("lang.compat.unsignedIntegerFamilyWidensNarrowToWide", func() -> void {
+            var u: U8 = 3;
+            var v: U16 = u;
+            var w: U32 = v;
+            var x: U64 = w;
+            expect(v == 3).toBe(true);
+            expect(w == 3).toBe(true);
+            expect(x == 3).toBe(true);
+        });
 
-            test("float family widens F32 to F64", func() -> void {
-                var x: F32 = 1.0f;
-                var y: F64 = x;
-                expect(y).toBe(1.0);
-            });
+        test("lang.compat.floatFamilyWidensF32ToF64", func() -> void {
+            var x: F32 = 1.0f;
+            var y: F64 = x;
+            expect(y).toBe(1.0);
+        });
 
-            test("integer literals adapt to annotated integer types", func() -> void {
-                var n: I16 = 3;
-                var u: U32 = 5;
-                expect(n == 3).toBe(true);
-                expect(u == 5).toBe(true);
-            });
+        test("lang.compat.integerLiteralsAdaptToAnnotatedIntegerTypes", func() -> void {
+            var n: I16 = 3;
+            var u: U32 = 5;
+            expect(n == 3).toBe(true);
+            expect(u == 5).toBe(true);
+        });
 
-            test("struct value is compatible with schema it satisfies", func() -> void {
-                var boxed: Named = Person { label = "ada" };
-                expect(boxed.name()).toBe("ada");
-                boxed = Person { label = "bob" };
-                expect(boxed.name()).toBe("bob");
-            });
+        test("lang.compat.structValueIsCompatibleWithSchemaItSatisfies", func() -> void {
+            var boxed: Named = Person { label = "ada" };
+            expect(boxed.name()).toBe("ada");
+            boxed = Person { label = "bob" };
+            expect(boxed.name()).toBe("bob");
+        });
 
-            test("To* inserts in a directed context", func() -> void {
-                var n: I32 = 65;
-                var narrow: I8 = n;
-                var asU: U32 = n;
-                var f: F64 = n;
-                var flag: Bool = n;
-                var text: String = n;
-                var again: I32 = 0;
-                again = asU;
-                var packed = Array<U8>{ n };
-                expect(narrow == 65).toBe(true);
-                expect(asU == 65).toBe(true);
-                expect(f == 65.0).toBe(true);
-                expect(flag).toBe(true);
-                expect(text).toBe("65");
-                expect(again == 65).toBe(true);
-                expect(packed[0] == 65).toBe(true);
-                expect(slotArg(n)).toBe("65");
-                expect(slotRet(n) == 65).toBe(true);
+        test("lang.compat.toInsertsInADirectedContext", func() -> void {
+            var n: I32 = 65;
+            var narrow: I8 = n;
+            var asU: U32 = n;
+            var f: F64 = n;
+            var flag: Bool = n;
+            var text: String = n;
+            var again: I32 = 0;
+            again = asU;
+            var packed = Array<U8>{ n };
+            expect(narrow == 65).toBe(true);
+            expect(asU == 65).toBe(true);
+            expect(f == 65.0).toBe(true);
+            expect(flag).toBe(true);
+            expect(text).toBe("65");
+            expect(again == 65).toBe(true);
+            expect(packed[0] == 65).toBe(true);
+            expect(slotArg(n)).toBe("65");
+            expect(slotRet(n) == 65).toBe(true);
 
-                var ch: Char = 'A';
-                var bits: I32 = ch;
-                var s: String = ch;
-                expect(bits == 65).toBe(true);
-                expect(s).toBe("A");
+            var ch: Char = 'A';
+            var bits: I32 = ch;
+            var s: String = ch;
+            expect(bits == 65).toBe(true);
+            expect(s).toBe("A");
 
-                var label: String = SlotLabel { };
-                expect(label).toBe("ada");
+            var label: String = SlotLabel { };
+            expect(label).toBe("ada");
 
-                expect(slotGeneric<String>(65)).toBe("65");
-                var u8v: U8 = 65;
-                var i32v: I32 = 65;
-                expect(pairSlot(u8v, i32v) == 65).toBe(true);
+            expect(slotGeneric<String>(65)).toBe("65");
+            var u8v: U8 = 65;
+            var i32v: I32 = 65;
+            expect(pairSlot(u8v, i32v) == 65).toBe(true);
 
-                var defaults = SlotDefaults { };
-                expect(defaults.narrow == 65).toBe(true);
-                expect(defaults.text).toBe("65");
-            });
+            var defaults = SlotDefaults { };
+            expect(defaults.narrow == 65).toBe(true);
+            expect(defaults.text).toBe("65");
         });
     }
 };

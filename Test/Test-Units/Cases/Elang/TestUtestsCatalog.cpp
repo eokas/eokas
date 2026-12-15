@@ -7,23 +7,28 @@
 using namespace eokas;
 using namespace eokas::elang_test;
 
+static constexpr const char* kCompileSnippetCatalogRel =
+    "Test/Test-Units/Cases/Elang/Fixtures/eokas.utests";
+static constexpr const char* kCompileSnippetCatalogDeployed =
+    "Cases/Elang/Fixtures/eokas.utests";
+
 // Compiler snippet catalog for eokas.utests-related regressions (spec: package Tests/
-// is only for .eokas integration tests; manifests and nested snippets live in Test-Units).
+// is only for .eokas integration tests; manifests and nested snippets live under Cases/).
 static String compileSnippetCatalogRoot() {
     std::vector<String> candidates;
     String exeDir = File::basePath(Process::executingPath());
     if (!exeDir.isEmpty()) {
         candidates.push_back(File::combinePath(
             File::combinePath(File::combinePath(exeDir, ".."), ".."),
-            "Test/Test-Units/Fixtures/eokas.utests"));
+            kCompileSnippetCatalogRel));
         candidates.push_back(File::combinePath(
             File::combinePath(exeDir, "Test-Units"),
-            "Fixtures/eokas.utests"));
+            kCompileSnippetCatalogDeployed));
     }
 #ifdef EOKAS_ELANG_LIBRARY_DIR
     candidates.push_back(File::combinePath(
         File::combinePath(String(EOKAS_ELANG_LIBRARY_DIR), "../../../.."),
-        "Test/Test-Units/Fixtures/eokas.utests"));
+        kCompileSnippetCatalogRel));
 #endif
     for (const String& root : candidates) {
         if (root.isEmpty())
@@ -182,7 +187,7 @@ EOKAS_TEST_CASE(utestsGenericsCatalog) {
     String catalogRoot = compileSnippetCatalogRoot();
     if (catalogRoot.isEmpty()) {
         printf("utestsGenericsCatalog: compile snippet catalog not found "
-               "(expected Test/Test-Units/Fixtures/eokas.utests)\n");
+               "(expected %s)\n", kCompileSnippetCatalogRel);
         return 1;
     }
     int failed = 0;

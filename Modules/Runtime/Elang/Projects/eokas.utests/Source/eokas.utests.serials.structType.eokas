@@ -8,12 +8,10 @@ module eokas.utests.serials.structType {
     }
 
     export func runSerialsStructType() -> void {
-        describe("Go Struct", func() -> void {
-            test("person fields", func() -> void {
-                var pers = SerialPerson { name = "Hege", age = 45, salary = 6000 };
-                expect(pers.name).toBe("Hege");
-                expect(pers.age).toBe(45);
-            });
+        test("serials.structType.personFields", func() -> void {
+            var pers = SerialPerson { name = "Hege", age = 45, salary = 6000 };
+            expect(pers.name).toBe("Hege");
+            expect(pers.age).toBe(45);
         });
     }
 };

@@ -4,18 +4,14 @@ module eokas.samples.test {
 
     export func runTest(val args: Array<String>) -> I32 {
         return suite(args, func() -> void {
-            describe("time", func() -> void {
-                test("epoch", func() -> void {
-                    var point = timePointFromTimestamp(0);
-                    assert(point.year() == 1970, "year");
-                    assert(point.dayOfWeek() == 4, "weekday");
-                    expect(point.toString()).toBe("1970-01-01 00:00:00");
-                });
+            test("time.epoch", func() -> void {
+                var point = timePointFromTimestamp(0);
+                assert(point.year() == 1970, "year");
+                assert(point.dayOfWeek() == 4, "weekday");
+                expect(point.toString()).toBe("1970-01-01 00:00:00");
             });
-            describe("math", func() -> void {
-                test("add", func() -> void {
-                    expect(1 + 1).toBe(2);
-                });
+            test("math.add", func() -> void {
+                expect(1 + 1).toBe(2);
             });
         });
     }

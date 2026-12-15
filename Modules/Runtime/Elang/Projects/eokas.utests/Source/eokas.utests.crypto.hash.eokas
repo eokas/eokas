@@ -1,0 +1,65 @@
+module eokas.utests.crypto.hash {
+    import eokas.test;
+    import eokas.crypto.hash;
+
+    func bytesChunk(val byteVal: U8, val count: I32) -> Array<U8> {
+        var block: Array<U8> = Array<U8>{ };
+        var i: I32 = 0;
+        while (i < count) {
+            block.push(byteVal);
+            i = i + 1;
+        }
+        return block;
+    }
+
+    func bytesFromString(val s: String) -> Array<U8> {
+        var bytes: Array<U8> = Array<U8>{ };
+        var i: I32 = 0;
+        val n = s.count();
+        while (i < n) {
+            bytes.push(s.at(i).toU32());
+            i = i + 1;
+        }
+        return bytes;
+    }
+
+    export func runCryptoHash() -> void {
+        test("crypto.hash.md5AndSha256Vectors", func() -> void {
+            val input = "eokas-test-hash";
+            val md5Expected = "165f496c17b648d9ca4e1c8face803c5";
+            val shaExpected = "216fd0525ecaffc3b4a48fc5e98e1e69f387f2627c789df2e8b9c5e90df9c09b";
+            expect(md5(input) == md5Expected).toBe(true);
+            expect(MD5 { }.compute(input) == md5Expected).toBe(true);
+            expect(sha256(input) == shaExpected).toBe(true);
+            expect(SHA256 { }.compute(input) == shaExpected).toBe(true);
+        });
+
+        test("crypto.hash.sha256IncrementalUpdate", func() -> void {
+            val input = "eokas-test-hash";
+            val full = sha256(input);
+            var split = SHA256 { };
+            split.reset();
+            val p1 = bytesFromString("eokas-");
+            val p2 = bytesFromString("test-hash");
+            split.update(p1, 0, p1.count());
+            split.update(p2, 0, p2.count());
+            expect(split.finish() == full).toBe(true);
+        });
+
+        test("crypto.hash.sha256EmptyString", func() -> void {
+            var empty = SHA256 { };
+            empty.reset();
+            expect(empty.finish() == sha256("")).toBe(true);
+        });
+
+        test("crypto.hash.sha256ChunkedBinary", func() -> void {
+            val block = bytesChunk(0x11, 65);
+            var parts = SHA256 { };
+            parts.reset();
+            parts.update(block, 0, 64);
+            parts.update(block, 64, 1);
+            val oneShot = SHA256 { }.computeBytes(block, 0, block.count());
+            expect(parts.finish() == oneShot).toBe(true);
+        });
+    }
+};

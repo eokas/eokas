@@ -16,13 +16,11 @@ module eokas.utests.lang.metadata {
     }
 
     export func runMeta() -> void {
-        describe("lang/metadata", func() -> void {
-            test("annotated struct still constructs and runs", func() -> void {
-                var p = TaggedPoint { x = 3, y = 4 };
-                expect(p.x).toBe(3);
-                expect(p.y).toBe(4);
-                expect(p.getX()).toBe(3);
-            });
+        test("lang.metadata.annotatedStructStillConstructsAndRuns", func() -> void {
+            var p = TaggedPoint { x = 3, y = 4 };
+            expect(p.x).toBe(3);
+            expect(p.y).toBe(4);
+            expect(p.getX()).toBe(3);
         });
     }
 };

@@ -2,11 +2,9 @@ module eokas.utests.serials.comparison {
     import eokas.test;
 
     export func runSerialsComparison() -> void {
-        describe("Comparison", func() -> void {
-            test("relational", func() -> void {
-                expect(2 > 1).toBe(true);
-                expect(1 == 1).toBe(true);
-            });
+        test("serials.comparison.relational", func() -> void {
+            expect(2 > 1).toBe(true);
+            expect(1 == 1).toBe(true);
         });
     }
 };

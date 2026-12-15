@@ -2,11 +2,9 @@ module eokas.utests.serials.logical {
     import eokas.test;
 
     export func runSerialsLogical() -> void {
-        describe("Logical", func() -> void {
-            test("and or not", func() -> void {
-                expect(true && false).toBe(false);
-                expect(!false).toBe(true);
-            });
+        test("serials.logical.andOrNot", func() -> void {
+            expect(true && false).toBe(false);
+            expect(!false).toBe(true);
         });
     }
 };

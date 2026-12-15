@@ -7,6 +7,11 @@
       "source": { "path": "../../Library/eokas.base" }
     },
     {
+      "name": "eokas.crypto",
+      "version": "1.0.0",
+      "source": { "path": "../../Library/eokas.crypto" }
+    },
+    {
       "name": "eokas.io",
       "version": "1.0.0",
       "source": { "path": "../../Library/eokas.io" }

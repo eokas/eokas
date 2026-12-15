@@ -2,12 +2,10 @@ module eokas.utests.serials.conditions {
     import eokas.test;
 
     export func runSerialsConditions() -> void {
-        describe("Go Conditions", func() -> void {
-            test("decision making", func() -> void {
-                var n: I32 = 0;
-                if (true) { n = 1; }
-                expect(n).toBe(1);
-            });
+        test("serials.conditions.decisionMaking", func() -> void {
+            var n: I32 = 0;
+            if (true) { n = 1; }
+            expect(n).toBe(1);
         });
     }
 };

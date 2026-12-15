@@ -30,6 +30,7 @@
       "eokas.utests.base.hom",
       "eokas.utests.base.json",
       "eokas.utests.base.os",
+      "eokas.utests.crypto.hash",
       "eokas.utests.io",
       "eokas.utests.serials",
       "eokas.utests.serials.demo",
@@ -77,7 +78,8 @@
     "eokas.test": { "path": "../../Library/eokas.test" },
     "eokas.math": { "path": "../../Library/eokas.math" },
     "eokas.base": { "path": "../../Library/eokas.base" },
-    "eokas.io": { "path": "../../Library/eokas.io" }
+    "eokas.io": { "path": "../../Library/eokas.io" },
+    "eokas.crypto": { "path": "../../Library/eokas.crypto" }
   },
   "target": { "name": "eokas.utests", "kind": "executable" }
 }

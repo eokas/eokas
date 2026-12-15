@@ -3,13 +3,11 @@ module eokas.utests.serials.slices {
     import eokas.kernel;
 
     export func runSerialsSlices() -> void {
-        describe("Go Slices", func() -> void {
-            test("empty and literal slice", func() -> void {
-                var empty = Array<I32>{};
-                expect(empty.count()).toBe(0);
-                var words = Array<String>{"Go", "Slices"};
-                expect(words.count()).toBe(2);
-            });
+        test("serials.slices.emptyAndLiteralSlice", func() -> void {
+            var empty = Array<I32>{};
+            expect(empty.count()).toBe(0);
+            var words = Array<String>{"Go", "Slices"};
+            expect(words.count()).toBe(2);
         });
     }
 };

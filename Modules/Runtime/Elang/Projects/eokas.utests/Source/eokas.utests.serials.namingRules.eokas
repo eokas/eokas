@@ -2,11 +2,9 @@ module eokas.utests.serials.namingRules {
     import eokas.test;
 
     export func runSerialsNamingRules() -> void {
-        describe("Naming Rules", func() -> void {
-            test("camelCase names", func() -> void {
-                var myNumber: I32 = 50;
-                expect(myNumber).toBe(50);
-            });
+        test("serials.namingRules.camelcaseNames", func() -> void {
+            var myNumber: I32 = 50;
+            expect(myNumber).toBe(50);
         });
     }
 };

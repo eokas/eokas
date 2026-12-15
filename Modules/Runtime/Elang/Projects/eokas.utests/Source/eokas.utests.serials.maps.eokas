@@ -3,15 +3,13 @@ module eokas.utests.serials.maps {
     import eokas.base.hom;
 
     export func runSerialsMaps() -> void {
-        describe("Go Maps", func() -> void {
-            test("brand model year", func() -> void {
-                var a = homObject();
-                a.set("brand", homString("Ford"));
-                a.set("model", homString("Mustang"));
-                a.set("year", homString("1964"));
-                expect(a.get("brand").asString()).toBe("Ford");
-                expect(a.get("model").asString()).toBe("Mustang");
-            });
+        test("serials.maps.brandModelYear", func() -> void {
+            var a = homObject();
+            a.set("brand", homString("Ford"));
+            a.set("model", homString("Mustang"));
+            a.set("year", homString("1964"));
+            expect(a.get("brand").asString()).toBe("Ford");
+            expect(a.get("model").asString()).toBe("Mustang");
         });
     }
 };

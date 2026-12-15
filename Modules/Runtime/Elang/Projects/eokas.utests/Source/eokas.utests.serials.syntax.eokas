@@ -2,12 +2,10 @@ module eokas.utests.serials.syntax {
     import eokas.test;
 
     export func runSerialsSyntax() -> void {
-        describe("Go Syntax", func() -> void {
-            test("statements terminate with semicolon", func() -> void {
-                var a: I32 = 1;
-                var b: I32 = 2;
-                expect(a + b).toBe(3);
-            });
+        test("serials.syntax.statementsTerminateWithSemicolon", func() -> void {
+            var a: I32 = 1;
+            var b: I32 = 2;
+            expect(a + b).toBe(3);
         });
     }
 };

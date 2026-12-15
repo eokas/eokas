@@ -1,0 +1,11 @@
+{
+  "name": "eokas.crypto",
+  "version": "1.0.0",
+  "description": "MD5 and SHA256 message digests (pure eokas)",
+  "eokas": {
+    "engine": "eokas@01",
+    "source": "./Source/",
+    "modules": ["eokas.crypto.hash"]
+  },
+  "target": { "kind": "static" }
+}
