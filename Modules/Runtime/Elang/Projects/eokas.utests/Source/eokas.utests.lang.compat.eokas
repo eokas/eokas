@@ -103,6 +103,7 @@ module eokas.utests.lang.compat {
             expect(text).toBe("65");
             expect(again == 65).toBe(true);
             expect(packed.get(0) == 65).toBe(true);
+            drop(packed);
             expect(slotArg(n)).toBe("65");
             expect(slotRet(n) == 65).toBe(true);
 

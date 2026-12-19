@@ -64,6 +64,18 @@ namespace {
     }
 
 #ifdef _WIN32
+    struct FindGuard {
+        HANDLE h;
+        ~FindGuard() { if (h != INVALID_HANDLE_VALUE) FindClose(h); }
+    };
+#else
+    struct DirGuard {
+        DIR* d;
+        ~DirGuard() { if (d) closedir(d); }
+    };
+#endif
+
+#ifdef _WIN32
     void fileTimeToUnix(FILETIME* ft, int64_t* out) {
         ULARGE_INTEGER uln;
         uln.LowPart = ft->dwLowDateTime;
@@ -413,6 +425,7 @@ int64_t ioInfoListOpen(const char* path) {
     WIN32_FIND_DATAA f;
     HANDLE h = FindFirstFileA(search.c_str(), &f);
     if (h != INVALID_HANDLE_VALUE) {
+        FindGuard guard{h};
         do {
             FileRec info;
             info.name = f.cFileName;
@@ -427,11 +440,11 @@ int64_t ioInfoListOpen(const char* path) {
             fileTimeToUnix(&f.ftCreationTime, &info.ctime);
             list.push_back(info);
         } while (FindNextFileA(h, &f));
-        FindClose(h);
     }
 #else
     DIR* dir = opendir(path);
     if (dir != nullptr) {
+        DirGuard guard{dir};
         dirent* ptr = nullptr;
         while ((ptr = readdir(dir)) != nullptr) {
             FileRec info;
@@ -447,7 +460,6 @@ int64_t ioInfoListOpen(const char* path) {
             info.ctime = (int64_t)status.st_ctime;
             list.push_back(info);
         }
-        closedir(dir);
     }
 #endif
     int64_t id = gNextList++;
@@ -525,19 +537,19 @@ int64_t ioNameListOpen(const char* path) {
     WIN32_FIND_DATAA f;
     HANDLE h = FindFirstFileA(search.c_str(), &f);
     if (h != INVALID_HANDLE_VALUE) {
+        FindGuard guard{h};
         do {
             if (!(f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
                 list.push_back(f.cFileName);
         } while (FindNextFileA(h, &f));
-        FindClose(h);
     }
 #else
     DIR* dir = opendir(path);
     if (dir != nullptr) {
+        DirGuard guard{dir};
         dirent* ptr = nullptr;
         while ((ptr = readdir(dir)) != nullptr)
             list.push_back(ptr->d_name);
-        closedir(dir);
     }
 #endif
     return storeNames(std::move(list));
@@ -555,6 +567,7 @@ int64_t ioFolderListOpen(const char* path) {
     WIN32_FIND_DATAA f;
     HANDLE h = FindFirstFileA(search.c_str(), &f);
     if (h != INVALID_HANDLE_VALUE) {
+        FindGuard guard{h};
         do {
             if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
                 const char* name = f.cFileName;
@@ -563,11 +576,11 @@ int64_t ioFolderListOpen(const char* path) {
                 list.push_back(name);
             }
         } while (FindNextFileA(h, &f));
-        FindClose(h);
     }
 #else
     DIR* dir = opendir(path);
     if (dir != nullptr) {
+        DirGuard guard{dir};
         dirent* ptr = nullptr;
         while ((ptr = readdir(dir)) != nullptr) {
             const char* name = ptr->d_name;
@@ -575,7 +588,6 @@ int64_t ioFolderListOpen(const char* path) {
                 continue;
             list.push_back(name);
         }
-        closedir(dir);
     }
 #endif
     return storeNames(std::move(list));

@@ -28,7 +28,6 @@ module eokas.test {
 
     func clearMessages() -> void {
         gMessages.drop();
-        gMessages = List<String> { };
     }
 
     func join2(val a: String, val b: String) -> String {

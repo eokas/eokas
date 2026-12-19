@@ -11,6 +11,7 @@ module eokas.utests.base.hom {
             expect(arr.getAt(0).isNumber()).toBe(true);
             expect(arr.getAt(0).asNumber()).toBe(1.0);
             expect(arr.getAt(1).asNumber()).toBe(2.0);
+            arr.drop();
         });
 
         test("base.hom.homobjectSetGetOverwrite", func() -> void {
@@ -19,17 +20,24 @@ module eokas.utests.base.hom {
             expect(obj.get("a").asString()).toBe("one");
             obj.set("a", homString("two"));
             expect(obj.get("a").asString()).toBe("two");
+            obj.drop();
         });
 
         test("base.hom.wrongKindAccessorsReturnEmpty", func() -> void {
             var num = homNumber(3.0);
             expect(num.isObject()).toBe(false);
-            expect(num.get("x").isNull()).toBe(true);
+            var missingKey = num.get("x");
+            expect(missingKey.isNull()).toBe(true);
+            missingKey.drop();
             expect(num.isArray()).toBe(false);
-            expect(num.getAt(0).isNull()).toBe(true);
+            var missingAt = num.getAt(0);
+            expect(missingAt.isNull()).toBe(true);
+            missingAt.drop();
             var s = homString("hi");
             expect(s.asNumber()).toBe(0.0);
             expect(s.asString()).toBe("hi");
+            num.drop();
+            s.drop();
         });
     }
 };

@@ -477,7 +477,8 @@ std::vector<CpuRec> queryCpus()
     natural_t count = 0;
     processor_info_array_t info = nullptr;
     mach_msg_type_number_t infoCount = 0;
-    if (host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &count, &info, &infoCount) == KERN_SUCCESS) {
+    mach_port_t host = mach_host_self();
+    if (host_processor_info(host, PROCESSOR_CPU_LOAD_INFO, &count, &info, &infoCount) == KERN_SUCCESS) {
         auto* load = (processor_cpu_load_info_t)info;
         for (natural_t i = 0; i < count && i < cpus.size(); ++i) {
             cpus[i].user = load[i].cpu_ticks[CPU_STATE_USER];
@@ -487,6 +488,7 @@ std::vector<CpuRec> queryCpus()
         }
         vm_deallocate(mach_task_self(), (vm_address_t)info, infoCount * sizeof(integer_t));
     }
+    mach_port_deallocate(mach_task_self(), host);
 #else
     CpuRec current;
     bool hasCurrent = false;
@@ -596,6 +598,7 @@ void queryMemory(uint64_t& total, uint64_t& available, uint64_t& process)
             total = available
                 + (uint64_t)(vm_stat.active_count + vm_stat.inactive_count + vm_stat.wire_count) * (uint64_t)pagesize;
     }
+    mach_port_deallocate(mach_task_self(), host_port);
 #ifdef MACH_TASK_BASIC_INFO
     mach_task_basic_info_data_t t_info;
     mach_msg_type_number_t t_info_count = MACH_TASK_BASIC_INFO_COUNT;
@@ -663,6 +666,10 @@ std::vector<EnvRec> queryEnvs()
     LPCH block = GetEnvironmentStringsA();
     if (block == nullptr)
         return envs;
+    struct EnvBlock {
+        LPCH p;
+        ~EnvBlock() { if (p) FreeEnvironmentStringsA(p); }
+    } guard{block};
     for (LPCSTR cur = block; *cur != '\0'; cur += std::strlen(cur) + 1) {
         if (*cur == '=')
             continue;
@@ -674,7 +681,6 @@ std::vector<EnvRec> queryEnvs()
         rec.value = eq + 1;
         envs.push_back(rec);
     }
-    FreeEnvironmentStringsA(block);
 #else
     char** envp = nullptr;
 #if defined(__APPLE__)
@@ -725,16 +731,18 @@ std::string queryHomeDir()
     HANDLE token = nullptr;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
         return "";
+    struct TokenGuard {
+        HANDLE h;
+        ~TokenGuard() { if (h) CloseHandle(h); }
+    } guard{token};
     char buf[MAX_PATH] = {0};
     DWORD size = MAX_PATH;
     BOOL ok = GetUserProfileDirectoryA(token, buf, &size);
     if (!ok && GetLastError() == ERROR_INSUFFICIENT_BUFFER && size > 0) {
         std::vector<char> big(size);
         ok = GetUserProfileDirectoryA(token, big.data(), &size);
-        CloseHandle(token);
         return ok ? stripTrailingSep(big.data()) : std::string();
     }
-    CloseHandle(token);
     return ok ? stripTrailingSep(buf) : std::string();
 #else
     std::string home = queryEnv("HOME");
@@ -860,6 +868,10 @@ std::vector<NicRec> queryNics()
     struct ifaddrs* addrs = nullptr;
     if (getifaddrs(&addrs) != 0)
         return list;
+    struct IfAddrsGuard {
+        ifaddrs* p;
+        ~IfAddrsGuard() { if (p) freeifaddrs(p); }
+    } guard{addrs};
     std::map<std::string, std::string> macs;
     for (auto* p = addrs; p != nullptr; p = p->ifa_next) {
         if (p->ifa_addr == nullptr)
@@ -883,11 +895,14 @@ std::vector<NicRec> queryNics()
             nic.mac = it->second;
         list.push_back(nic);
     }
-    freeifaddrs(addrs);
 #elif defined(__APPLE__)
     struct ifaddrs* addrs = nullptr;
     if (getifaddrs(&addrs) != 0)
         return list;
+    struct IfAddrsGuard {
+        ifaddrs* p;
+        ~IfAddrsGuard() { if (p) freeifaddrs(p); }
+    } guard{addrs};
     std::map<std::string, std::string> macs;
 #if !TARGET_OS_IPHONE
     for (auto* p = addrs; p != nullptr; p = p->ifa_next) {
@@ -915,7 +930,6 @@ std::vector<NicRec> queryNics()
 #endif
         list.push_back(nic);
     }
-    freeifaddrs(addrs);
 #endif
     return list;
 }

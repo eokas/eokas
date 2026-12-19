@@ -184,7 +184,10 @@ module eokas.base.json {
                 return "";
             }
             if (c == '\'' || c == '"') {
-                return this.nextString(c).asString();
+                var node = this.nextString(c);
+                val text = node.asString();
+                node.drop();
+                return text;
             }
             if (c.isAlpha_()) {
                 return this.nextIdentifier(c);
@@ -209,8 +212,10 @@ module eokas.base.json {
                 if (c == ',') {
                     continue;
                 }
+                list.drop();
                 return HomNode { };
             }
+            list.drop();
             return HomNode { };
         }
 
@@ -228,6 +233,7 @@ module eokas.base.json {
                 val name = this.nextName();
                 val separator = this.nextCleanChar();
                 if (separator != ':' && separator != '=') {
+                    object.drop();
                     return HomNode { };
                 }
                 if (this.position < this.source.count() && this.source.at(this.position) == '>') {
@@ -242,8 +248,10 @@ module eokas.base.json {
                 if (c == ';' || c == ',') {
                     continue;
                 }
+                object.drop();
                 return HomNode { };
             }
+            object.drop();
             return HomNode { };
         }
 

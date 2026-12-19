@@ -94,7 +94,7 @@ EOKAS_TEST_CASE(specControlCondMustBeBool) {
         "};\n").contains("condition must be of type 'Bool'"));
     EOKAS_EXPECT(semaDump(
         "module demo {\n"
-        "  func f(val r: Ref<I32>) -> I32 {\n"
+        "  func f(val r: Slot<I32>) -> I32 {\n"
         "    if (r) { return 0; }\n"
         "    return 1;\n"
         "  }\n"

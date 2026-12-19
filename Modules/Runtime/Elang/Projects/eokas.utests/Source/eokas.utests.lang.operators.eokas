@@ -100,6 +100,7 @@ module eokas.utests.lang.operators {
             arr.at(0).set(item + 1);
             expect(arr.get(0)).toBe(2);
             expect(arr.get((1 + 1).toU64())).toBe(3);
+            drop(arr);
         });
     }
 };

@@ -10,7 +10,7 @@ EOKAS_TEST_CASE(specKernelMakeDrop) {
         "  import eokas.kernel;\n"
         "  func f() -> I32 {\n"
         "    val h = make<I64>(3);\n"
-        "    val rb: Ref<I64> = h.at(1);\n"
+        "    val rb: Slot<I64> = h.at(1);\n"
         "    h.set(0, 9);\n"
         "    val live: Bool = h.valid();\n"
         "    drop(h);\n"
@@ -21,7 +21,7 @@ EOKAS_TEST_CASE(specKernelMakeDrop) {
     EOKAS_EXPECT(run.compileDemo(demo));
     String source = run.codegen();
     EOKAS_EXPECT(source.contains("eokas_heap<"));
-    EOKAS_EXPECT(source.contains("eokas_ref<"));
+    EOKAS_EXPECT(source.contains("eokas_slot<"));
     EOKAS_EXPECT(source.contains("eokas_heap_make<"));
     EOKAS_EXPECT(source.contains("eokas_heap_at("));
     EOKAS_EXPECT(source.contains("eokas_heap_set("));

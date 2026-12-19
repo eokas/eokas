@@ -26,8 +26,8 @@ namespace eokas
         }
         if (name == "Heap")
             return this->resolveHandleType(name, SemaTypeKind::HEAP, node, scope);
-        if (name == "Ref")
-            return this->resolveHandleType(name, SemaTypeKind::REF, node, scope);
+        if (name == "Slot")
+            return this->resolveHandleType(name, SemaTypeKind::SLOT, node, scope);
 
         if (auto* prim = registry->getPrimitive(name))
             return prim;
@@ -316,7 +316,7 @@ namespace eokas
                 return iter != binding.end() ? iter->second : t;
             }
             case SemaTypeKind::HEAP:
-            case SemaTypeKind::REF:
+            case SemaTypeKind::SLOT:
             {
                 auto* h = static_cast<SemaTypeHandle*>(t);
                 SemaType* elem = this->substituteType(h->element, binding);
@@ -413,7 +413,7 @@ namespace eokas
         }
         if (paramType->getKind() != argType->getKind())
             return SemaTypeRegistry::couldCastTo(argType, paramType);
-        if (paramType->isHeap() || paramType->isRef())
+        if (paramType->isHeap() || paramType->isSlot())
         {
             auto* ph = static_cast<SemaTypeHandle*>(paramType);
             auto* ah = static_cast<SemaTypeHandle*>(argType);

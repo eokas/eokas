@@ -10,6 +10,7 @@ module eokas.utests.serials.maps {
             a.set("year", homString("1964"));
             expect(a.get("brand").asString()).toBe("Ford");
             expect(a.get("model").asString()).toBe("Mustang");
+            a.drop();
         });
     }
 };

@@ -51,7 +51,7 @@ namespace eokas
         bool isEnum() const { return kind == SemaTypeKind::ENUM; }
         bool isSchema() const { return kind == SemaTypeKind::SCHEMA; }
         bool isHeap() const { return kind == SemaTypeKind::HEAP; }
-        bool isRef() const { return kind == SemaTypeKind::REF; }
+        bool isSlot() const { return kind == SemaTypeKind::SLOT; }
         bool isGenericParam() const { return kind == SemaTypeKind::GENERIC_PARAM; }
         bool isError() const { return kind == SemaTypeKind::ERROR_TYPE; }
 
@@ -224,7 +224,7 @@ namespace eokas
         }
     };
 
-    // built-in Array<T> / Heap<T> / Ref<T>
+    // built-in Array<T> / Heap<T> / Slot<T>
     class SemaTypeHandle : public SemaType
     {
     public:

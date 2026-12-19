@@ -99,6 +99,7 @@ module eokas.utests.lang.builtins {
             xs.at(2).set(3);
             expect(xs.count()).toBe(3);
             expect(xs.get(1)).toBe(2);
+            drop(xs);
         });
 
         test("lang.builtins.stringCountAtConcatSliceReplaceStartswith", func() -> void {

@@ -23,9 +23,11 @@ module eokas.io.streams {
             var chunk = src.read(1024);
             val isize = chunk.count().toI32();
             if (isize == 0) {
+                chunk.drop();
                 break;
             }
             val osize = dest.write(chunk);
+            chunk.drop();
             if (isize < 1024 || osize < isize) {
                 break;
             }
@@ -107,15 +109,21 @@ module eokas.io.streams {
 
         func readU8(var value: U8) -> Bool {
             var b = this.read(1);
-            if (b.count() != 1) { return false; }
+            if (b.count() != 1) {
+                b.drop();
+                return false;
+            }
             value = b.get(0);
+            b.drop();
             return true;
         }
         func writeU8(val value: U8) -> Bool {
             var bytes = List<U8> { };
             bytes.resize(1);
             bytes.set(0, value);
-            return this.write(bytes) == 1;
+            val ok = this.write(bytes) == 1;
+            bytes.drop();
+            return ok;
         }
         func readI8(var value: I8) -> Bool {
             var u: U8 = 0;
@@ -128,10 +136,14 @@ module eokas.io.streams {
         }
         func readU16(var value: U16) -> Bool {
             var b = this.read(2);
-            if (b.count() != 2) { return false; }
+            if (b.count() != 2) {
+                b.drop();
+                return false;
+            }
             val b0: U32 = b.get(0);
             val b1: U32 = b.get(1);
             value = b0 | (b1 |< 8);
+            b.drop();
             return true;
         }
         func writeU16(val value: U16) -> Bool {
@@ -140,7 +152,9 @@ module eokas.io.streams {
             bytes.resize(2);
             bytes.set(0, u.toU8());
             bytes.set(1, (u |> 8).toU8());
-            return this.write(bytes) == 2;
+            val ok = this.write(bytes) == 2;
+            bytes.drop();
+            return ok;
         }
         func readI16(var value: I16) -> Bool {
             var u: U16 = 0;
@@ -153,12 +167,16 @@ module eokas.io.streams {
         }
         func readU32(var value: U32) -> Bool {
             var b = this.read(4);
-            if (b.count() != 4) { return false; }
+            if (b.count() != 4) {
+                b.drop();
+                return false;
+            }
             val b0: U32 = b.get(0);
             val b1: U32 = b.get(1);
             val b2: U32 = b.get(2);
             val b3: U32 = b.get(3);
             value = b0 | (b1 |< 8) | (b2 |< 16) | (b3 |< 24);
+            b.drop();
             return true;
         }
         func writeU32(val value: U32) -> Bool {
@@ -168,7 +186,9 @@ module eokas.io.streams {
             bytes.set(1, ((value |> 8) & 0xff).toU8());
             bytes.set(2, ((value |> 16) & 0xff).toU8());
             bytes.set(3, ((value |> 24) & 0xff).toU8());
-            return this.write(bytes) == 4;
+            val ok = this.write(bytes) == 4;
+            bytes.drop();
+            return ok;
         }
         func readI32(var value: I32) -> Bool {
             var u: U32 = 0;
@@ -181,7 +201,10 @@ module eokas.io.streams {
         }
         func readU64(var value: U64) -> Bool {
             var b = this.read(8);
-            if (b.count() != 8) { return false; }
+            if (b.count() != 8) {
+                b.drop();
+                return false;
+            }
             val b0: U64 = b.get(0);
             val b1: U64 = b.get(1);
             val b2: U64 = b.get(2);
@@ -191,6 +214,7 @@ module eokas.io.streams {
             val b6: U64 = b.get(6);
             val b7: U64 = b.get(7);
             value = b0 | (b1 |< 8) | (b2 |< 16) | (b3 |< 24) | (b4 |< 32) | (b5 |< 40) | (b6 |< 48) | (b7 |< 56);
+            b.drop();
             return true;
         }
         func writeU64(val value: U64) -> Bool {
@@ -204,7 +228,9 @@ module eokas.io.streams {
             bytes.set(5, (value |> 40).toU8());
             bytes.set(6, (value |> 48).toU8());
             bytes.set(7, (value |> 56).toU8());
-            return this.write(bytes) == 8;
+            val ok = this.write(bytes) == 8;
+            bytes.drop();
+            return ok;
         }
         func readI64(var value: I64) -> Bool {
             var u: U64 = 0;
@@ -249,12 +275,16 @@ module eokas.io.streams {
             if (!this.readU16(size)) { return false; }
             val n = size.toI32();
             var b = this.read(n);
-            if (b.count().toI32() != n) { return false; }
+            if (b.count().toI32() != n) {
+                b.drop();
+                return false;
+            }
             var i: I32 = 0;
             while (i < n) {
                 value = value.concat(b.get(i).toChar());
                 i = i + 1;
             }
+            b.drop();
             return true;
         }
         func writeLenString(val value: String) -> Bool {
@@ -266,7 +296,9 @@ module eokas.io.streams {
                 bytes.push(value.at(i).toU32());
                 i = i + 1;
             }
-            return this.write(bytes) == n;
+            val ok = this.write(bytes) == n;
+            bytes.drop();
+            return ok;
         }
     }
 
@@ -294,15 +326,21 @@ module eokas.io.streams {
 
         func readChar(var value: U8) -> Bool {
             var b = this.read(1);
-            if (b.count() != 1) { return false; }
+            if (b.count() != 1) {
+                b.drop();
+                return false;
+            }
             value = b.get(0);
+            b.drop();
             return true;
         }
         func writeChar(val value: U8) -> Bool {
             var bytes = List<U8> { };
             bytes.resize(1);
             bytes.set(0, value);
-            return this.write(bytes) == 1;
+            val ok = this.write(bytes) == 1;
+            bytes.drop();
+            return ok;
         }
         func readCString(var value: String) -> Bool {
             var c: U8 = 0;
@@ -330,7 +368,9 @@ module eokas.io.streams {
                 bytes.push(value.at(i).toU32());
                 i = i + 1;
             }
-            return this.write(bytes) == n;
+            val ok = this.write(bytes) == n;
+            bytes.drop();
+            return ok;
         }
         func writeLine(val value: String) -> Bool {
             if (!this.writeText(value)) { return false; }

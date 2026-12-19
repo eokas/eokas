@@ -47,7 +47,9 @@ module eokas.utests.io {
         val n = stream.size().toI32();
         var bytes = stream.read(n);
         stream.close();
-        return bytesText(bytes);
+        val text = bytesText(bytes);
+        bytes.drop();
+        return text;
     }
 
     func tmpRoot() -> String {
@@ -118,26 +120,40 @@ module eokas.utests.io {
             sliced.close();
             expect(sliceGot.count()).toBe(2);
 
-            val names = fileListFileNames(root);
+            var names = fileListFileNames(root);
             expect(hasName(names, "note.txt")).toBe(true);
-            val filteredNames = fileListFileNamesWhere(root, func(val name: String) -> Bool { return name.startsWith("note"); });
+            var filteredNames = fileListFileNamesWhere(root, func(val name: String) -> Bool { return name.startsWith("note"); });
             expect(hasName(filteredNames, "note.txt")).toBe(true);
-            val folders = fileListFolderNames(root);
+            var folders = fileListFolderNames(root);
             expect(hasName(folders, "nested")).toBe(true);
-            val filteredFolders = fileListFolderNamesWhere(root, func(val name: String) -> Bool { return name.startsWith("nest"); });
+            var filteredFolders = fileListFolderNamesWhere(root, func(val name: String) -> Bool { return name.startsWith("nest"); });
             expect(hasName(filteredFolders, "nested")).toBe(true);
-            val infos = fileListFileInfos(root);
+            var infos = fileListFileInfos(root);
             expect(hasInfoName(infos, "note.txt")).toBe(true);
-            val filteredInfos = fileListFileInfosWhere(root, func(val info: FileInfo) -> Bool { return info.isFile; });
+            var filteredInfos = fileListFileInfosWhere(root, func(val info: FileInfo) -> Bool { return info.isFile; });
             expect(hasInfoName(filteredInfos, "note.txt")).toBe(true);
-            val globAll = fileGlob(root, "*.txt");
+            var globAll = fileGlob(root, "*.txt");
             expect(hasInfoName(globAll, "note.txt")).toBe(true);
-            val globQ = fileGlob(root, "note.???");
+            var globQ = fileGlob(root, "note.???");
             expect(hasInfoName(globQ, "note.txt")).toBe(true);
-            val globCase = fileGlob(root, "NOTE.TXT");
+            var globCase = fileGlob(root, "NOTE.TXT");
             expect(hasInfoName(globCase, "note.txt")).toBe(true);
-            val globNone = fileGlob(root, "zzz*");
+            var globNone = fileGlob(root, "zzz*");
             expect(hasInfoName(globNone, "note.txt")).toBe(false);
+            bytes.drop();
+            got.drop();
+            out.drop();
+            sliceGot.drop();
+            names.drop();
+            filteredNames.drop();
+            folders.drop();
+            filteredFolders.drop();
+            infos.drop();
+            filteredInfos.drop();
+            globAll.drop();
+            globQ.drop();
+            globCase.drop();
+            globNone.drop();
         });
 
         test("io.streams.fileStreamOpenCloseSeekModes", func() -> void {
@@ -159,6 +175,7 @@ module eokas.utests.io {
             pending.flush();
             pending.close();
             pending.close();
+            payload.drop();
 
             var reader = fileOpen(path, "r");
             expect(reader.isOpen()).toBe(true);
@@ -173,9 +190,11 @@ module eokas.utests.io {
             expect(reader.seek(1, SeekOrigin.Cur)).toBe(true);
             expect(reader.seek(0, SeekOrigin.End)).toBe(true);
             expect(reader.nativeHandle() != 0).toBe(true);
-            reader.read(1);
+            var last = reader.read(1);
+            last.drop();
             expect(reader.eos()).toBe(true);
             reader.close();
+            got.drop();
 
             var appender = fileStreamOf(path, "a");
             expect(appender.writable()).toBe(true);
@@ -231,6 +250,7 @@ module eokas.utests.io {
             var rawBytes = raw.read(raw.size());
             raw.close();
             expect(rawBytes.count() > 0.toU32() && rawBytes.get(0) == wu8).toBe(true);
+            rawBytes.drop();
 
             var reader = fileOpen(path, "rb");
             var inb = binaryStreamOf(reader);
@@ -299,6 +319,7 @@ module eokas.utests.io {
             expect(rebound.size() > 0).toBe(true);
             var chunk = rebound.read(2);
             expect(chunk.count() > 0.toU32()).toBe(true);
+            chunk.drop();
             rebound.seek(0, SeekOrigin.Beg);
             rebound.flush();
             rebound.close();
@@ -327,7 +348,9 @@ module eokas.utests.io {
             expect(processExecutingPath().count() > 0).toBe(true);
             expect(processWorkingPath().count() > 0).toBe(true);
             expect(processRun("") == (0 - 1)).toBe(true);
-            expect(processRunFile("", List<String> { }) == (0 - 1)).toBe(true);
+            var emptyArgs = List<String> { };
+            expect(processRunFile("", emptyArgs) == (0 - 1)).toBe(true);
+            emptyArgs.drop();
             expect(processRun("echo eokas-utest") == 0).toBe(true);
             var quoted = List<String> { };
             quoted.push("a\"b");
@@ -337,6 +360,8 @@ module eokas.utests.io {
             var bytes = pipe.read(32);
             expect(bytes.count() >= 0.toU32()).toBe(true);
             pipe.close();
+            quoted.drop();
+            bytes.drop();
             var bad = fileStreamFromHandle(0, "r", true);
             bad.close();
         });

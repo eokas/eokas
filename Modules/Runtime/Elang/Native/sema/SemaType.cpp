@@ -267,7 +267,7 @@ namespace eokas
                 return true;
             }
             case SemaTypeKind::HEAP:
-            case SemaTypeKind::REF:
+            case SemaTypeKind::SLOT:
             {
                 auto ha = static_cast<SemaTypeHandle*>(a);
                 auto hb = static_cast<SemaTypeHandle*>(b);
@@ -364,10 +364,10 @@ namespace eokas
                 auto h = static_cast<SemaTypeHandle*>(t);
                 return String::format("Heap<%s>", describe(h->element).cstr());
             }
-            case SemaTypeKind::REF:
+            case SemaTypeKind::SLOT:
             {
                 auto h = static_cast<SemaTypeHandle*>(t);
-                return String::format("Ref<%s>", describe(h->element).cstr());
+                return String::format("Slot<%s>", describe(h->element).cstr());
             }
             case SemaTypeKind::STRUCT:
             {

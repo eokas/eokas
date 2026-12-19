@@ -376,7 +376,6 @@ module eokas.base.color {
 
         func clear() -> void {
             this.data.drop();
-            this.data = List<U8> { };
             this.width = 0;
             this.height = 0;
             this.format = ColorFormat.Unknown;

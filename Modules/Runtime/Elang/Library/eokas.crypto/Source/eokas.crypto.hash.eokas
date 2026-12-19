@@ -234,6 +234,7 @@ module eokas.crypto.hash {
         st.set(1, stIn.get(1) + b);
         st.set(2, stIn.get(2) + c);
         st.set(3, stIn.get(3) + d);
+        x.drop();
         return st;
     }
 
@@ -430,6 +431,8 @@ module eokas.crypto.hash {
             padding.set(0, 0x80);
             this.updateBytes(padding, 0, padLen);
             this.updateBytes(bits, 0, 8);
+            padding.drop();
+            bits.drop();
             var st = this.state;
             var buf = this.buffer;
             var digest = List<U8> { };
@@ -445,7 +448,9 @@ module eokas.crypto.hash {
 
         func compute(val input: String) -> String {
             var bytes = hashStringToBytes(input);
-            return this.computeBytes(bytes, 0, bytes.count().toI32());
+            val hex = this.computeBytes(bytes, 0, bytes.count().toI32());
+            bytes.drop();
+            return hex;
         }
 
         func computeBytes(val data: List<U8>, val offset: I32, val length: I32) -> String {
@@ -460,23 +465,35 @@ module eokas.crypto.hash {
                 this.updateBytes(data, offset + off, step);
                 off = off + step;
             }
-            val digest = this.finalizeDigest();
-            return digestToHex(digest, MD5_DIGEST_SIZE.toI32());
+            var digest = this.finalizeDigest();
+            val hex = digestToHex(digest, MD5_DIGEST_SIZE.toI32());
+            digest.drop();
+            return hex;
+        }
+
+        func drop() -> void {
+            this.buffer.drop();
+            this.count.drop();
+            this.state.drop();
         }
     }
 
     export func md5(val input: String) -> String {
         var h = MD5 { };
-        return h.compute(input);
+        val hex = h.compute(input);
+        h.drop();
+        return hex;
     }
 
     func sha256TransformBlock(val m_h: List<U32>, val message: List<U8>, val msgOff: I32, val blockNb: I32) -> List<U32> {
         var mh = m_h;
+        var w = List<U32> { };
+        w.resize(64);
+        var wv = List<U32> { };
+        wv.resize(8);
         var bi: I32 = 0;
         while (bi < blockNb) {
             val subOff = msgOff + (bi.toU32() |< 6).toI32();
-            var w = List<U32> { };
-            w.resize(64);
             var wi: I32 = 0;
             var j: I32 = 0;
             while (j < 16) {
@@ -487,8 +504,6 @@ module eokas.crypto.hash {
                 w.set(j, sha256F4(w.get(j - 2)) + w.get(j - 7) + sha256F3(w.get(j - 15)) + w.get(j - 16));
                 j = j + 1;
             }
-            var wv = List<U32> { };
-            wv.resize(8);
             wi = 0;
             while (wi < 8) {
                 wv.set(wi, mh.get(wi));
@@ -515,6 +530,8 @@ module eokas.crypto.hash {
             }
             bi = bi + 1;
         }
+        w.drop();
+        wv.drop();
         return mh;
     }
 
@@ -601,12 +618,16 @@ module eokas.crypto.hash {
             }
             this.m_block = blk;
             this.m_h = mh;
-            return digestToHex(digest, SHA256_DIGEST_SIZE.toI32());
+            val hex = digestToHex(digest, SHA256_DIGEST_SIZE.toI32());
+            digest.drop();
+            return hex;
         }
 
         func compute(val input: String) -> String {
             var bytes = hashStringToBytes(input);
-            return this.computeBytes(bytes, 0, bytes.count().toI32());
+            val hex = this.computeBytes(bytes, 0, bytes.count().toI32());
+            bytes.drop();
+            return hex;
         }
 
         func computeBytes(val data: List<U8>, val offset: I32, val length: I32) -> String {
@@ -623,10 +644,17 @@ module eokas.crypto.hash {
             }
             return this.finish();
         }
+
+        func drop() -> void {
+            this.m_block.drop();
+            this.m_h.drop();
+        }
     }
 
     export func sha256(val input: String) -> String {
         var h = SHA256 { };
-        return h.compute(input);
+        val hex = h.compute(input);
+        h.drop();
+        return hex;
     }
 };

@@ -285,7 +285,7 @@ namespace eokas
                 SemaMeta::Field mf;
                 mf.name = f.name;
                 mf.type = this->resolveType(f.type, module->getRoot());
-                if (mf.type != nullptr && (mf.type->isHeap() || mf.type->isRef()))
+                if (mf.type != nullptr && (mf.type->isHeap() || mf.type->isSlot()))
                     module->diagnostics().error(mf.name,
                         "meta field '%s' cannot have type '%s'.",
                         mf.name.cstr(), SemaTypeRegistry::describe(mf.type).cstr());

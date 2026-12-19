@@ -11,10 +11,18 @@ module eokas.utests.base.json {
 
     export func runJson() -> void {
         test("base.json.stringifyNullBoolAndString", func() -> void {
-            expect(jsonStringify(homNull())).toBe("null");
-            expect(jsonStringify(homBoolean(true))).toBe("true");
-            expect(jsonStringify(homBoolean(false))).toBe("false");
-            expect(jsonStringify(homString("eokas"))).toBe("\"eokas\"");
+            var n = homNull();
+            expect(jsonStringify(n)).toBe("null");
+            n.drop();
+            var t = homBoolean(true);
+            expect(jsonStringify(t)).toBe("true");
+            t.drop();
+            var f = homBoolean(false);
+            expect(jsonStringify(f)).toBe("false");
+            f.drop();
+            var s = homString("eokas");
+            expect(jsonStringify(s)).toBe("\"eokas\"");
+            s.drop();
         });
 
         test("base.json.parseObjectWithNestedArray", func() -> void {
@@ -25,11 +33,15 @@ module eokas.utests.base.json {
             expect(parsed.get("files").isArray()).toBe(true);
             expect(parsed.get("files").getAt(0).asString()).toBe("README.md");
             expect(parsed.get("files").getAt(1).asString()).toBe("package.json");
+            parsed.drop();
         });
 
         test("base.json.roundtripStringAndNumber", func() -> void {
-            var again = jsonParse(jsonStringify(homString("round")));
+            var round = homString("round");
+            var again = jsonParse(jsonStringify(round));
+            round.drop();
             expect(again.asString()).toBe("round");
+            again.drop();
             var num = jsonParse("1.5");
             expect(num.isNumber()).toBe(true);
             expect(jsonAlmostEq64(num.asNumber(), 1.5)).toBe(true);
@@ -38,6 +50,8 @@ module eokas.utests.base.json {
             expect(jsonAlmostEq64(listed.getAt(0).asNumber(), 1.0)).toBe(true);
             expect(jsonAlmostEq64(listed.getAt(1).asNumber(), 2.0)).toBe(true);
             expect(jsonStringify(listed)).toBe("[1, 2]");
+            num.drop();
+            listed.drop();
         });
 
         test("base.json.isvalidEmptyValidAndInvalid", func() -> void {

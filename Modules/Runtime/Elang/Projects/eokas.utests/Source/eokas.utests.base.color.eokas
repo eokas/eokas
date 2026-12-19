@@ -49,6 +49,10 @@ module eokas.utests.base.color {
             expect(area.width == 1).toBe(true);
             expect(area.height == 1).toBe(true);
             expect(area.data.get(0) == 9).toBe(true);
+            image.clear();
+            data7.drop();
+            filled.clear();
+            area.clear();
         });
 
         test("base.pixels.rgbaStrideGetareaSetareaAndClear", func() -> void {
@@ -78,6 +82,9 @@ module eokas.utests.base.color {
             expect(dest.height == 0).toBe(true);
             expect(dest.format == ColorFormat.Unknown).toBe(true);
             expect(dest.data.count() == 0).toBe(true);
+            image.clear();
+            area.clear();
+            other.clear();
         });
     }
 };

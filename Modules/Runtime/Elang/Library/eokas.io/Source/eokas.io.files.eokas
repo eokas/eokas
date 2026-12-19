@@ -136,6 +136,7 @@ module eokas.io.files {
         var bytes = stream.read(stream.size());
         stream.close();
         content = bytesToString(bytes);
+        bytes.drop();
         return true;
     }
 
@@ -149,6 +150,7 @@ module eokas.io.files {
         if (n > sz) {
             n = sz;
         }
+        data.drop();
         data = stream.read(n);
         stream.close();
         return true;
@@ -159,7 +161,9 @@ module eokas.io.files {
         if (!stream.open()) {
             return false;
         }
-        stream.write(stringToBytes(content));
+        var bytes = stringToBytes(content);
+        stream.write(bytes);
+        bytes.drop();
         stream.close();
         return true;
     }
@@ -181,6 +185,7 @@ module eokas.io.files {
             i = i + 1;
         }
         stream.write(slice);
+        slice.drop();
         stream.close();
         return true;
     }

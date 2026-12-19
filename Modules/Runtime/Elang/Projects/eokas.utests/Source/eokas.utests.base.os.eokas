@@ -152,30 +152,36 @@ module eokas.utests.base.os {
         }
         var parts = split(mac, ":");
         if (parts.count() != 6 && parts.count() != 8) {
+            parts.drop();
             return false;
         }
         var i: I32 = 0;
         while (i < parts.count().toI32()) {
             if (!isHexByte(parts.get(i))) {
+                parts.drop();
                 return false;
             }
             i = i + 1;
         }
+        parts.drop();
         return true;
     }
 
     func isIPv4(val s: String) -> Bool {
         var parts = split(s, ".");
         if (parts.count() != 4) {
+            parts.drop();
             return false;
         }
         var i: I32 = 0;
         while (i < 4) {
             val part = parts.get(i);
             if (part.count() == 0 || part.count() > 3) {
+                parts.drop();
                 return false;
             }
             if (part.count() > 1 && part.at(0) == '0') {
+                parts.drop();
                 return false;
             }
             var n: I32 = 0;
@@ -183,16 +189,19 @@ module eokas.utests.base.os {
             while (k < part.count()) {
                 val c = part.at(k);
                 if (c < '0' || c > '9') {
+                    parts.drop();
                     return false;
                 }
                 n = n * 10 + (c.toU32().toI32() - 48);
                 if (n > 255) {
+                    parts.drop();
                     return false;
                 }
                 k = k + 1;
             }
             i = i + 1;
         }
+        parts.drop();
         return true;
     }
 
@@ -215,7 +224,9 @@ module eokas.utests.base.os {
     func isLoopbackAddress(val nic: NetInterface) -> Bool {
         if (nic.family == "IPv4") {
             var parts = split(nic.address, ".");
-            return parts.count() == 4 && parts.get(0) == "127";
+            val ok = parts.count() == 4 && parts.get(0) == "127";
+            parts.drop();
+            return ok;
         }
         if (nic.family == "IPv6") {
             return nic.address == "::1" || nic.address == "0:0:0:0:0:0:0:1";
@@ -270,6 +281,7 @@ module eokas.utests.base.os {
             s = s.concat(bytes.get(i).toChar());
             i = i + 1;
         }
+        bytes.drop();
         return s;
     }
 
@@ -323,7 +335,9 @@ module eokas.utests.base.os {
                 expect(device.count() > 0).toBe(true);
             }
             if (name == "Windows") {
-                expect(split(version, ".").count() >= 3).toBe(true);
+                var parts = split(version, ".");
+                expect(parts.count() >= 3).toBe(true);
+                parts.drop();
             }
             val endian = getEndianness();
             expect(endian == "LE" || endian == "BE").toBe(true);
@@ -364,6 +378,8 @@ module eokas.utests.base.os {
                 }
                 expect(hasTicks).toBe(true);
             }
+            cpus.drop();
+            again.drop();
         });
 
         test("base.os.memoryAndUptime", func() -> void {
@@ -407,7 +423,9 @@ module eokas.utests.base.os {
             expect(getEnv(key) == "").toBe(true);
             expect(setEnv(key, "eokas")).toBe(true);
             expect(getEnv(key)).toBe("eokas");
-            expect(envValue(getEnvs(), key)).toBe("eokas");
+            var envs = getEnvs();
+            expect(envValue(envs, key)).toBe("eokas");
+            envs.drop();
             expect(setEnv(key, "rewrite")).toBe(true);
             expect(getEnv(key)).toBe("rewrite");
             expect(setEnv(key, "a=b;c")).toBe(true);
@@ -415,14 +433,21 @@ module eokas.utests.base.os {
             expect(setEnv(key, "")).toBe(true);
             expect(getEnv(key) == "").toBe(true);
             if (getSystemName() == "Windows") {
-                expect(envHasKey(getEnvs(), key)).toBe(false);
+                var missingEnvs = getEnvs();
+                expect(envHasKey(missingEnvs, key)).toBe(false);
+                missingEnvs.drop();
             } else {
-                expect(envHasKey(getEnvs(), key)).toBe(true);
+                var present = getEnvs();
+                expect(envHasKey(present, key)).toBe(true);
+                present.drop();
                 expect(unsetEnv(key)).toBe(true);
-                expect(envHasKey(getEnvs(), key)).toBe(false);
+                var gone = getEnvs();
+                expect(envHasKey(gone, key)).toBe(false);
+                gone.drop();
             }
             expect(unsetEnv(key)).toBe(true);
             expect(getEnv(key) == "").toBe(true);
+            before.drop();
         });
 
         test("base.os.userAndHome", func() -> void {
@@ -523,6 +548,8 @@ module eokas.utests.base.os {
                 expect(hasLoopback).toBe(true);
                 expect(hasLoopbackV4).toBe(true);
             }
+            ifs.drop();
+            again.drop();
         });
     }
 };

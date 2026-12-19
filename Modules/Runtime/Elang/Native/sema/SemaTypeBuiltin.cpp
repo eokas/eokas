@@ -161,8 +161,8 @@ namespace eokas
         {
             case SemaTypeKind::HEAP:
                 return module->newType<SemaTypeHeap>(element);
-            case SemaTypeKind::REF:
-                return module->newType<SemaTypeRef>(element);
+            case SemaTypeKind::SLOT:
+                return module->newType<SemaTypeSlot>(element);
             default:
                 return module->newType<SemaTypeHandle>(kind, "Handle", element);
         }
@@ -636,17 +636,17 @@ namespace eokas
 
     /*
     ============================================================================
-    ==== Heap / Ref
+    ==== Heap / Slot
     ============================================================================
     */
     SemaType* SemaTypeHeap::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
     {
         SemaType* elem = element;
-        SemaType* refT = ctx.makeHandle(SemaTypeKind::REF, elem);
+        SemaType* slotT = ctx.makeHandle(SemaTypeKind::SLOT, elem);
         if (name == "count")
             return ctx.makeFuncType(ctx.registry->typeU64(), {});
         if (name == "at")
-            return ctx.makeFuncType(refT, {ctx.registry->typeU64()});
+            return ctx.makeFuncType(slotT, {ctx.registry->typeU64()});
         if (name == "get")
             return ctx.makeFuncType(elem, {ctx.registry->typeU64()});
         if (name == "set")
@@ -656,7 +656,7 @@ namespace eokas
         return nullptr;
     }
 
-    SemaType* SemaTypeRef::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
+    SemaType* SemaTypeSlot::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
     {
         SemaType* elem = element;
         if (name == "get")

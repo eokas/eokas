@@ -3,9 +3,9 @@ module eokas.utests.lang.heap {
     import eokas.kernel;
 
     export func runHeap() -> void {
-        test("lang.heap.defaultHeapAndRefAreNone", func() -> void {
+        test("lang.heap.defaultHeapAndSlotAreNone", func() -> void {
             var h: Heap<I64>;
-            var r: Ref<I64>;
+            var r: Slot<I64>;
             expect(h.valid()).toBe(false);
             expect(r.valid()).toBe(false);
         });
@@ -27,7 +27,7 @@ module eokas.utests.lang.heap {
             expect(h.count() == 2).toBe(true);
             expect(h.get(0) == 10).toBe(true);
             expect(h.get(1) == 20).toBe(true);
-            var r: Ref<I64> = h.at(0);
+            var r: Slot<I64> = h.at(0);
             expect(r.valid()).toBe(true);
             r.set(r.get() + 1);
             expect(h.get(0) == 11).toBe(true);
@@ -35,9 +35,9 @@ module eokas.utests.lang.heap {
             drop(h);
         });
 
-        test("lang.heap.setKeepsExistingRef", func() -> void {
+        test("lang.heap.setKeepsExistingSlot", func() -> void {
             val h = make<I64>(3);
-            var r1: Ref<I64> = h.at(1);
+            var r1: Slot<I64> = h.at(1);
             h.set(1, 9);
             expect(r1.valid()).toBe(true);
             expect(r1.get() == 9).toBe(true);
@@ -46,12 +46,12 @@ module eokas.utests.lang.heap {
             drop(h);
         });
 
-        test("lang.heap.dropMakesRemainingRefsNone", func() -> void {
+        test("lang.heap.dropMakesRemainingSlotsNone", func() -> void {
             val h = make<I64>(1);
             var alias: Heap<I64> = h;
-            var slot: Ref<I64> = h.at(0);
+            var slot: Slot<I64> = h.at(0);
             slot.set(7);
-            val r: Ref<I64> = h.at(0);
+            val r: Slot<I64> = h.at(0);
             expect(h.valid()).toBe(true);
             expect(alias.valid()).toBe(true);
             expect(r.valid()).toBe(true);
@@ -61,11 +61,11 @@ module eokas.utests.lang.heap {
             expect(r.valid()).toBe(false);
         });
 
-        test("lang.heap.resetOnlyClearsTheRef", func() -> void {
+        test("lang.heap.resetOnlyClearsTheSlot", func() -> void {
             val h = make<I64>(1);
-            var slot: Ref<I64> = h.at(0);
+            var slot: Slot<I64> = h.at(0);
             slot.set(5);
-            var r: Ref<I64> = h.at(0);
+            var r: Slot<I64> = h.at(0);
             r.reset();
             expect(r.valid()).toBe(false);
             expect(h.get(0) == 5).toBe(true);

@@ -7,7 +7,7 @@
 Eokas 是一种更现代的 C 语言：保留 C 的核心习惯（显式类型、模块边界、可与 native 代码链接），同时提供：
 
 - 更清晰的命名与模块（`module` / `import` / `export`）
-- 内置 `String`、显式堆序列 `Heap<T>` 与引用 `Ref<T>`
+- 内置 `String`、显式堆序列 `Heap<T>` 与引用 `Slot<T>`
 - **契约**（`schema`）描述可调用能力，而非完整类继承
 - 与 Cargo 类似的**包**与工具链（`eokas.pkg`、`eokas build` / `run`）
 
@@ -141,9 +141,9 @@ var ch: Char = '中';
 
 `I8`…`U64`、`String`、`Bool`、`Char` 遵循 `Equals` 与 `Compare`；`F32`/`F64` 遵循 `Compare`。这些类型可作对应约束的类型实参，并可调用 `.equals()` / `.compare()`。细则以语言规范为准。
 
-### 5.3 堆 `Heap<T>` 与 `Ref<T>`
+### 5.3 堆 `Heap<T>` 与 `Slot<T>`
 
-`Heap<T>` 是唯一内置**定长**序列：由 `make<T>(count)` 一次分配 `count` 个元素，存活期内长度不变；由 `drop` 释放，离开作用域**不会**自动释放。未初始化的 `Heap<T>` / `Ref<T>` 值为 **None**。需要变长线性表时使用 `eokas.base.collections` 的 `List<T>`。
+`Heap<T>` 是唯一内置**定长**序列：由 `make<T>(count)` 一次分配 `count` 个元素，存活期内长度不变；由 `drop` 释放，离开作用域**不会**自动释放。未初始化的 `Heap<T>` / `Slot<T>` 值为 **None**。需要变长线性表时使用 `eokas.base.collections` 的 `List<T>`。
 
 ```eokas
 module demo.heap {
@@ -152,7 +152,7 @@ module demo.heap {
     func useHeap() -> void {
         val h = make<I64>(3);
         h.set(0, 42);
-        val r: Ref<I64> = h.at(0);
+        val r: Slot<I64> = h.at(0);
         r.set(r.get() + 1);
         val v: I64 = h.get(0);
         drop(h);
@@ -164,9 +164,9 @@ module demo.heap {
 
 - **没有**花括号或 `[]` 字面量；元素用 `count` / `get` / `set` / `at` 访问，索引为 **`U64`**。**没有** `push` / `pop`。
 - `drop` 必须对每个句柄恰好调用一次（**进程 `main` 的 `args` 除外**，由运行时 `drop`）。
-- `Heap<T>` 与 `Ref<T>` 的 `valid()` 表示当前值是否**非 None**。
-- `drop` 之后，所有指向该区的 Heap 句柄以及由该区 `at` 得到的 `Ref` 都变为 None，`valid()` 为 `false`。
-- 由 `Heap.at` 得到的 `Ref` 指向固定下标处的元素；元素不搬移，该引用在所属 `Heap` 被 `drop` 前一直有效。
+- `Heap<T>` 与 `Slot<T>` 的 `valid()` 表示当前值是否**非 None**。
+- `drop` 之后，所有指向该区的 Heap 句柄以及由该区 `at` 得到的 `Slot` 都变为 None，`valid()` 为 `false`。
+- 由 `Heap.at` 得到的 `Slot` 指向固定下标处的元素；元素不搬移，该引用在所属 `Heap` 被 `drop` 前一直有效。
 - `make<Heap<U>>(n)` 合法，元素初始为 None。
 
 ## 6. 控制流
@@ -365,7 +365,7 @@ module app.hello {
 | `eokas.base.json` | JSON 相关 |
 | `eokas.base.os` | 操作系统接口封装 |
 | `eokas.base.collections` | 变长线性表 `List<T>`（含 `set` / `resize`）与键值表 `Map<K, V>`，内部用 `Heap` |
-| `eokas.base.hom` | HOM 相关数据结构 |
+| `eokas.base.hom` | HOM 相关数据结构。`jsonParse` / `homArray` / `homObject` 得到的根节点用完后调用 `drop()`；`get` / `getAt` 返回别名，不要单独 `drop` |
 
 ### 10.4 `eokas.crypto`
 
@@ -394,7 +394,7 @@ module app {
 };
 ```
 
-一次性计算可用 `SHA256 { }.compute(text)` 或 `computeBytes(bytes, offset, length)`；与 C++ `eokas::SHA256` 相同，支持 `reset` / `update` / `finish` 流式输入。
+一次性计算可用 `SHA256 { }.compute(text)` 或 `computeBytes(bytes, offset, length)`；与 C++ `eokas::SHA256` 相同，支持 `reset` / `update` / `finish` 流式输入。`MD5` / `SHA256` 用完后调用 `drop()` 释放内部缓冲。`md5()` / `sha256()` 已在内部释放。
 
 ### 10.5 `eokas.kernel`
 
@@ -469,7 +469,7 @@ module eokas.samples.demo_c {
 要点：
 
 - 互操作方向为 **Eokas 调用 native**；公开 API 应使用 `stdint` 定宽类型与 `extern "C"`（若需 C ABI）。
-- `const char*` / `std::string` 等映射为 Eokas `String`；指针映射为 `Ref<T>`。
+- `const char*` / `std::string` 等映射为 Eokas `String`；指针映射为 `Slot<T>`。
 - 类型布局与 C 导入的 `struct` 一致；不要假设 Eokas 用户 `struct` 与 C 自动互通。
 
 混合包可同时含 `eokas` 与 `native` 段，见 `eokas.samples` 的 `eokas.pkg`。

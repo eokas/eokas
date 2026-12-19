@@ -285,8 +285,8 @@ namespace eokas
         this->line("");
         this->line("template<typename T>");
         this->line("struct eokas_heap_ctrl {");
-        this->line("    struct Slot { T value{}; std::uint64_t id = 0; };");
-        this->line("    std::vector<Slot> slots;");
+        this->line("    struct Elem { T value{}; std::uint64_t id = 0; };");
+        this->line("    std::vector<Elem> slots;");
         this->line("    std::uint64_t next_id = 1;");
         this->line("    bool alive = true;");
         this->line("};");
@@ -300,12 +300,12 @@ namespace eokas
         this->line("};");
         this->line("");
         this->line("template<typename T>");
-        this->line("struct eokas_ref {");
+        this->line("struct eokas_slot {");
         this->line("    T* raw = nullptr;");
         this->line("    eokas_heap_ctrl<T>* heap = nullptr;");
         this->line("    std::uint64_t id = 0;");
-        this->line("    static eokas_ref from_c(T* p) { eokas_ref r; r.raw = p; return r; }");
-        this->line("    typename eokas_heap_ctrl<T>::Slot* find() const {");
+        this->line("    static eokas_slot from_c(T* p) { eokas_slot r; r.raw = p; return r; }");
+        this->line("    typename eokas_heap_ctrl<T>::Elem* find() const {");
         this->line("        if (heap == nullptr || !heap->alive) return nullptr;");
         this->line("        for (auto& s : heap->slots) { if (s.id == id) return &s; }");
         this->line("        return nullptr;");
@@ -316,16 +316,16 @@ namespace eokas
         this->line("    }");
         this->line("    T get() const {");
         this->line("        if (heap != nullptr) { auto* s = find();");
-        this->line("            if (s == nullptr) throw std::runtime_error(\"Ref.get on invalid reference\");");
+        this->line("            if (s == nullptr) throw std::runtime_error(\"Slot.get on invalid reference\");");
         this->line("            return s->value; }");
-        this->line("        if (raw == nullptr) throw std::runtime_error(\"Ref.get on invalid reference\");");
+        this->line("        if (raw == nullptr) throw std::runtime_error(\"Slot.get on invalid reference\");");
         this->line("        return *raw;");
         this->line("    }");
         this->line("    void set(const T& v) {");
         this->line("        if (heap != nullptr) { auto* s = find();");
-        this->line("            if (s == nullptr) throw std::runtime_error(\"Ref.set on invalid reference\");");
+        this->line("            if (s == nullptr) throw std::runtime_error(\"Slot.set on invalid reference\");");
         this->line("            s->value = v; return; }");
-        this->line("        if (raw == nullptr) throw std::runtime_error(\"Ref.set on invalid reference\");");
+        this->line("        if (raw == nullptr) throw std::runtime_error(\"Slot.set on invalid reference\");");
         this->line("        *raw = v;");
         this->line("    }");
         this->line("    void reset() { raw = nullptr; heap = nullptr; id = 0; }");
@@ -355,11 +355,11 @@ namespace eokas
         this->line("    return static_cast<std::uint64_t>(h.ctrl->slots.size());");
         this->line("}");
         this->line("template<typename T>");
-        this->line("inline eokas_ref<T> eokas_heap_at(eokas_heap<T> h, std::uint64_t index) {");
+        this->line("inline eokas_slot<T> eokas_heap_at(eokas_heap<T> h, std::uint64_t index) {");
         this->line("    eokas_heap_require(h);");
         this->line("    if (index >= h.ctrl->slots.size())");
         this->line("        throw std::out_of_range(\"Heap.at index out of range\");");
-        this->line("    eokas_ref<T> r; r.heap = h.ctrl; r.id = h.ctrl->slots[static_cast<std::size_t>(index)].id;");
+        this->line("    eokas_slot<T> r; r.heap = h.ctrl; r.id = h.ctrl->slots[static_cast<std::size_t>(index)].id;");
         this->line("    return r;");
         this->line("}");
         this->line("template<typename T>");
@@ -892,10 +892,10 @@ namespace eokas
                 auto h = static_cast<SemaTypeHandle*>(type);
                 return String::format("eokas_heap<%s>", this->genType(h->element).cstr());
             }
-            case SemaTypeKind::REF:
+            case SemaTypeKind::SLOT:
             {
                 auto h = static_cast<SemaTypeHandle*>(type);
-                return String::format("eokas_ref<%s>", this->genType(h->element).cstr());
+                return String::format("eokas_slot<%s>", this->genType(h->element).cstr());
             }
             case SemaTypeKind::STRUCT:
             {
@@ -935,7 +935,7 @@ namespace eokas
             case SemaCxxOrigin::C_PTR:
             case SemaCxxOrigin::C_CONST_PTR:
             {
-                if (type != nullptr && type->isRef())
+                if (type != nullptr && type->isSlot())
                 {
                     auto* h = static_cast<SemaTypeHandle*>(type);
                     String inner = this->genType(h->element);
@@ -979,11 +979,11 @@ namespace eokas
             case SemaCxxOrigin::C_PTR:
             case SemaCxxOrigin::C_CONST_PTR:
             case SemaCxxOrigin::VOID_PTR:
-                if (native->ret != nullptr && native->ret->isRef())
+                if (native->ret != nullptr && native->ret->isSlot())
                 {
                     auto* h = static_cast<SemaTypeHandle*>(native->ret);
                     String inner = this->genType(h->element);
-                    return String::format("eokas_ref<%s>::from_c(static_cast<%s*>(%s))",
+                    return String::format("eokas_slot<%s>::from_c(static_cast<%s*>(%s))",
                         inner.cstr(), inner.cstr(), call.cstr());
                 }
                 return call;
@@ -1646,7 +1646,7 @@ namespace eokas
             if (callee->key == "valid")
                 return String::format("%s.valid()", obj.cstr());
         }
-        else if (ot->isRef())
+        else if (ot->isSlot())
         {
             if (callee->key == "get")
                 return String::format("%s.get()", obj.cstr());

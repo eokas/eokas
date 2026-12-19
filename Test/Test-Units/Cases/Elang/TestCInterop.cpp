@@ -119,14 +119,14 @@ EOKAS_TEST_CASE(specCInteropCxxMapper) {
     SemaModule* ptrMod = ptrProg.getModule("cxx.ptr");
     EOKAS_EXPECT(ptrMod != nullptr);
     EOKAS_EXPECT(ptrMod->exportedValues["get_i32p"]->func->retCxxOrigin == SemaCxxOrigin::C_PTR);
-    EOKAS_EXPECT(ptrMod->exportedValues["get_i32p"]->func->ret->isRef());
+    EOKAS_EXPECT(ptrMod->exportedValues["get_i32p"]->func->ret->isSlot());
     EOKAS_EXPECT(ptrMod->exportedValues["take_i32p"]->func->params[0].cxxOrigin == SemaCxxOrigin::C_PTR);
     EOKAS_EXPECT(ptrMod->exportedValues["get_voidp"]->func->retCxxOrigin == SemaCxxOrigin::VOID_PTR);
-    EOKAS_EXPECT(ptrMod->exportedValues["get_voidp"]->func->ret->isRef());
-    EOKAS_EXPECT(SemaTypeRegistry::describe(ptrMod->exportedValues["get_voidp"]->func->ret) == "Ref<U8>");
+    EOKAS_EXPECT(ptrMod->exportedValues["get_voidp"]->func->ret->isSlot());
+    EOKAS_EXPECT(SemaTypeRegistry::describe(ptrMod->exportedValues["get_voidp"]->func->ret) == "Slot<U8>");
     EOKAS_EXPECT(ptrMod->exportedValues["get_const_i32p"]->func->retCxxOrigin == SemaCxxOrigin::C_CONST_PTR);
-    EOKAS_EXPECT(ptrMod->exportedValues["get_const_i32p"]->func->ret->isRef());
-    EOKAS_EXPECT(SemaTypeRegistry::describe(ptrMod->exportedValues["get_const_i32p"]->func->ret) == "Ref<I32>");
+    EOKAS_EXPECT(ptrMod->exportedValues["get_const_i32p"]->func->ret->isSlot());
+    EOKAS_EXPECT(SemaTypeRegistry::describe(ptrMod->exportedValues["get_const_i32p"]->func->ret) == "Slot<I32>");
     return 0;
 }
 
@@ -242,9 +242,9 @@ EOKAS_TEST_CASE(specCInteropCPtr) {
         "module app.main {\n"
         "  import c.ptr;\n"
         "  func main(val args: Heap<String>) -> I32 {\n"
-        "    val r: Ref<I32> = get_i32p();\n"
+        "    val r: Slot<I32> = get_i32p();\n"
         "    take_i32p(r);\n"
-        "    val v: Ref<U8> = get_voidp();\n"
+        "    val v: Slot<U8> = get_voidp();\n"
         "    return 0;\n"
         "  }\n"
         "};\n");
@@ -259,10 +259,10 @@ EOKAS_TEST_CASE(specCInteropCPtr) {
     CppBackend backend;
     String source = backend.generateProgram({ program.getModule("c.ptr"), module });
     EOKAS_EXPECT(backend.error().isEmpty());
-    EOKAS_EXPECT(source.contains("eokas_ref<"));
+    EOKAS_EXPECT(source.contains("eokas_slot<"));
     EOKAS_EXPECT(source.contains("from_c("));
     EOKAS_EXPECT(source.contains(".raw"));
-    EOKAS_EXPECT(!source.contains("eokas_ref<std::int32_t>*"));
+    EOKAS_EXPECT(!source.contains("eokas_slot<std::int32_t>*"));
     return 0;
 }
 
