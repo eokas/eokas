@@ -98,14 +98,97 @@ EOKAS_TEST_CASE(specConvertSatisfiesKernel) {
         run.program.builtins().getSchema("ToU32")));
     EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeChar(),
         run.program.builtins().getSchema("ToU64")));
-    EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeChar(),
+    EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeChar(),
         run.program.builtins().getSchema("Equals")));
+    EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeChar(),
+        run.program.builtins().closedSchema("Equals", reg.typeChar())));
+    EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeChar(),
+        run.program.builtins().closedSchema("Compare", reg.typeChar())));
+    EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeBool(),
+        run.program.builtins().closedSchema("Compare", reg.typeBool())));
+    EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeF32(),
+        run.program.builtins().closedSchema("Equals", reg.typeF32())));
+    EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeF32(),
+        run.program.builtins().closedSchema("Compare", reg.typeF32())));
+    EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeI32(),
+        run.program.builtins().closedSchema("Equals", reg.typeString())));
+    EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeChar(),
+        run.program.builtins().closedSchema("Equals", reg.typeI32())));
     EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeChar(), toI8));
     EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeChar(),
         run.program.builtins().getSchema("ToU8")));
     EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeChar(), toBool));
     EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeString(), toString));
     EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeString(), toI8));
+    return 0;
+}
+
+EOKAS_TEST_CASE(specCompareMethodsAndConstrains) {
+    WithKernel ok;
+    EOKAS_EXPECT(ok.compileDemo(
+        "module demo {\n"
+        "  func maxOf<T: Compare<T>>(val a: T, val b: T) -> T {\n"
+        "    if (a.compare(b) > 0) { return a; }\n"
+        "    return b;\n"
+        "  }\n"
+        "  func f() -> I32 {\n"
+        "    var n: I32 = maxOf<I32>(1, 2);\n"
+        "    var s: String = maxOf<String>(\"a\", \"b\");\n"
+        "    var c: Char = maxOf<Char>('A', 'B');\n"
+        "    var ok: Bool = maxOf<Bool>(false, true);\n"
+        "    var x: F64 = maxOf<F64>(1.0, 2.0);\n"
+        "    var eq: Bool = n.equals(2);\n"
+        "    var ord: Bool = false < true;\n"
+        "    return n;\n"
+        "  }\n"
+        "};\n"));
+    WithKernel badEq;
+    EOKAS_EXPECT(badEq.demoHasError(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var a: I32 = 1;\n"
+        "    var b: I64 = 1;\n"
+        "    var ok: Bool = a.equals(b);\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n"));
+    WithKernel toStar;
+    EOKAS_EXPECT(toStar.compileDemo(
+        "module demo {\n"
+        "  func widen<T: ToI32>(val x: T) -> I32 { return x.toI32(); }\n"
+        "  func f() -> I32 {\n"
+        "    var a: I8 = 1;\n"
+        "    return widen<I8>(a);\n"
+        "  }\n"
+        "};\n"));
+    WithKernel f32Eq;
+    EOKAS_EXPECT(f32Eq.demoHasError(
+        "module demo {\n"
+        "  func same<T: Equals<T>>(val a: T, val b: T) -> Bool { return a.equals(b); }\n"
+        "  func f() -> I32 {\n"
+        "    var ok: Bool = same<F32>(1.0f, 1.0f);\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n"));
+    WithKernel heapCmp;
+    EOKAS_EXPECT(heapCmp.demoHasError(
+        "module demo {\n"
+        "  func maxOf<T: Compare<T>>(val a: T, val b: T) -> T {\n"
+        "    if (a.compare(b) > 0) { return a; }\n"
+        "    return b;\n"
+        "  }\n"
+        "  func g(val h: Heap<I32>) -> Heap<I32> { return maxOf<Heap<I32>>(h, h); }\n"
+        "  func f() -> I32 { return 0; }\n"
+        "};\n"));
+    WithKernel f32Method;
+    EOKAS_EXPECT(f32Method.demoHasError(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var x: F32 = 1.0f;\n"
+        "    var ok: Bool = x.equals(1.0f);\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n"));
     return 0;
 }
 

@@ -1,4 +1,6 @@
 module eokas.base.hom {
+    import eokas.kernel;
+    import eokas.base.collections;
     export enum HomType { Null, Number, Boolean, String, Array, Object }
 
     export struct HomNode {
@@ -6,9 +8,9 @@ module eokas.base.hom {
         var number: F64 = 0.0;
         var boolean: Bool = false;
         var text: String = "";
-        var items: Array<HomNode> = Array<HomNode>{ };
-        var memberKeys: Array<String> = Array<String>{ };
-        var memberValues: Array<HomNode> = Array<HomNode>{ };
+        var items: List<HomNode> = List<HomNode> { };
+        var memberKeys: List<String> = List<String> { };
+        var memberValues: List<HomNode> = List<HomNode> { };
 
         func type() -> HomType {
             return this.kind;
@@ -60,20 +62,20 @@ module eokas.base.hom {
             if (this.kind != HomType.Array) {
                 return HomNode { };
             }
-            if (index < 0 || index >= this.items.count()) {
+            if (index < 0 || index.toU32() >= this.items.count()) {
                 return HomNode { };
             }
-            return this.items[index];
+            return this.items.get(index);
         }
 
         func setAt(val index: I32, val item: HomNode) -> void {
             if (this.kind != HomType.Array) {
                 return;
             }
-            if (index < 0 || index >= this.items.count()) {
+            if (index < 0 || index.toU32() >= this.items.count()) {
                 return;
             }
-            this.items[index] = item;
+            this.items.set(index, item);
         }
 
         func add(val item: HomNode) -> void {
@@ -88,10 +90,10 @@ module eokas.base.hom {
                 return HomNode { };
             }
             var i: I32 = 0;
-            val n = this.memberKeys.count();
+            val n = this.memberKeys.count().toI32();
             while (i < n) {
-                if (this.memberKeys[i] == key) {
-                    return this.memberValues[i];
+                if (this.memberKeys.get(i) == key) {
+                    return this.memberValues.get(i);
                 }
                 i = i + 1;
             }
@@ -103,10 +105,10 @@ module eokas.base.hom {
                 return;
             }
             var i: I32 = 0;
-            val n = this.memberKeys.count();
+            val n = this.memberKeys.count().toI32();
             while (i < n) {
-                if (this.memberKeys[i] == key) {
-                    this.memberValues[i] = item;
+                if (this.memberKeys.get(i) == key) {
+                    this.memberValues.set(i, item);
                     return;
                 }
                 i = i + 1;

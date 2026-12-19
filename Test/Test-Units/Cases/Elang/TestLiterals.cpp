@@ -159,11 +159,11 @@ EOKAS_TEST_CASE(specLiteralsChar) {
             "  }\n"
             "};\n");
         EOKAS_EXPECT(source.contains(
-            "eokas_char_compare(std::uint32_t(0x0000BFC2u), std::uint32_t(0x000080C3u)) < 0"));
+            "eokas_char_compare((eokas_char(std::uint32_t(0x0000BFC2u))).v, (eokas_char(std::uint32_t(0x000080C3u))).v) < 0"));
         EOKAS_EXPECT(source.contains("eokas_char_utf8_key"));
         EOKAS_EXPECT(source.contains(
             "return eokas_char_compare(c, lo) >= 0 && eokas_char_compare(c, hi) <= 0;"));
-        EOKAS_EXPECT(source.contains("(std::uint32_t('A') == std::uint32_t('A'))"));
+        EOKAS_EXPECT(source.contains("(eokas_char(std::uint32_t('A')) == eokas_char(std::uint32_t('A')))"));
         EOKAS_EXPECT(!source.contains("0x0000BFC2u) <"));
     }
     return 0;

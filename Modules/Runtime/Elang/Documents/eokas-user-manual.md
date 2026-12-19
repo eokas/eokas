@@ -7,7 +7,7 @@
 Eokas 是一种更现代的 C 语言：保留 C 的核心习惯（显式类型、模块边界、可与 native 代码链接），同时提供：
 
 - 更清晰的命名与模块（`module` / `import` / `export`）
-- 内置 `String`、`Array<T>`、可选的显式堆 `Heap<T>` 与引用 `Ref<T>`
+- 内置 `String`、显式堆序列 `Heap<T>` 与引用 `Ref<T>`
 - **契约**（`schema`）描述可调用能力，而非完整类继承
 - 与 Cargo 类似的**包**与工具链（`eokas.pkg`、`eokas build` / `run`）
 
@@ -30,13 +30,13 @@ Eokas 是一种更现代的 C 语言：保留 C 的核心习惯（显式类型�
 
 ```eokas
 module app.main {
-    func main(val args: Array<String>) -> I32 {
+    func main(val args: Heap<String>) -> I32 {
         return 0;
     }
 };
 ```
 
-`args` 仅包含传给程序的参数，不含 `eokas run` 的 flag，也不含可执行文件路径。
+`args` 为运行时构造的 `Heap<String>`，**不要**在 `main` 内 `drop(args)`；返回后由运行时释放。`args` 仅包含传给程序的参数，不含 `eokas run` 的 flag，也不含可执行文件路径。
 
 ### 2.1 最小 `eokas.pkg`（可执行）
 
@@ -82,7 +82,7 @@ module my.demo {
         writeLine("Hello, ".concat(name));
     }
 
-    func main(val args: Array<String>) -> I32 {
+    func main(val args: Heap<String>) -> I32 {
         greet("Eokas");
         return 0;
     }
@@ -103,10 +103,10 @@ module my.demo {
 | ---- | ----- | ----------- |
 | 条件 | `if` / `while` / `for` 的条件**必须是** `Bool` | 整数当真假 — **不支持** |
 | 移位 | **`\|<`** 左移、**`|>`** 右移；优先级**高于** `+` `-` | `<<` `>>`，优先级通常低于加减 |
-| 数组字面量 | `Array<I32>{1, 2, 3}` | `[1,2,3]` — **不支持** |
+| 动态序列 | `eokas.base.collections` 的 `List<T>`：`push` / `get` / `set`，用完后 `drop()` | 栈数组、`malloc` + `[]` |
 | 结构体构造 | `Point { x = 1, y = 2 }` | `struct Point p = {1,2}` |
 | 字符串拼接 | `a.concat(b)` | `+` — **不支持**对 `String` |
-| 堆内存 | `import eokas.kernel` 后 `make` / `drop` | `malloc` / `free` 无直接对应 |
+| 堆内存 | `import eokas.kernel` 后 `make` / `set` / `get` / `at` / `drop` 管理定长 `Heap<T>` | `malloc` / `free` 无直接对应 |
 | `void` | 仅出现在函数返回类型 `-> void` | 不能用于变量类型 |
 
 命名约定：**类型名**大驼峰（`MyStruct`），**变量与函数**小驼峰（`myFunc`）。
@@ -133,28 +133,17 @@ var ch: Char = '中';
 ### 5.2 类型相容（实用摘要）
 
 - 同族整数/浮点允许**窄→宽**隐式升格（如 `I8` → `I32`），**无**隐式窄化。
-- 写入**槽位**（变量初始化与赋值、形参、返回值、数组元素等）时，可插入一次 `To*` 转换（如 `var x: I32 = someU8`）。
+- 写入**槽位**（变量初始化与赋值、形参、返回值、`Heap` 元素等）时，可插入一次 `To*` 转换（如 `var x: I32 = someU8`）。
 - **表达式**里算术等只按同族升格，不会自动 `To*`；需要时显式 `.toI32()` 等。
 - 不能把整数字面量直接赋给浮点槽位，也不能把浮点字面量用于整数槽位。
 
 `ToI8` … `ToString` 契约名在模块根作用域可见，**无需** `import eokas.kernel`（与 `make`/`drop` 不同）。
 
-### 5.3 数组 `Array<T>`
+`I8`…`U64`、`String`、`Bool`、`Char` 遵循 `Equals` 与 `Compare`；`F32`/`F64` 遵循 `Compare`。这些类型可作对应约束的类型实参，并可调用 `.equals()` / `.compare()`。细则以语言规范为准。
 
-```eokas
-var xs = Array<I32>{1, 2, 3};
-xs.push(4);
-var last = xs.pop();
-xs[0] = xs[0] + 1;
-var n = xs.count();
-```
+### 5.3 堆 `Heap<T>` 与 `Ref<T>`
 
-- `val` 绑定的数组：可读、可 `count()`，**不可** `push`/`pop`/下标写入。
-- 下标类型为 **`I32`**。
-
-### 5.4 堆 `Heap<T>` 与 `Ref<T>`
-
-堆由内核显式管理；离开作用域**不会**自动释放。
+`Heap<T>` 是唯一内置**定长**序列：由 `make<T>(count)` 一次分配 `count` 个元素，存活期内长度不变；由 `drop` 释放，离开作用域**不会**自动释放。未初始化的 `Heap<T>` / `Ref<T>` 值为 **None**。需要变长线性表时使用 `eokas.base.collections` 的 `List<T>`。
 
 ```eokas
 module demo.heap {
@@ -162,9 +151,10 @@ module demo.heap {
 
     func useHeap() -> void {
         val h = make<I64>(3);
-        h.push(42);
+        h.set(0, 42);
         val r: Ref<I64> = h.at(0);
         r.set(r.get() + 1);
+        val v: I64 = h.get(0);
         drop(h);
     }
 };
@@ -172,9 +162,12 @@ module demo.heap {
 
 要点：
 
-- `Heap<T>` **没有**花括号字面量；**不能**用 `[]` 下标，用 `at` / `get`。
-- `drop` 必须对每个句柄恰好调用一次；重复 `drop` 或使用后未 `drop` 属于错误。
-- 由 `Heap.at` 得到的 `Ref` 会跟踪**元素身份**（插入/删除其它元素后仍可能有效；元素被删或 `drop` 后变为无效）。
+- **没有**花括号或 `[]` 字面量；元素用 `count` / `get` / `set` / `at` 访问，索引为 **`U64`**。**没有** `push` / `pop`。
+- `drop` 必须对每个句柄恰好调用一次（**进程 `main` 的 `args` 除外**，由运行时 `drop`）。
+- `Heap<T>` 与 `Ref<T>` 的 `valid()` 表示当前值是否**非 None**。
+- `drop` 之后，所有指向该区的 Heap 句柄以及由该区 `at` 得到的 `Ref` 都变为 None，`valid()` 为 `false`。
+- 由 `Heap.at` 得到的 `Ref` 指向固定下标处的元素；元素不搬移，该引用在所属 `Heap` 被 `drop` 前一直有效。
+- `make<Heap<U>>(n)` 合法，元素初始为 None。
 
 ## 6. 控制流
 
@@ -321,7 +314,7 @@ d.draw();
 
 实现契约方法时，签名必须与契约**完全一致**（不能用 `Circle` 替换契约参数里的 `Drawable`）。子契约 `schema C : B` 可扩展方法集，但**禁止精化**基契约已有方法。
 
-泛型约束示例：`struct Holder<T: Number>` 要求类型实参 `T` 为对 `Number` 成立 Satisfies 的**结构体**。更多示例见 `eokas.samples.satisfies`。
+泛型约束示例：`struct Holder<T: Number>` 要求类型实参 `T` 为对 `Number` 成立 Satisfies 的**结构体**。多个契约以 `+` 连接，例如 `struct OrderedBox<T: Equals<T> + Compare<T>>`；`struct` / `schema` 的契约遵循子句同样写 `struct Color : Add<Color> + Equals<Color>`。更多示例见 `eokas.samples.satisfies`。
 
 ## 10. 标准库导览
 
@@ -342,7 +335,7 @@ d.draw();
 module app.hello {
     import eokas.io.console;
 
-    func main(val args: Array<String>) -> I32 {
+    func main(val args: Heap<String>) -> I32 {
         writeLine("Hello, Eokas");
         return 0;
     }
@@ -371,6 +364,7 @@ module app.hello {
 | `eokas.base.color` | 颜色表示与转换 |
 | `eokas.base.json` | JSON 相关 |
 | `eokas.base.os` | 操作系统接口封装 |
+| `eokas.base.collections` | 变长线性表 `List<T>`（含 `set` / `resize`）与键值表 `Map<K, V>`，内部用 `Heap` |
 | `eokas.base.hom` | HOM 相关数据结构 |
 
 ### 10.4 `eokas.crypto`
@@ -384,12 +378,13 @@ module app.hello {
 ```eokas
 module app {
     import eokas.crypto.hash;
+    import eokas.base.collections;
 
     func digestFileName(val name: String) -> String {
         return sha256(name);
     }
 
-    func incrementalSha(val partA: Array<U8>, val partB: Array<U8>) -> String {
+    func incrementalSha(var partA: List<U8>, var partB: List<U8>) -> String {
         var h = SHA256 { };
         h.reset();
         h.update(partA, 0, partA.count());
@@ -408,20 +403,29 @@ module app {
 
 ### 10.6 `eokas.test`
 
-单元测试（非 `eokas test` CLI 扫描；由你的 `main` 或测试可执行体调用）：
+单元测试（非 `eokas test` CLI 扫描；由你的 `main` 或测试可执行体调用）。`suite` 接收 `List<String>`（来自 `eokas.base.collections`）；`main` 的 `args` 仍是 `Heap<String>`，须先拷入 `List` 再调用，并在返回后 `drop()`：
 
 ```eokas
 module my.tests {
+    import eokas.kernel;
+    import eokas.base.collections;
     import eokas.test;
-    import eokas.base.time;
 
-    func main(val args: Array<String>) -> I32 {
-        return suite(args, func() -> void {
+    func main(val args: Heap<String>) -> I32 {
+        var argv = List<String> { };
+        var i: U64 = 0;
+        while (i < args.count()) {
+            argv.push(args.get(i));
+            i = i + 1;
+        }
+        val rc = suite(argv, func() -> void {
             test("time.epoch", func() -> void {
                 expect(1 + 1).toBe(2);
                 assert(true, "must hold");
             });
         });
+        argv.drop();
+        return rc;
     }
 };
 ```
@@ -503,8 +507,8 @@ struct ApiPoint {
 | `if (n)` 编译失败 | 条件不是 `Bool`；改为 `if (n != 0)` 或对可转换类型使用比较 |
 | 模块未找到 | `import` 的 `ModulePath` 不在依赖包的 `eokas.modules` / `native.modules` 中 |
 | `eokas.modules` 校验失败 | 清单登记的模块与 `Source` 中 `module` 声明不一致 |
-| 多个 `main` | 可执行包只能有一个标准签名 `func main(val args: Array<String>) -> I32` |
-| `Heap` 相关错误 | 未 `import eokas.kernel`、未 `drop`、或对 `Heap` 使用 `[]` |
+| 多个 `main` | 可执行包只能有一个标准签名 `func main(val args: Heap<String>) -> I32` |
+| `Heap` 相关错误 | 未 `import eokas.kernel`、未 `drop`（`main` 的 `args` 除外）、对 None 调用 `count` / `get` / `set` / `at` / `drop`，或使用了已删除的 `push` / `pop` / `[]` / `Array`；变长列表用 `eokas.base.collections` 的 `List<T>` |
 | 契约方法不匹配 | 实例方法签名必须与 `schema` 声明**逐字相同**（参数类型为契约名本身） |
 
 ---

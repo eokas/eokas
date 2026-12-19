@@ -149,10 +149,12 @@ namespace eokas {
 			this->nextToken();
 
 			if(this->checkToken(Token::COLON, false)) {
-				auto* constrain = this->parseType(p);
-				if(constrain == nullptr)
-					return false;
-				gd->constrains.push_back(constrain);
+				do {
+					auto* constrain = this->parseType(p);
+					if(constrain == nullptr)
+						return false;
+					gd->constrains.push_back(constrain);
+				} while(this->checkToken(Token::ADD, false));
 			}
 
 			out.push_back(gd);
@@ -174,7 +176,7 @@ namespace eokas {
 			if(schema == nullptr)
 				return false;
 			out.push_back(schema);
-		} while(this->checkToken(Token::COMMA, false));
+		} while(this->checkToken(Token::ADD, false));
 
 		return true;
 	}
@@ -621,7 +623,7 @@ namespace eokas {
 
 			if(this->checkToken(Token::LCB, false, false)) {
 				if(typeName == "Array") {
-					this->error("array value requires Array<T>{...}.");
+					this->error("Array<T> is removed; use Heap<T> with make from eokas.kernel.");
 					return nullptr;
 				}
 				if(typeName == "Heap") {
@@ -918,15 +920,8 @@ namespace eokas {
 		errorMsg = savedErr;
 
 		if(type->name == "Array") {
-			if(type->typeArgs.empty()) {
-				this->error("array value requires Array<T>{...}.");
-				return nullptr;
-			}
-			if(isStruct) {
-				this->error("array value cannot use field = expr.");
-				return nullptr;
-			}
-			return this->parseArrayValue(p, type);
+			this->error("Array<T> is removed; use Heap<T> with make from eokas.kernel.");
+			return nullptr;
 		}
 		if(type->name == "Heap") {
 			this->error("Heap cannot be constructed with { ... }; use make from eokas.kernel.");
@@ -934,7 +929,8 @@ namespace eokas {
 		}
 		if(isStruct || empty)
 			return this->parseObjectValue(p, type);
-		return this->parseArrayValue(p, type);
+		this->error("brace initializer with expression list is not supported; use struct { field = expr } form.");
+		return nullptr;
 	}
 
 	AstNodeExpr* Parser::parseArrayValue(AstNode* p, AstNodeTypeRef* type) {

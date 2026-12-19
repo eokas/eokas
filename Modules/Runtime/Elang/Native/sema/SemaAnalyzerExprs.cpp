@@ -211,11 +211,31 @@ namespace eokas
                     && sr->symbol->func->isIntrinsic && sr->name == "make")
                 {
                     auto it = binding.find("T");
-                    if (it != binding.end() && !this->hasDefaultValue(it->second))
+                    if (it != binding.end())
                     {
-                        module->diagnostics().error("call",
-                            "make<%s> requires a type with a default value.",
-                            SemaTypeRegistry::describe(it->second).cstr());
+                        // A still-open type parameter is re-checked when the generic
+                        // body is instantiated with a closed type (see instantiateStruct).
+                        if (!it->second->isGenericParam() && !this->hasDefaultValue(it->second))
+                        {
+                            module->diagnostics().error("call",
+                                "make<%s> requires a type with a default value.",
+                                SemaTypeRegistry::describe(it->second).cstr());
+                            out->type = registry->typeError();
+                            return out;
+                        }
+                    }
+                }
+                if (sr->symbol != nullptr && sr->symbol->func != nullptr
+                    && sr->symbol->func->isIntrinsic && sr->name == "drop"
+                    && activeFunc != nullptr && activeFunc->isMain
+                    && !out->args.empty() && out->args[0]->kind == SemaExprKind::SYMBOL_REF)
+                {
+                    auto* argRef = static_cast<SemaExprSymbolRef*>(out->args[0]);
+                    if (argRef->name == "args"
+                        || (argRef->symbol != nullptr && argRef->symbol->name == "args"))
+                    {
+                        module->diagnostics().error("drop",
+                            "must not drop entry function parameter 'args'; runtime releases it after main returns.");
                         out->type = registry->typeError();
                         return out;
                     }
@@ -227,11 +247,15 @@ namespace eokas
                 auto it = binding.find(ft->typeParams[i]);
                 if (it == binding.end())
                     continue;
-                SemaType* constrain = i < ft->typeParamConstrains.size() ? ft->typeParamConstrains[i] : nullptr;
-                if (constrain == nullptr)
+                if (i >= ft->typeParamConstrains.size())
                     continue;
-                SemaType* subst = this->substituteType(constrain, binding);
-                this->checkConstrain("call", ft->typeParams[i], it->second, subst);
+                for (auto* constrain : ft->typeParamConstrains[i])
+                {
+                    if (constrain == nullptr)
+                        continue;
+                    SemaType* subst = this->substituteType(constrain, binding);
+                    this->checkConstrain("call", ft->typeParams[i], it->second, subst);
+                }
             }
         }
 
@@ -249,11 +273,35 @@ namespace eokas
             module->diagnostics().error("call", "expected %d arguments, got %d.",
                 (int) ft->params.size(), (int) out->args.size());
 
+        bool compareCall = false;
+        SemaType* compareRecv = nullptr;
+        if (out->callee != nullptr && out->callee->kind == SemaExprKind::OBJECT_REF)
+        {
+            auto* oref = static_cast<SemaExprObjectRef*>(out->callee);
+            if ((oref->key == "equals" || oref->key == "compare") && oref->obj != nullptr)
+            {
+                compareCall = true;
+                compareRecv = oref->obj->type;
+            }
+        }
+
         for (size_t i = 0; i < ft->params.size() && i < out->args.size(); i++)
         {
             SemaType* expected = binding.empty() ? ft->params[i] : this->substituteType(ft->params[i], binding);
             out->resolvedParams.push_back(expected);
-            if (expected != nullptr && !expected->isGenericParam() && !this->couldConvertTo(out->args[i], expected))
+            bool argOk = false;
+            if (compareCall && i == 0 && compareRecv != nullptr && out->args[i] != nullptr)
+            {
+                argOk = SemaTypeRegistry::equals(out->args[i]->type, compareRecv)
+                    || (this->isIntLiteral(out->args[i]) && compareRecv->isInteger())
+                    || (this->isFloatLiteral(out->args[i]) && compareRecv->isFloat());
+            }
+            else
+            {
+                argOk = expected == nullptr || expected->isGenericParam()
+                    || this->couldConvertTo(out->args[i], expected);
+            }
+            if (!argOk)
                 module->diagnostics().error("call", "argument %d has type '%s' but '%s' was expected.",
                     (int) i + 1,
                     SemaTypeRegistry::describe(out->args[i]->type).cstr(),
@@ -294,60 +342,23 @@ namespace eokas
         auto* out = module->newExpr<SemaExprArrayRef>();
         out->obj = this->analyzeExpr(node->obj, scope);
         out->key = this->analyzeExpr(node->key, scope);
-
-        SemaType* objType = out->obj->type;
-        if (objType->isStruct())
-        {
-            SemaTypeSchema* indexOp = builtins->getSchema("IndexOp");
-            if (indexOp == nullptr || !SemaSatisfaction::satisfies(objType, indexOp))
-                module->diagnostics().error("[]", "type '%s' is not indexable.",
-                    SemaTypeRegistry::describe(objType).cstr());
-            out->type = registry->typeError();
-        }
-        else
-        {
-            SemaTypeOpsContext ctx = this->opsContext();
-            SemaType* indexed = objType->checkIndex(out->key, ctx);
-            if (indexed != nullptr)
-                out->type = indexed;
-            else if (!objType->isError())
-            {
-                module->diagnostics().error("[]", "type '%s' is not indexable.",
-                    SemaTypeRegistry::describe(objType).cstr());
-                out->type = registry->typeError();
-            }
-            else
-            {
-                out->type = registry->typeError();
-            }
-        }
+        module->diagnostics().error("[]", "subscript operator is not supported; use Heap.at/get for sequences.");
+        out->type = registry->typeError();
+        (void)node;
+        (void)scope;
         return out;
     }
 
     SemaExpr* SemaAnalyzer::analyzeArrayValue(AstNodeArrayValue* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprArrayValue>();
-        out->type = node->type != nullptr ? this->resolveType(node->type, scope) : registry->typeError();
-
-        SemaType* elem = nullptr;
-        if (out->type->isArray())
-            elem = static_cast<SemaTypeHandle*>(out->type)->element;
-        else if (!out->type->isError())
-        {
-            module->diagnostics().error("array", "array literal requires an Array type, got '%s'.",
-                SemaTypeRegistry::describe(out->type).cstr());
-            out->type = registry->typeError();
-        }
+        if (node->type != nullptr)
+            this->resolveType(node->type, scope);
+        module->diagnostics().error("array", "array value syntax is removed; use make and push with Heap<T>.");
+        out->type = registry->typeError();
 
         for (auto* e : node->elements)
-        {
-            SemaExpr* value = this->analyzeExpr(e, scope);
-            if (elem != nullptr && !this->couldConvertTo(value, elem))
-                module->diagnostics().error("array", "array element has type '%s' but '%s' was expected.",
-                    SemaTypeRegistry::describe(value->type).cstr(),
-                    SemaTypeRegistry::describe(elem).cstr());
-            out->elements.push_back(value);
-        }
+            out->elements.push_back(this->analyzeExpr(e, scope));
         return out;
     }
 
@@ -531,18 +542,39 @@ namespace eokas
         else if (objType->isGenericParam())
         {
             auto* gp = static_cast<SemaTypeGenericParam*>(objType);
-            if (gp->constrain != nullptr)
+            if (!gp->constrains.empty())
             {
-                const SemaTypeSchema::Method* method =
-                    SemaSatisfaction::findEffective(gp->constrain, node->key);
-                if (method != nullptr && method->type != nullptr)
-                    out->type = method->type;
-                else
+                const SemaTypeSchema::Method* method = nullptr;
+                bool conflict = false;
+                for (auto* schema : gp->constrains)
                 {
-                    module->diagnostics().error(node->key,
-                        "constrained type parameter has no method '%s'.",
-                        node->key.cstr());
-                    out->type = registry->typeError();
+                    const SemaTypeSchema::Method* found =
+                        SemaSatisfaction::findEffective(schema, node->key);
+                    if (found == nullptr)
+                        continue;
+                    if (method != nullptr && method->type != found->type
+                        && !SemaTypeRegistry::equals(method->type, found->type))
+                    {
+                        module->diagnostics().error(node->key,
+                            "constrained type parameter has conflicting method '%s'.",
+                            node->key.cstr());
+                        out->type = registry->typeError();
+                        conflict = true;
+                        break;
+                    }
+                    method = found;
+                }
+                if (!conflict)
+                {
+                    if (method != nullptr && method->type != nullptr)
+                        out->type = method->type;
+                    else
+                    {
+                        module->diagnostics().error(node->key,
+                            "constrained type parameter has no method '%s'.",
+                            node->key.cstr());
+                        out->type = registry->typeError();
+                    }
                 }
             }
             else

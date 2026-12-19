@@ -1,4 +1,6 @@
 module eokas.base.os {
+    import eokas.kernel;
+    import eokas.base.collections;
     import eokas.base.native;
 
     export struct MemoryState {
@@ -101,13 +103,16 @@ module eokas.base.os {
         return osGetCpuArch();
     }
 
-    export func getCpus() -> Array<CpuInfo> {
-        var out: Array<CpuInfo> = Array<CpuInfo>{ };
+    export func getCpus() -> List<CpuInfo> {
         val list = osCpuListOpen();
         val n = osCpuListCount(list);
+        var out = List<CpuInfo> { };
+        if (n > 0) {
+            out.resize(n);
+        }
         var i: I32 = 0;
         while (i < n) {
-            out.push(CpuInfo {
+            out.set(i, CpuInfo {
                 model = osCpuListModel(list, i),
                 speed = osCpuListSpeed(list, i),
                 times = CpuTimes {
@@ -149,13 +154,16 @@ module eokas.base.os {
         return osUnsetEnv(name) != 0;
     }
 
-    export func getEnvs() -> Array<EnvEntry> {
-        var out: Array<EnvEntry> = Array<EnvEntry>{ };
+    export func getEnvs() -> List<EnvEntry> {
         val list = osEnvListOpen();
         val n = osEnvListCount(list);
+        var out = List<EnvEntry> { };
+        if (n > 0) {
+            out.resize(n);
+        }
         var i: I32 = 0;
         while (i < n) {
-            out.push(EnvEntry {
+            out.set(i, EnvEntry {
                 name = osEnvListKey(list, i),
                 value = osEnvListValue(list, i)
             });
@@ -187,13 +195,16 @@ module eokas.base.os {
         };
     }
 
-    export func getNetInterfaces() -> Array<NetInterface> {
-        var out: Array<NetInterface> = Array<NetInterface>{ };
+    export func getNetInterfaces() -> List<NetInterface> {
         val list = osNicListOpen();
         val n = osNicListCount(list);
+        var out = List<NetInterface> { };
+        if (n > 0) {
+            out.resize(n);
+        }
         var i: I32 = 0;
         while (i < n) {
-            out.push(NetInterface {
+            out.set(i, NetInterface {
                 name = osNicListName(list, i),
                 address = osNicListAddress(list, i),
                 netmask = osNicListNetmask(list, i),

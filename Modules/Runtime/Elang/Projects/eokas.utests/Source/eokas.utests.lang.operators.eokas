@@ -1,4 +1,5 @@
 module eokas.utests.lang.operators {
+    import eokas.kernel;
     import eokas.test;
 
     struct OpsPoint {
@@ -28,6 +29,17 @@ module eokas.utests.lang.operators {
             expect(1 == 1).toBe(true);
             expect(1 != 2).toBe(true);
             expect("aa" < "ab").toBe(true);
+            expect(false < true).toBe(true);
+            expect("a" < "aa").toBe(true);
+            expect('¿' < 'À').toBe(true);
+            val one: I32 = 1;
+            val two: I32 = 2;
+            expect(one.compare(two) < 0).toBe(true);
+            expect(one.equals(one)).toBe(true);
+            expect('A'.equals('A')).toBe(true);
+            expect('A'.compare('B') < 0).toBe(true);
+            expect("a".compare("aa") < 0).toBe(true);
+            expect(false.compare(true) < 0).toBe(true);
         });
 
         test("lang.operators.logicalAndNot", func() -> void {
@@ -80,11 +92,14 @@ module eokas.utests.lang.operators {
         });
 
         test("lang.operators.arraySubscript", func() -> void {
-            var arr = Array<I32>{1, 2, 3};
-            var item: I32 = arr[0];
-            arr[0] = item + 1;
-            expect(arr[0]).toBe(2);
-            expect(arr[1 + 1]).toBe(3);
+            var arr = make<I32>(3);
+            arr.at(0).set(1);
+            arr.at(1).set(2);
+            arr.at(2).set(3);
+            var item: I32 = arr.get(0);
+            arr.at(0).set(item + 1);
+            expect(arr.get(0)).toBe(2);
+            expect(arr.get((1 + 1).toU64())).toBe(3);
         });
     }
 };

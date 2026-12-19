@@ -41,20 +41,12 @@ module eokas.base.json {
         func nextCleanChar() -> Char {
             var c = this.nextChar();
             while (c != '\x00') {
-                switch (c) {
-                    case ' ':
-                        break;
-                    case '\t':
-                        break;
-                    case '\n':
-                        break;
-                    case '\r':
-                        break;
-                    case '#':
+                if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+                } else {
+                    if (c == '#') {
                         this.skipToEndOfLine();
-                        break;
-                    case '/':
-                        {
+                    } else {
+                        if (c == '/') {
                             val next = this.nextChar();
                             if (next == '*') {
                                 val commentEnd = findCommentEnd(this.source, this.position);
@@ -69,10 +61,10 @@ module eokas.base.json {
                                     return c;
                                 }
                             }
+                        } else {
+                            return c;
                         }
-                        break;
-                    default:
-                        return c;
+                    }
                 }
                 c = this.nextChar();
             }
@@ -257,17 +249,14 @@ module eokas.base.json {
 
         func nextValue() -> HomNode {
             val c = this.nextCleanChar();
-            switch (c) {
-                case '[':
-                    return this.nextArray();
-                case '{':
-                    return this.nextObject();
-                case '\'':
-                    return this.nextString(c);
-                case '"':
-                    return this.nextString(c);
-                default:
-                    break;
+            if (c == '[') {
+                return this.nextArray();
+            }
+            if (c == '{') {
+                return this.nextObject();
+            }
+            if (c == '\'' || c == '"') {
+                return this.nextString(c);
             }
             if (c.isNumber() || c == '+' || c == '-') {
                 return this.nextNumber(c);
@@ -322,20 +311,12 @@ module eokas.base.json {
         func nextCleanChar() -> Char {
             var c = this.nextChar();
             while (c != '\x00') {
-                switch (c) {
-                    case ' ':
-                        break;
-                    case '\t':
-                        break;
-                    case '\n':
-                        break;
-                    case '\r':
-                        break;
-                    case '#':
+                if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+                } else {
+                    if (c == '#') {
                         this.skipToEndOfLine();
-                        break;
-                    case '/':
-                        {
+                    } else {
+                        if (c == '/') {
                             val next = this.nextChar();
                             if (next == '*') {
                                 val commentEnd = findCommentEnd(this.source, this.position);
@@ -351,10 +332,10 @@ module eokas.base.json {
                                     return c;
                                 }
                             }
+                        } else {
+                            return c;
                         }
-                        break;
-                    default:
-                        return c;
+                    }
                 }
                 c = this.nextChar();
             }
@@ -476,37 +457,33 @@ module eokas.base.json {
                 return;
             }
             val c = this.nextChar();
-            switch (c) {
-                case '[':
-                    this.consumeArray();
-                    break;
-                case '{':
+            if (c == '[') {
+                this.consumeArray();
+            } else {
+                if (c == '{') {
                     this.consumeObject();
-                    break;
-                case '\'':
-                    this.consumeString(c);
-                    break;
-                case '"':
-                    this.consumeString(c);
-                    break;
-                default:
-                    if (c.isNumber() || c == '+' || c == '-') {
-                        this.consumeNumber(c);
+                } else {
+                    if (c == '\'' || c == '"') {
+                        this.consumeString(c);
                     } else {
-                        if (c.isAlpha_()) {
-                            val start = this.position - 1;
-                            val identifier = this.nextIdentifier(c);
-                            if (identifier == "true" || identifier == "false" || identifier == "null") {
-                                return;
-                            }
-                            this.position = start;
-                            this.fail();
+                        if (c.isNumber() || c == '+' || c == '-') {
+                            this.consumeNumber(c);
                         } else {
-                            this.position = this.position - 1;
-                            this.fail();
+                            if (c.isAlpha_()) {
+                                val start = this.position - 1;
+                                val identifier = this.nextIdentifier(c);
+                                if (identifier == "true" || identifier == "false" || identifier == "null") {
+                                    return;
+                                }
+                                this.position = start;
+                                this.fail();
+                            } else {
+                                this.position = this.position - 1;
+                                this.fail();
+                            }
                         }
                     }
-                    break;
+                }
             }
         }
 
@@ -583,31 +560,32 @@ module eokas.base.json {
     }
 
     export func jsonStringify(val json: HomNode) -> String {
+        var node = json;
         val quote = "\"";
-        switch (json.kind) {
+        switch (node.kind) {
             case HomType.Null:
                 return "null";
             case HomType.Number:
-                return f64ToString(json.asNumber());
+                return f64ToString(node.asNumber());
             case HomType.Boolean:
-                if (json.asBoolean()) {
+                if (node.asBoolean()) {
                     return "true";
                 }
                 return "false";
             case HomType.String:
-                return quote.concat(json.asString()).concat(quote);
+                return quote.concat(node.asString()).concat(quote);
             case HomType.Array:
                 {
                     var str = "[";
                     var first = true;
                     var i: I32 = 0;
-                    val n = json.items.count();
+                    val n = node.items.count().toI32();
                     while (i < n) {
                         if (!first) {
                             str = str.concat(", ");
                         }
                         first = false;
-                        str = str.concat(jsonStringify(json.items[i]));
+                        str = str.concat(jsonStringify(node.items.get(i)));
                         i = i + 1;
                     }
                     return str.concat("]");
@@ -617,13 +595,13 @@ module eokas.base.json {
                     var str = "{";
                     var first = true;
                     var i: I32 = 0;
-                    val n = json.memberKeys.count();
+                    val n = node.memberKeys.count().toI32();
                     while (i < n) {
                         if (!first) {
                             str = str.concat(", ");
                         }
                         first = false;
-                        str = str.concat(quote).concat(json.memberKeys[i]).concat("\":").concat(jsonStringify(json.memberValues[i]));
+                        str = str.concat(quote).concat(node.memberKeys.get(i)).concat("\":").concat(jsonStringify(node.memberValues.get(i)));
                         i = i + 1;
                     }
                     return str.concat("}");

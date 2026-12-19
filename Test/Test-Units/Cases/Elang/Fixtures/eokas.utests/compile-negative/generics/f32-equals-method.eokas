@@ -1,0 +1,7 @@
+module demo {
+    func f() -> I32 {
+        val x: F32 = 1.0f;
+        val ok: Bool = x.equals(1.0f);
+        return 0;
+    }
+};

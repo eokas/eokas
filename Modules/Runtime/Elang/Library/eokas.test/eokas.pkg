@@ -8,6 +8,7 @@
     "modules": ["eokas.test"]
   },
   "dependencies": {
+    "eokas.base": { "path": "../eokas.base" },
     "eokas.io": { "path": "../eokas.io" }
   },
   "target": { "kind": "static" }

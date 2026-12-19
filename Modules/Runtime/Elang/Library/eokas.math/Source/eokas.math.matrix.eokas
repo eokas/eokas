@@ -2,7 +2,7 @@ module eokas.math.matrix {
     import eokas.math;
     import eokas.math.vector;
 
-    export struct Matrix2 : Add<Matrix2>, Sub<Matrix2>, Mul<Matrix2>, Neg<Matrix2>, Equals<Matrix2> {
+    export struct Matrix2 : Add<Matrix2> + Sub<Matrix2> + Mul<Matrix2> + Neg<Matrix2> + Equals<Matrix2> {
         var m00: F32 = 0.0f;
         var m01: F32 = 0.0f;
         var m10: F32 = 0.0f;
@@ -122,7 +122,7 @@ module eokas.math.matrix {
         }
     }
 
-    export struct Matrix3 : Add<Matrix3>, Sub<Matrix3>, Mul<Matrix3>, Neg<Matrix3>, Equals<Matrix3> {
+    export struct Matrix3 : Add<Matrix3> + Sub<Matrix3> + Mul<Matrix3> + Neg<Matrix3> + Equals<Matrix3> {
         var m00: F32 = 0.0f;
         var m01: F32 = 0.0f;
         var m02: F32 = 0.0f;
@@ -313,7 +313,7 @@ module eokas.math.matrix {
         }
     }
 
-    export struct Matrix4 : Add<Matrix4>, Sub<Matrix4>, Mul<Matrix4>, Neg<Matrix4>, Equals<Matrix4> {
+    export struct Matrix4 : Add<Matrix4> + Sub<Matrix4> + Mul<Matrix4> + Neg<Matrix4> + Equals<Matrix4> {
         var m00: F32 = 0.0f;
         var m01: F32 = 0.0f;
         var m02: F32 = 0.0f;

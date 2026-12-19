@@ -50,7 +50,6 @@ namespace eokas
         bool isStruct() const { return kind == SemaTypeKind::STRUCT; }
         bool isEnum() const { return kind == SemaTypeKind::ENUM; }
         bool isSchema() const { return kind == SemaTypeKind::SCHEMA; }
-        bool isArray() const { return kind == SemaTypeKind::ARRAY; }
         bool isHeap() const { return kind == SemaTypeKind::HEAP; }
         bool isRef() const { return kind == SemaTypeKind::REF; }
         bool isGenericParam() const { return kind == SemaTypeKind::GENERIC_PARAM; }
@@ -113,7 +112,7 @@ namespace eokas
         std::vector<bool> paramVariable = {}; // parallel to params; true = `var`
         bool varg = false;
         std::vector<String> typeParams = {};
-        std::vector<SemaType*> typeParamConstrains = {}; // Constrains S for T: S; nullptr if none
+        std::vector<std::vector<SemaType*>> typeParamConstrains = {}; // Constrains list for T: S + R; empty if none
     };
 
     class SemaTypeStruct : public SemaType
@@ -243,8 +242,8 @@ namespace eokas
             : SemaType(SemaTypeKind::GENERIC_PARAM, name)
         {}
 
-        /** Non-null when this param was declared as `Name: SomeSchema` in a func/proc signature. */
-        SemaTypeSchema* constrain = nullptr;
+        /** Non-empty when this param was declared as `Name: SchemaList`. */
+        std::vector<SemaTypeSchema*> constrains = {};
     };
 
     /**

@@ -57,6 +57,27 @@ namespace eokas
             return nullptr;
         }
 
+        bool kernelEqualsCompareArgOk(const SemaType* self, SemaTypeSchema* schema)
+        {
+            if (schema->typeArgs.size() != 1)
+                return false;
+            return SemaTypeRegistry::equals(const_cast<SemaType*>(self), schema->typeArgs[0]);
+        }
+
+        SemaType* lookupKernelCompareMethod(const SemaType* self, const String& key, SemaTypeOpsContext& ctx)
+        {
+            if (key != "equals" && key != "compare")
+                return nullptr;
+            if (ctx.builtins == nullptr)
+                return nullptr;
+            SemaTypeSchema* closed = ctx.builtins->closedSchema(
+                key == "equals" ? "Equals" : "Compare", const_cast<SemaType*>(self));
+            if (closed == nullptr || !self->satisfiesKernel(closed))
+                return nullptr;
+            const SemaTypeSchema::Method* m = SemaSatisfaction::findEffective(closed, key);
+            return m != nullptr ? m->type : nullptr;
+        }
+
         bool isIntLiteral(SemaExpr* expr)
         {
             return expr != nullptr && expr->kind == SemaExprKind::LITERAL_INT;
@@ -138,8 +159,6 @@ namespace eokas
             return nullptr;
         switch (kind)
         {
-            case SemaTypeKind::ARRAY:
-                return module->newType<SemaTypeArray>(element);
             case SemaTypeKind::HEAP:
                 return module->newType<SemaTypeHeap>(element);
             case SemaTypeKind::REF:
@@ -158,6 +177,8 @@ namespace eokas
     {
         if (SemaType* to = lookupToStar(this, name, ctx))
             return to;
+        if (SemaType* eq = lookupKernelCompareMethod(this, name, ctx))
+            return eq;
         if (name == "format")
             return ctx.makeFuncType(ctx.registry->typeString(), {ctx.registry->typeI32()});
         if (name == "toChar")
@@ -182,7 +203,7 @@ namespace eokas
             return true;
         if (name == "Mod" || name == "BitOp")
             return true;
-        if (name == "Equals" || name == "Compare")
+        if ((name == "Equals" || name == "Compare") && kernelEqualsCompareArgOk(this, schema))
             return true;
         return false;
     }
@@ -306,6 +327,8 @@ namespace eokas
     {
         if (SemaType* to = lookupToStar(this, name, ctx))
             return to;
+        if (SemaType* eq = lookupKernelCompareMethod(this, name, ctx))
+            return eq;
         if (name == "toBits")
         {
             if (prim == SemaPrimitiveKind::PRIM_F32)
@@ -330,7 +353,7 @@ namespace eokas
             return true;
         if (name == "Add" || name == "Sub" || name == "Mul" || name == "Div" || name == "Neg")
             return true;
-        if (name == "Equals" || name == "Compare")
+        if (name == "Compare" && kernelEqualsCompareArgOk(this, schema))
             return true;
         return false;
     }
@@ -406,7 +429,9 @@ namespace eokas
     */
     SemaType* SemaTypeBool::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
     {
-        return lookupToStar(this, name, ctx);
+        if (SemaType* to = lookupToStar(this, name, ctx))
+            return to;
+        return lookupKernelCompareMethod(this, name, ctx);
     }
 
     bool SemaTypeBool::satisfiesKernel(SemaTypeSchema* schema) const
@@ -418,7 +443,11 @@ namespace eokas
             return true;
         if (toStarExceptSelf(this, name))
             return true;
-        if (name == "Equals" || name == "Predicate")
+        if (name == "Equals" && kernelEqualsCompareArgOk(this, schema))
+            return true;
+        if (name == "Compare" && kernelEqualsCompareArgOk(this, schema))
+            return true;
+        if (name == "Predicate")
             return true;
         return false;
     }
@@ -436,6 +465,15 @@ namespace eokas
             case AstBinaryOper::EQ:
             case AstBinaryOper::NE:
                 return checkEquality(lhs, rhs, ctx);
+            case AstBinaryOper::LT:
+            case AstBinaryOper::GT:
+            case AstBinaryOper::LE:
+            case AstBinaryOper::GE:
+                if (!lhs->type->isBool() || !rhs->type->isBool())
+                    ctx.diagnostics().error("operator", "cannot order '%s' with '%s'.",
+                        SemaTypeRegistry::describe(lhs->type).cstr(),
+                        SemaTypeRegistry::describe(rhs->type).cstr());
+                return ctx.registry->typeBool();
             default:
                 return SemaType::checkBinary(op, lhs, rhs, out, ctx);
         }
@@ -474,6 +512,8 @@ namespace eokas
     {
         if (SemaType* to = lookupToStar(this, name, ctx))
             return to;
+        if (SemaType* eq = lookupKernelCompareMethod(this, name, ctx))
+            return eq;
         if (name == "toString")
             return ctx.makeFuncType(ctx.registry->typeString(), {});
         if (name == "toI32")
@@ -505,7 +545,9 @@ namespace eokas
         if (!isKernelSchema(schema))
             return false;
         const String& name = schema->getName();
-        if (name == "ToString" || name == "Equals" || name == "Compare")
+        if (name == "ToString")
+            return true;
+        if ((name == "Equals" || name == "Compare") && kernelEqualsCompareArgOk(this, schema))
             return true;
         if (name == "ToI32" || name == "ToI64" || name == "ToU32" || name == "ToU64")
             return true;
@@ -530,14 +572,14 @@ namespace eokas
         }
     }
 
-    String SemaTypeChar::toI32(const String& value) const { return castTo("std::int32_t", value); }
-    String SemaTypeChar::toI64(const String& value) const { return castTo("std::int64_t", value); }
-    String SemaTypeChar::toU32(const String& value) const { return castTo("std::uint32_t", value); }
-    String SemaTypeChar::toU64(const String& value) const { return castTo("std::uint64_t", value); }
+    String SemaTypeChar::toI32(const String& value) const { return castTo("std::int32_t", String::format("(%s).v", value.cstr())); }
+    String SemaTypeChar::toI64(const String& value) const { return castTo("std::int64_t", String::format("(%s).v", value.cstr())); }
+    String SemaTypeChar::toU32(const String& value) const { return castTo("std::uint32_t", String::format("(%s).v", value.cstr())); }
+    String SemaTypeChar::toU64(const String& value) const { return castTo("std::uint64_t", String::format("(%s).v", value.cstr())); }
 
     String SemaTypeChar::toString(const String& value) const
     {
-        return String::format("eokas_char_to_string(%s)", value.cstr());
+        return String::format("eokas_char_to_string((%s).v)", value.cstr());
     }
 
     /*
@@ -559,6 +601,8 @@ namespace eokas
             return ctx.makeFuncType(ctx.registry->typeString(), {ctx.registry->typeString(), ctx.registry->typeString()});
         if (name == "startsWith")
             return ctx.makeFuncType(ctx.registry->typeBool(), {ctx.registry->typeString()});
+        if (SemaType* eq = lookupKernelCompareMethod(this, name, ctx))
+            return eq;
         return nullptr;
     }
 
@@ -567,7 +611,9 @@ namespace eokas
         if (!isKernelSchema(schema))
             return false;
         const String& name = schema->getName();
-        return name == "Equals" || name == "Compare";
+        if (name != "Equals" && name != "Compare")
+            return false;
+        return kernelEqualsCompareArgOk(this, schema);
     }
 
     SemaType* SemaTypeString::checkBinary(AstBinaryOper op, SemaExpr* lhs, SemaExpr* rhs,
@@ -590,43 +636,9 @@ namespace eokas
 
     /*
     ============================================================================
-    ==== Array / Heap / Ref
+    ==== Heap / Ref
     ============================================================================
     */
-    SemaType* SemaTypeArray::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
-    {
-        SemaType* elem = element;
-        if (name == "count")
-            return ctx.makeFuncType(ctx.registry->typeI32(), {});
-        if (name == "push")
-            return ctx.makeFuncType(ctx.registry->typeVoid(), {elem});
-        if (name == "pop")
-            return ctx.makeFuncType(elem, {});
-        if (name == "insert")
-            return ctx.makeFuncType(ctx.registry->typeVoid(), {ctx.registry->typeI32(), elem});
-        if (name == "remove")
-            return ctx.makeFuncType(ctx.registry->typeVoid(), {ctx.registry->typeI32()});
-        if (name == "clear")
-            return ctx.makeFuncType(ctx.registry->typeVoid(), {});
-        return nullptr;
-    }
-
-    bool SemaTypeArray::satisfiesKernel(SemaTypeSchema* schema) const
-    {
-        if (!isKernelSchema(schema))
-            return false;
-        const String& name = schema->getName();
-        return name == "IndexOp" || name == "Enumerable";
-    }
-
-    SemaType* SemaTypeArray::checkIndex(SemaExpr* index, SemaTypeOpsContext& ctx) const
-    {
-        if (index != nullptr && !ctx.couldCastExpr(index, ctx.registry->typeI32()))
-            ctx.diagnostics().error("[]", "array index must be of type 'I32', got '%s'.",
-                SemaTypeRegistry::describe(index->type).cstr());
-        return element;
-    }
-
     SemaType* SemaTypeHeap::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
     {
         SemaType* elem = element;
@@ -637,20 +649,10 @@ namespace eokas
             return ctx.makeFuncType(refT, {ctx.registry->typeU64()});
         if (name == "get")
             return ctx.makeFuncType(elem, {ctx.registry->typeU64()});
-        if (name == "push")
-            return ctx.makeFuncType(ctx.registry->typeVoid(), {elem});
-        if (name == "pop")
-            return ctx.makeFuncType(elem, {});
-        if (name == "insert")
+        if (name == "set")
             return ctx.makeFuncType(ctx.registry->typeVoid(), {ctx.registry->typeU64(), elem});
-        if (name == "remove")
-            return ctx.makeFuncType(ctx.registry->typeBool(), {ctx.registry->typeU64()});
-        if (name == "removeAll")
-        {
-            auto* pred = ctx.makeFuncType(ctx.registry->typeBool(), {elem});
-            pred->paramVariable.push_back(false);
-            return ctx.makeFuncType(ctx.registry->typeVoid(), {pred});
-        }
+        if (name == "valid")
+            return ctx.makeFuncType(ctx.registry->typeBool(), {});
         return nullptr;
     }
 

@@ -41,6 +41,7 @@ namespace eokas
         SemaType* resolveType(AstNodeTypeRef* node, SemaScope* scope);
         SemaType* resolveHandleType(const String& name, SemaTypeKind kind, AstNodeTypeRef* node, SemaScope* scope);
         SemaTypeStruct* instantiateStruct(SemaTypeStruct* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
+        SemaType* selfStructType(SemaTypeStruct* type, SemaScope* scope);
         SemaTypeSchema* instantiateSchema(SemaTypeSchema* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
         SemaTypeFunc* instantiateFuncType(SemaTypeFunc* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
 
@@ -84,6 +85,11 @@ namespace eokas
         SemaExpr* analyzeObjectValue(AstNodeObjectValue* node, SemaScope* scope);
         SemaExpr* analyzeObjectRef(AstNodeObjectRef* node, SemaScope* scope);
 
+        // ---- compile-time constants (see SemaConstEval.cpp) ----
+        bool isConstValSymbol(SemaValueSymbol* sym) const;
+        bool isConstantExpr(SemaExpr* expr, SemaScope* scope);
+        void requireConstantValFieldInit(SemaExpr* expr, SemaScope* scope, const String& fieldName);
+
         // ---- operator typing ----
         SemaType* checkBinaryOp(AstNodeExprBinary* ast, SemaExprBinary* out);
         SemaType* checkUnaryOp(AstNodeExprUnary* ast, SemaExprUnary* out);
@@ -111,6 +117,8 @@ namespace eokas
         String mangleInstance(const String& base, const std::vector<SemaType*>& args);
 
         void bindGenericParams(SemaScope* scope, const std::vector<String>& names);
+        void bindGenericConstrains(SemaScope* scope, const std::vector<AstNodeGenericDef*>& defs);
+        std::vector<SemaType*> resolveConstrainList(AstNodeGenericDef* gd, SemaScope* scope);
         SemaTypeSymbol* addTypeSymbol(SemaScope* scope, const String& name, SemaType* type, const char* noun);
         SemaValueSymbol* addValueSymbol(SemaScope* scope, const String& name, bool mutability, AstNode* decl);
         SemaDecl* pushToplevel(SemaDeclKind kind);
@@ -123,6 +131,7 @@ namespace eokas
         SemaBuiltins* builtins = nullptr;
 
         // analysis context
+        SemaFunc* activeFunc = nullptr;
         SemaType* currentReturnType = nullptr;
         int loopDepth = 0;
         int switchDepth = 0;

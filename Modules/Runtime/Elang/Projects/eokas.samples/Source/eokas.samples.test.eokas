@@ -1,8 +1,10 @@
 module eokas.samples.test {
+    import eokas.kernel;
+    import eokas.base.collections;
     import eokas.test;
     import eokas.base.time;
 
-    export func runTest(val args: Array<String>) -> I32 {
+    export func runTest(val args: List<String>) -> I32 {
         return suite(args, func() -> void {
             test("time.epoch", func() -> void {
                 var point = timePointFromTimestamp(0);

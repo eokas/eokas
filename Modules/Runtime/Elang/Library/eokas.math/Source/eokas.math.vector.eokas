@@ -1,7 +1,7 @@
 module eokas.math.vector {
     import eokas.math;
 
-    export struct Vector2 : Add<Vector2>, Sub<Vector2>, Mul<Vector2>, Neg<Vector2>, Equals<Vector2> {
+    export struct Vector2 : Add<Vector2> + Sub<Vector2> + Mul<Vector2> + Neg<Vector2> + Equals<Vector2> {
         var x: F32 = 0.0f;
         var y: F32 = 0.0f;
 
@@ -56,7 +56,7 @@ module eokas.math.vector {
         }
     }
 
-    export struct Vector3 : Add<Vector3>, Sub<Vector3>, Mul<Vector3>, Neg<Vector3>, Equals<Vector3> {
+    export struct Vector3 : Add<Vector3> + Sub<Vector3> + Mul<Vector3> + Neg<Vector3> + Equals<Vector3> {
         var x: F32 = 0.0f;
         var y: F32 = 0.0f;
         var z: F32 = 0.0f;
@@ -113,7 +113,7 @@ module eokas.math.vector {
         }
     }
 
-    export struct Vector4 : Add<Vector4>, Sub<Vector4>, Mul<Vector4>, Neg<Vector4>, Equals<Vector4> {
+    export struct Vector4 : Add<Vector4> + Sub<Vector4> + Mul<Vector4> + Neg<Vector4> + Equals<Vector4> {
         var x: F32 = 0.0f;
         var y: F32 = 0.0f;
         var z: F32 = 0.0f;

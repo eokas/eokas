@@ -1,0 +1,247 @@
+module eokas.utests.base.collections {
+    import eokas.kernel;
+    import eokas.test;
+    import eokas.base.collections;
+
+    struct MapKey : Compare<MapKey> {
+        var n: I32 = 0;
+        func compare(val rhs: MapKey) -> I32 {
+            return this.n.compare(rhs.n);
+        }
+    }
+
+    export func runCollections() -> void {
+        test("base.collections.listEmpty", func() -> void {
+            var list = List<I32> { };
+            expect(list.count()).toBe(0);
+            expect(list.capacity()).toBe(0);
+            list.drop();
+        });
+
+        test("base.collections.listPushGrowsCapacity", func() -> void {
+            var list = List<I32> { };
+            list.push(1);
+            expect(list.count()).toBe(1);
+            expect(list.capacity()).toBe(4);
+            expect(list.get(0)).toBe(1);
+            list.push(2);
+            list.push(3);
+            list.push(4);
+            expect(list.count()).toBe(4);
+            expect(list.capacity()).toBe(4);
+            list.push(5);
+            expect(list.count()).toBe(5);
+            expect(list.capacity()).toBe(8);
+            expect(list.get(4)).toBe(5);
+            list.drop();
+        });
+
+        test("base.collections.listSet", func() -> void {
+            var list = List<I32> { };
+            list.push(1);
+            list.push(2);
+            list.set(1, 20);
+            expect(list.get(0)).toBe(1);
+            expect(list.get(1)).toBe(20);
+            expect(list.count()).toBe(2);
+            list.drop();
+        });
+
+        test("base.collections.listResizeGrowShrinkGrow", func() -> void {
+            var list = List<I32> { };
+            list.resize(3);
+            expect(list.count()).toBe(3);
+            expect(list.get(0)).toBe(0);
+            expect(list.get(2)).toBe(0);
+            list.set(1, 9);
+            list.resize(1);
+            expect(list.count()).toBe(1);
+            expect(list.get(0)).toBe(0);
+            expect(list.capacity()).toBe(4);
+            list.resize(3);
+            expect(list.count()).toBe(3);
+            expect(list.get(1)).toBe(0);
+            expect(list.get(2)).toBe(0);
+            list.drop();
+        });
+
+        test("base.collections.listInsertHeadMidTail", func() -> void {
+            var list = List<I32> { };
+            list.insert(0, 2);
+            list.insert(0, 1);
+            list.insert(2, 4);
+            list.insert(2, 3);
+            expect(list.count()).toBe(4);
+            expect(list.get(0)).toBe(1);
+            expect(list.get(1)).toBe(2);
+            expect(list.get(2)).toBe(3);
+            expect(list.get(3)).toBe(4);
+            list.drop();
+        });
+
+        test("base.collections.listRemoveAndPop", func() -> void {
+            var list = List<I32> { };
+            list.push(10);
+            list.push(20);
+            list.push(30);
+            list.remove(1);
+            expect(list.count()).toBe(2);
+            expect(list.get(0)).toBe(10);
+            expect(list.get(1)).toBe(30);
+            expect(list.capacity()).toBe(4);
+            expect(list.pop()).toBe(30);
+            expect(list.pop()).toBe(10);
+            expect(list.count()).toBe(0);
+            expect(list.capacity()).toBe(4);
+            list.drop();
+        });
+
+        test("base.collections.listRemoveAllKeepsOrder", func() -> void {
+            var list = List<I32> { };
+            list.push(1);
+            list.push(2);
+            list.push(3);
+            list.push(4);
+            list.push(5);
+            val removed = list.removeAll(func(val item: I32) -> Bool {
+                return item % 2 == 0;
+            });
+            expect(removed).toBe(2);
+            expect(list.count()).toBe(3);
+            expect(list.get(0)).toBe(1);
+            expect(list.get(1)).toBe(3);
+            expect(list.get(2)).toBe(5);
+            list.drop();
+        });
+
+        test("base.collections.listDropResets", func() -> void {
+            var list = List<I32> { };
+            list.push(1);
+            list.drop();
+            expect(list.count()).toBe(0);
+            expect(list.capacity()).toBe(0);
+            list.drop();
+        });
+
+        test("base.collections.mapEmpty", func() -> void {
+            var map = Map<I32, I32> { };
+            expect(map.count()).toBe(0);
+            expect(map.capacity()).toBe(0);
+            expect(map.contains(1)).toBe(false);
+            expect(map.get(1)).toBe(0);
+            map.drop();
+        });
+
+        test("base.collections.mapSetGetOverwriteGrow", func() -> void {
+            var map = Map<I32, I32> { };
+            map.set(2, 20);
+            map.set(1, 10);
+            map.set(3, 30);
+            expect(map.count()).toBe(3);
+            expect(map.capacity()).toBe(4);
+            expect(map.get(1)).toBe(10);
+            expect(map.get(2)).toBe(20);
+            expect(map.get(3)).toBe(30);
+            map.set(2, 22);
+            expect(map.count()).toBe(3);
+            expect(map.get(2)).toBe(22);
+            map.set(4, 40);
+            map.set(5, 50);
+            expect(map.count()).toBe(5);
+            expect(map.capacity()).toBe(8);
+            expect(map.get(5)).toBe(50);
+            expect(map.contains(4)).toBe(true);
+            expect(map.contains(9)).toBe(false);
+            map.drop();
+        });
+
+        test("base.collections.mapAscendingInsertRotations", func() -> void {
+            var map = Map<I32, I32> { };
+            var i: I32 = 1;
+            while (i <= 16) {
+                map.set(i, i * 10);
+                i = i + 1;
+            }
+            expect(map.count()).toBe(16);
+            i = 1;
+            while (i <= 16) {
+                expect(map.get(i)).toBe(i * 10);
+                i = i + 1;
+            }
+            map.drop();
+        });
+
+        test("base.collections.mapRemoveLeafOneTwoChildren", func() -> void {
+            var map = Map<I32, I32> { };
+            map.set(2, 20);
+            map.set(1, 10);
+            map.set(3, 30);
+            map.set(4, 40);
+            map.remove(1);
+            expect(map.contains(1)).toBe(false);
+            expect(map.count()).toBe(3);
+            expect(map.get(2)).toBe(20);
+            map.remove(3);
+            expect(map.contains(3)).toBe(false);
+            expect(map.get(4)).toBe(40);
+            map.set(1, 10);
+            map.set(3, 30);
+            map.remove(2);
+            expect(map.contains(2)).toBe(false);
+            expect(map.get(1)).toBe(10);
+            expect(map.get(3)).toBe(30);
+            expect(map.get(4)).toBe(40);
+            expect(map.count()).toBe(3);
+            map.remove(9);
+            expect(map.count()).toBe(3);
+            map.drop();
+        });
+
+        test("base.collections.mapStringKeys", func() -> void {
+            var map = Map<String, I32> { };
+            map.set("b", 2);
+            map.set("a", 1);
+            map.set("c", 3);
+            expect(map.get("a")).toBe(1);
+            expect(map.get("b")).toBe(2);
+            expect(map.get("c")).toBe(3);
+            map.remove("b");
+            expect(map.contains("b")).toBe(false);
+            expect(map.get("a")).toBe(1);
+            map.drop();
+        });
+
+        test("base.collections.mapStructKeys", func() -> void {
+            var map = Map<MapKey, I32> { };
+            map.set(MapKey { n = 2 }, 20);
+            map.set(MapKey { n = 1 }, 10);
+            expect(map.get(MapKey { n = 1 })).toBe(10);
+            expect(map.get(MapKey { n = 2 })).toBe(20);
+            map.remove(MapKey { n = 1 });
+            expect(map.contains(MapKey { n = 1 })).toBe(false);
+            map.drop();
+        });
+
+        test("base.collections.mapF32Keys", func() -> void {
+            var map = Map<F32, I32> { };
+            map.set(1.5f, 15);
+            map.set(-0.5f, 5);
+            expect(map.get(1.5f)).toBe(15);
+            expect(map.get(-0.5f)).toBe(5);
+            expect(map.contains(2.0f)).toBe(false);
+            map.drop();
+        });
+
+        test("base.collections.mapDropResets", func() -> void {
+            var map = Map<I32, I32> { };
+            map.set(1, 10);
+            map.drop();
+            expect(map.count()).toBe(0);
+            expect(map.capacity()).toBe(0);
+            map.set(2, 20);
+            expect(map.get(2)).toBe(20);
+            map.drop();
+            map.drop();
+        });
+    }
+};

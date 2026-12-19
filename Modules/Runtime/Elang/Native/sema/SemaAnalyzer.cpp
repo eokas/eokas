@@ -238,6 +238,40 @@ namespace eokas
             }
         }
 
+        // Proc signatures before struct methods, so a method parameter can use
+        // a generic proc declared in the same module (ElementPredicate<T>).
+        for (auto* pd : pendingProcs)
+        {
+            auto* ft = static_cast<SemaTypeFunc*>(typeByNode[pd]);
+            if (ft == nullptr)
+                continue;
+            SemaScope* scope = module->newScope(SemaScopeKind::FUNCTION, module->getRoot());
+            this->bindGenericParams(scope, ft->typeParams);
+            this->bindGenericConstrains(scope, pd->genericDefs);
+            for (auto* gd : pd->genericDefs)
+            {
+                if (gd == nullptr)
+                    continue;
+                std::vector<SemaType*> cs;
+                SemaTypeSymbol* tsym = scope->getType(gd->name, false);
+                if (tsym != nullptr && tsym->type != nullptr && tsym->type->isGenericParam())
+                {
+                    for (auto* s : static_cast<SemaTypeGenericParam*>(tsym->type)->constrains)
+                        cs.push_back(s);
+                }
+                ft->typeParamConstrains.push_back(cs);
+            }
+            for (auto* arg : pd->params)
+            {
+                if (arg == nullptr)
+                    continue;
+                ft->params.push_back(this->resolveType(arg->type, scope));
+                ft->paramVariable.push_back(arg->variable);
+            }
+            ft->ret = pd->ret != nullptr ? this->resolveType(pd->ret, scope) : registry->typeVoid();
+        }
+        pendingProcs.clear();
+
         for (auto* s : structsToComplete)
             this->completeStruct(s);
 
@@ -251,7 +285,7 @@ namespace eokas
                 SemaMeta::Field mf;
                 mf.name = f.name;
                 mf.type = this->resolveType(f.type, module->getRoot());
-                if (mf.type != nullptr && (mf.type->isArray() || mf.type->isHeap() || mf.type->isRef()))
+                if (mf.type != nullptr && (mf.type->isHeap() || mf.type->isRef()))
                     module->diagnostics().error(mf.name,
                         "meta field '%s' cannot have type '%s'.",
                         mf.name.cstr(), SemaTypeRegistry::describe(mf.type).cstr());
@@ -261,31 +295,6 @@ namespace eokas
             metaByNode[md] = meta;
         }
 
-        for (auto* pd : pendingProcs)
-        {
-            auto* ft = static_cast<SemaTypeFunc*>(typeByNode[pd]);
-            if (ft == nullptr)
-                continue;
-            SemaScope* scope = module->newScope(SemaScopeKind::FUNCTION, module->getRoot());
-            this->bindGenericParams(scope, ft->typeParams);
-            for (auto* gd : pd->genericDefs)
-            {
-                if (gd == nullptr)
-                    continue;
-                SemaType* c = nullptr;
-                if (!gd->constrains.empty())
-                    c = this->resolveType(gd->constrains[0], scope);
-                ft->typeParamConstrains.push_back(c);
-            }
-            for (auto* arg : pd->params)
-            {
-                if (arg == nullptr)
-                    continue;
-                ft->params.push_back(this->resolveType(arg->type, scope));
-                ft->paramVariable.push_back(arg->variable);
-            }
-            ft->ret = pd->ret != nullptr ? this->resolveType(pd->ret, scope) : registry->typeVoid();
-        }
     }
 
     void SemaAnalyzer::completeSchema(SemaTypeSchema* type)
@@ -296,6 +305,7 @@ namespace eokas
 
         SemaScope* scope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
         this->bindGenericParams(scope, type->typeParams);
+        this->bindGenericConstrains(scope, node->genericDefs);
 
         for (auto* method : node->methods)
         {
@@ -334,12 +344,30 @@ namespace eokas
 
         SemaScope* scope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
         this->bindGenericParams(scope, type->typeParams);
+        this->bindGenericConstrains(scope, node->genericDefs);
 
         for (auto* baseType : node->bases)
         {
             SemaType* b = this->resolveType(baseType, scope);
             if (b != nullptr && b->isSchema())
-                type->bases.push_back(static_cast<SemaTypeSchema*>(b));
+            {
+                auto* schema = static_cast<SemaTypeSchema*>(b);
+                bool dup = false;
+                for (auto* prev : type->bases)
+                {
+                    if (SemaTypeRegistry::equals(prev, schema))
+                    {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (dup)
+                    module->diagnostics().error(type->getName(),
+                        "duplicate schema '%s' in 契约遵循子句.",
+                        SemaTypeRegistry::describe(schema).cstr());
+                else
+                    type->bases.push_back(schema);
+            }
             else if (b != nullptr && !b->isError())
                 module->diagnostics().error(type->getName(),
                     "'%s' in 契约遵循子句 is not a schema.", SemaTypeRegistry::describe(b).cstr());
@@ -426,13 +454,31 @@ namespace eokas
 
         SemaScope* scope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
         this->bindGenericParams(scope, type->typeParams);
+        this->bindGenericConstrains(scope, node->genericDefs);
 
         // 契约遵循子句
         for (auto* schemaType : node->schemas)
         {
             SemaType* s = this->resolveType(schemaType, scope);
             if (s != nullptr && s->isSchema())
-                type->schemas.push_back(static_cast<SemaTypeSchema*>(s));
+            {
+                auto* schema = static_cast<SemaTypeSchema*>(s);
+                bool dup = false;
+                for (auto* prev : type->schemas)
+                {
+                    if (SemaTypeRegistry::equals(prev, schema))
+                    {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (dup)
+                    module->diagnostics().error(type->getName(),
+                        "duplicate schema '%s' in 契约遵循子句.",
+                        SemaTypeRegistry::describe(schema).cstr());
+                else
+                    type->schemas.push_back(schema);
+            }
             else if (s != nullptr && !s->isError())
                 module->diagnostics().error(type->getName(),
                     "'%s' in 契约遵循子句 is not a schema.", SemaTypeRegistry::describe(s).cstr());
@@ -467,7 +513,7 @@ namespace eokas
                 continue;
             SemaFunc* func = this->analyzeFuncSignature(method, method->name, scope);
             auto* thisSym = this->addValueSymbol(func->scope, "this", true, nullptr);
-            thisSym->type = type;
+            thisSym->type = this->selfStructType(type, scope);
             type->methods.push_back(func);
             pendingMethods.push_back(func);
         }
@@ -652,7 +698,7 @@ namespace eokas
             return false;
 
         const SemaFunc::Param& param = func->params[0];
-        if (param.name != "args" || param.variable || param.type == nullptr || !param.type->isArray())
+        if (param.name != "args" || param.variable || param.type == nullptr || !param.type->isHeap())
             return false;
 
         auto* handle = static_cast<SemaTypeHandle*>(param.type);
@@ -680,6 +726,6 @@ namespace eokas
         }
 
         module->diagnostics().error(func->name,
-            "entry function must be 'func main(val args: Array<String>) -> I32'.");
+            "entry function must be 'func main(val args: Heap<String>) -> I32'.");
     }
 }

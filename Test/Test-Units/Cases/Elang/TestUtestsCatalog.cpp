@@ -40,6 +40,34 @@ static String compileSnippetCatalogRoot() {
     return "";
 }
 
+// Kernel schema names (Equals, Compare, To*, ...) are injected without import.
+static bool catalogSemaOk(const String& source)
+{
+    WithKernel run;
+    return run.compileDemo(source.cstr());
+}
+
+static bool catalogSemaFail(const String& source)
+{
+    WithKernel run;
+    return run.demoHasError(source.cstr());
+}
+
+static String catalogSemaDump(const String& source)
+{
+    WithKernel run;
+    if (!run.loadKernel())
+        return "failed to load eokas.kernel";
+    Parser p;
+    AstNodeModule* ast = p.parse(source.cstr());
+    if (ast == nullptr)
+        return p.error();
+    SemaAnalyzer analyzer(&run.program);
+    analyzer.analyze(ast);
+    SemaModule* stored = run.program.getModule(ast->name);
+    return stored != nullptr ? stored->diagnostics().dump() : String();
+}
+
 static bool runNegativeCase(
     const String& catalogRoot,
     const String& suite,
@@ -71,15 +99,15 @@ static bool runNegativeCase(
             return false;
         }
     } else {
-        ok = semaFail(source);
+        ok = catalogSemaFail(source);
         if (!ok) {
             printf("  utests/%s/%s ... failed\n", suite.cstr(), name.cstr());
             printf("    expected sema failure\n");
-            printf("    %s\n", semaDump(source).cstr());
+            printf("    %s\n", catalogSemaDump(source).cstr());
             return false;
         }
         if (!errorContains.isEmpty()) {
-            String dump = semaDump(source);
+            String dump = catalogSemaDump(source);
             if (!dump.contains(errorContains)) {
                 printf("  utests/%s/%s ... failed\n", suite.cstr(), name.cstr());
                 printf("    expected error containing: %s\n", errorContains.cstr());
@@ -116,7 +144,7 @@ static bool runPositiveCase(
             printf("  utests/%s/%s ... failed\n", suite.cstr(), name.cstr());
             if (out.isEmpty()) {
                 printf("    expected codegen, sema or backend failed\n");
-                printf("    %s\n", semaDump(source).cstr());
+                printf("    %s\n", catalogSemaDump(source).cstr());
             } else {
                 printf("    expected generated source to contain: %s\n", contains.cstr());
             }
@@ -126,10 +154,10 @@ static bool runPositiveCase(
         return true;
     }
 
-    if (!semaOk(source)) {
+    if (!catalogSemaOk(source)) {
         printf("  utests/%s/%s ... failed\n", suite.cstr(), name.cstr());
         printf("    expected sema success\n");
-        printf("    %s\n", semaDump(source).cstr());
+        printf("    %s\n", catalogSemaDump(source).cstr());
         return false;
     }
     printf("  utests/%s/%s ... ok\n", suite.cstr(), name.cstr());

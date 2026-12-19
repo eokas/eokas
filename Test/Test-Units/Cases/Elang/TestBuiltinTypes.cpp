@@ -31,71 +31,71 @@ EOKAS_TEST_CASE(specBuiltinScalars) {
     return 0;
 }
 
-// Spec: 内置数组 Array<T> — 数组值、count/push/pop、禁止 [] 字面量。
-EOKAS_TEST_CASE(specBuiltinArray) {
-    EOKAS_EXPECT(parseOk(
-        "module demo {\n"
-        "  func id(val xs: Array<String>) -> I32 { return 0; }\n"
-        "};\n"));
-    EOKAS_EXPECT(semaOk(
-        "module demo {\n"
-        "  func id(val xs: Array<String>) -> I32 { return 0; }\n"
-        "};\n"));
-
-    {
-        Parser p;
-        AstNodeModule* ast = p.parse(
-            "module demo {\n"
-            "  func f() -> I32 {\n"
-            "    var xs = Array<I32>{1, 2};\n"
-            "    var n: I32 = xs.count();\n"
-            "    xs.push(6);\n"
-            "    var last: I32 = xs.pop();\n"
-            "    xs[0] = xs[0] + 1;\n"
-            "    var empty: Array<I32> = Array<I32>{ };\n"
-            "    return n + last;\n"
-            "  }\n"
-            "};\n");
-        EOKAS_EXPECT(ast != nullptr);
-        SemaProgram program;
-        SemaAnalyzer analyzer(&program);
-        SemaModule* module = analyzer.analyze(ast);
-        EOKAS_EXPECT(module != nullptr);
-        EOKAS_EXPECT(module->ok());
-        String source = codegen(
-            "module demo {\n"
-            "  func f() -> I32 {\n"
-            "    var xs = Array<I32>{1, 2};\n"
-            "    return 0;\n"
-            "  }\n"
-            "};\n");
-        EOKAS_EXPECT(source.contains("std::vector<std::int32_t>{"));
-        EOKAS_EXPECT(!source.contains("std::vector<std::vector<std::int32_t>"));
-    }
-
+// Spec: Array<T> removed — only Heap<T> for sequences.
+EOKAS_TEST_CASE(specBuiltinArrayRemoved) {
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
+        "  func id(val xs: Array<String>) -> I32 { return 0; }\n"
+        "};\n"));
+    EOKAS_EXPECT(semaErrorContains(
+        "module demo {\n"
         "  func f() -> I32 {\n"
-        "    var xs = Array<I32>{1, \"x\"};\n"
+        "    var xs = Array<I32>{1, 2};\n"
         "    return 0;\n"
+        "  }\n"
+        "};\n",
+        "Array"));
+    EOKAS_EXPECT(semaFail(
+        "module demo {\n"
+        "  import eokas.kernel;\n"
+        "  func f() -> I32 {\n"
+        "    val xs = make<I32>(2);\n"
+        "  return xs[0];\n"
         "  }\n"
         "};\n"));
     EOKAS_EXPECT(parseFail(
         "module demo { func f() -> I32 { var xs = [1, 2]; return 0; } };"));
     EOKAS_EXPECT(semaFail(
         "module demo { func f(val x: Slot<I32>) -> I32 { return 0; } };"));
+    {
+        WithKernel run;
+        EOKAS_EXPECT(run.loadKernel());
+        run.program.entryModulePath = "app.main";
+        Parser p;
+        AstNodeModule* ast = p.parse(
+            "module app.main {\n"
+            "  import eokas.kernel;\n"
+            "  func main(val args: Heap<String>) -> I32 {\n"
+            "    drop(args);\n"
+            "    return 0;\n"
+            "  }\n"
+            "};\n");
+        EOKAS_EXPECT(ast != nullptr);
+        SemaAnalyzer ad(&run.program);
+        ad.analyze(ast);
+        SemaModule* stored = run.program.getModule("app.main");
+        EOKAS_EXPECT(stored != nullptr);
+        EOKAS_EXPECT(stored->diagnostics().hasErrors());
+        EOKAS_EXPECT(stored->diagnostics().dump().contains(
+            "must not drop entry function parameter 'args'"));
+    }
     return 0;
 }
 
-// Spec: 内置堆 Heap<T> — 不是 Array；无 {} 构造；无 []；无默认初值；void 元素非法。
+// Spec: 内置堆 Heap<T> — 不是 Array；无 {} 构造；无 []；默认 None；void 元素非法。
 EOKAS_TEST_CASE(specBuiltinHeap) {
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
         "  func f(val x: Heap<I32>) -> I32 { return 0; }\n"
         "};\n"));
-    EOKAS_EXPECT(semaFail(
+    EOKAS_EXPECT(semaOk(
         "module demo {\n"
-        "  func f() -> I32 { var h: Heap<I32>; return 0; }\n"
+        "  func f() -> I32 {\n"
+        "    var h: Heap<I32>;\n"
+        "    var ok: Bool = h.valid();\n"
+        "    if (ok) { return 1; }\n"
+        "    return 0;\n"
+        "  }\n"
         "};\n"));
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
@@ -121,6 +121,15 @@ EOKAS_TEST_CASE(specBuiltinRef) {
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
         "  func f(val x: Ref<I32>) -> I32 { return 0; }\n"
+        "};\n"));
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var r: Ref<I32>;\n"
+        "    var ok: Bool = r.valid();\n"
+        "    if (ok) { return 1; }\n"
+        "    return 0;\n"
+        "  }\n"
         "};\n"));
     EOKAS_EXPECT(semaOk(
         "module demo {\n"

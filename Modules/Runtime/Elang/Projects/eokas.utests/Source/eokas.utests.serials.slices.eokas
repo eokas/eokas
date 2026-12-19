@@ -4,10 +4,14 @@ module eokas.utests.serials.slices {
 
     export func runSerialsSlices() -> void {
         test("serials.slices.emptyAndLiteralSlice", func() -> void {
-            var empty = Array<I32>{};
-            expect(empty.count()).toBe(0);
-            var words = Array<String>{"Go", "Slices"};
-            expect(words.count()).toBe(2);
+            var empty = make<I32>(0);
+            expect(empty.count() == 0).toBe(true);
+            var words = make<String>(2);
+            words.set(0, "Go");
+            words.set(1, "Slices");
+            expect(words.count() == 2).toBe(true);
+            drop(empty);
+            drop(words);
         });
     }
 };

@@ -11,9 +11,8 @@ EOKAS_TEST_CASE(specKernelMakeDrop) {
         "  func f() -> I32 {\n"
         "    val h = make<I64>(3);\n"
         "    val rb: Ref<I64> = h.at(1);\n"
-        "    h.insert(0, 9);\n"
-        "    h.remove(3);\n"
-        "    h.remove(2);\n"
+        "    h.set(0, 9);\n"
+        "    val live: Bool = h.valid();\n"
         "    drop(h);\n"
         "    return 0;\n"
         "  }\n"
@@ -25,9 +24,9 @@ EOKAS_TEST_CASE(specKernelMakeDrop) {
     EOKAS_EXPECT(source.contains("eokas_ref<"));
     EOKAS_EXPECT(source.contains("eokas_heap_make<"));
     EOKAS_EXPECT(source.contains("eokas_heap_at("));
-    EOKAS_EXPECT(source.contains("eokas_heap_insert("));
-    EOKAS_EXPECT(source.contains("eokas_heap_remove("));
+    EOKAS_EXPECT(source.contains("eokas_heap_set("));
     EOKAS_EXPECT(source.contains("eokas_heap_drop("));
+    EOKAS_EXPECT(source.contains(".valid()"));
     EOKAS_EXPECT(source.contains("!heap->alive"));
     EOKAS_EXPECT(!source.contains("&h.ctrl->slots"));
     return 0;
@@ -39,10 +38,21 @@ EOKAS_TEST_CASE(specKernelMakeRequiresTypeArg) {
         "  import eokas.kernel;\n"
         "  func f() -> I32 { val h = make(3); drop(h); return 0; }\n"
         "};\n"));
-    EOKAS_EXPECT(WithKernel().demoHasError(
+    return 0;
+}
+
+EOKAS_TEST_CASE(specKernelMakeHeapElementsNone) {
+    WithKernel run;
+    EOKAS_EXPECT(run.compileDemo(
         "module demo {\n"
         "  import eokas.kernel;\n"
-        "  func f() -> I32 { val h = make<Heap<I32>>(1); drop(h); return 0; }\n"
+        "  func f() -> I32 {\n"
+        "    val h = make<Heap<I32>>(1);\n"
+        "    val inner: Heap<I32> = h.get(0);\n"
+        "    if (inner.valid()) { drop(h); return 1; }\n"
+        "    drop(h);\n"
+        "    return 0;\n"
+        "  }\n"
         "};\n"));
     return 0;
 }

@@ -1,4 +1,6 @@
 module eokas.utests.base.color {
+    import eokas.kernel;
+    import eokas.base.collections;
     import eokas.test;
     import eokas.base.color;
 
@@ -37,36 +39,39 @@ module eokas.utests.base.color {
             expect(image.height == 3).toBe(true);
             expect(image.format == ColorFormat.R8_UNORM).toBe(true);
             expect(image.data.count() == 6).toBe(true);
-            image.data[0] = 9;
-            val filled = colorMapFromData(1, 1, ColorFormat.R8_UNORM, Array<U8>{ 7 });
-            expect(filled.data[0] == 7).toBe(true);
-            val area = image.getArea(0, 0, 1, 1);
+            image.data.set(0, 9);
+            var data7 = List<U8> { };
+            data7.resize(1);
+            data7.set(0, 7);
+            var filled = colorMapFromData(1, 1, ColorFormat.R8_UNORM, data7);
+            expect(filled.data.get(0) == 7).toBe(true);
+            var area = image.getArea(0, 0, 1, 1);
             expect(area.width == 1).toBe(true);
             expect(area.height == 1).toBe(true);
-            expect(area.data[0] == 9).toBe(true);
+            expect(area.data.get(0) == 9).toBe(true);
         });
 
         test("base.pixels.rgbaStrideGetareaSetareaAndClear", func() -> void {
             var image = colorMapFromFormat(2, 2, ColorFormat.R8G8B8A8_UNORM);
             expect(image.data.count() == 16).toBe(true);
-            image.data[4] = 11;
-            image.data[5] = 22;
-            image.data[6] = 33;
-            image.data[7] = 44;
-            val area = image.getArea(1, 0, 1, 1);
+            image.data.set(4, 11);
+            image.data.set(5, 22);
+            image.data.set(6, 33);
+            image.data.set(7, 44);
+            var area = image.getArea(1, 0, 1, 1);
             expect(area.data.count() == 4).toBe(true);
-            expect(area.data[0] == 11).toBe(true);
-            expect(area.data[3] == 44).toBe(true);
+            expect(area.data.get(0) == 11).toBe(true);
+            expect(area.data.get(3) == 44).toBe(true);
 
             var dest = colorMapFromFormat(2, 2, ColorFormat.R8G8B8A8_UNORM);
             dest.setArea(0, 1, area);
-            expect(dest.data[8] == 11).toBe(true);
-            expect(dest.data[11] == 44).toBe(true);
+            expect(dest.data.get(8) == 11).toBe(true);
+            expect(dest.data.get(11) == 44).toBe(true);
 
             var other = colorMapFromFormat(1, 1, ColorFormat.R8_UNORM);
-            other.data[0] = 99;
+            other.data.set(0, 99);
             dest.setArea(0, 0, other);
-            expect(dest.data[0] == 0).toBe(true);
+            expect(dest.data.get(0) == 0).toBe(true);
 
             dest.clear();
             expect(dest.width == 0).toBe(true);

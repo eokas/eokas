@@ -266,7 +266,6 @@ namespace eokas
                 }
                 return true;
             }
-            case SemaTypeKind::ARRAY:
             case SemaTypeKind::HEAP:
             case SemaTypeKind::REF:
             {
@@ -359,11 +358,6 @@ namespace eokas
                 s += ") -> ";
                 s += describe(f->ret);
                 return s;
-            }
-            case SemaTypeKind::ARRAY:
-            {
-                auto h = static_cast<SemaTypeHandle*>(t);
-                return String::format("Array<%s>", describe(h->element).cstr());
             }
             case SemaTypeKind::HEAP:
             {

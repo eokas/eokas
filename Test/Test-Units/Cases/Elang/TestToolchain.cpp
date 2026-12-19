@@ -302,11 +302,11 @@ EOKAS_TEST_CASE(specToolchainPackage) {
     return 0;
 }
 
-// Spec: 工具链 / 运行 — 入口函数 main(val args: Array<String>) -> I32。
+// Spec: 工具链 / 运行 — 入口函数 main(val args: Heap<String>) -> I32。
 EOKAS_TEST_CASE(specToolchainEntry) {
     const char* okSrc =
         "module app.main {\n"
-        "  func main(val args: Array<String>) -> I32 {\n"
+        "  func main(val args: Heap<String>) -> I32 {\n"
         "    return 0;\n"
         "  }\n"
         "};\n";
@@ -327,6 +327,8 @@ EOKAS_TEST_CASE(specToolchainEntry) {
     EOKAS_EXPECT(backend.error().isEmpty());
     EOKAS_EXPECT(source.contains("eokas_entry"));
     EOKAS_EXPECT(source.contains("for (int i = 1; i < argc; ++i)"));
+    EOKAS_EXPECT(source.contains("eokas_heap_make<std::string>"));
+    EOKAS_EXPECT(source.contains("eokas_heap_drop(args)"));
     EOKAS_EXPECT(!source.contains("int main(int argc, char** argv) {\n    return 0;"));
     return 0;
 }
@@ -353,19 +355,19 @@ EOKAS_TEST_CASE(specToolchainEntryRejects) {
         "};\n"));
     EOKAS_EXPECT(expectReject(
         "module app.main {\n"
-        "  func main(var args: Array<String>) -> I32 { return 0; }\n"
+        "  func main(var args: Heap<String>) -> I32 { return 0; }\n"
         "};\n"));
     EOKAS_EXPECT(expectReject(
         "module app.main {\n"
-        "  func main(val xs: Array<String>) -> I32 { return 0; }\n"
+        "  func main(val xs: Heap<String>) -> I32 { return 0; }\n"
         "};\n"));
     EOKAS_EXPECT(expectReject(
         "module app.main {\n"
-        "  func main(val args: Array<String>) -> void { }\n"
+        "  func main(val args: Heap<String>) -> void { }\n"
         "};\n"));
     EOKAS_EXPECT(expectReject(
         "module app.main {\n"
-        "  func other(val args: Array<String>) -> I32 { return 0; }\n"
+        "  func other(val args: Heap<String>) -> I32 { return 0; }\n"
         "};\n"));
     return 0;
 }

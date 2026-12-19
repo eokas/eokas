@@ -73,7 +73,7 @@ module eokas.base.time {
         };
     }
 
-    export struct TimeSpan : Add<TimeSpan>, Sub<TimeSpan>, Equals<TimeSpan>, Compare<TimeSpan> {
+    export struct TimeSpan : Add<TimeSpan> + Sub<TimeSpan> + Equals<TimeSpan> + Compare<TimeSpan> {
         var usecs: I64 = 0;
 
         func add(val rhs: TimeSpan) -> TimeSpan {
@@ -203,7 +203,7 @@ module eokas.base.time {
         return TimeSpan { usecs = span };
     }
 
-    export struct TimePoint : Equals<TimePoint>, Compare<TimePoint> {
+    export struct TimePoint : Equals<TimePoint> + Compare<TimePoint> {
         var unix: I64 = 0;
 
         func timestamp() -> I64 {

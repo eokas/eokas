@@ -20,7 +20,7 @@ EOKAS_TEST_CASE(specMetaDefineAndAnnotate) {
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
         "  meta Bad {\n"
-        "    var items: Array<I32> = Array<I32>{ };\n"
+        "    var items: Heap<I32> = make<I32>(0);\n"
         "  }\n"
         "};\n"));
     EOKAS_EXPECT(semaFail(

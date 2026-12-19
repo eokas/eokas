@@ -34,6 +34,8 @@ namespace eokas
         void inject(SemaModule* module);
 
         SemaTypeSchema* getSchema(const String& name) const;
+        // Closes a kernel generic schema such as Equals / Compare with one type argument.
+        SemaTypeSchema* closedSchema(const String& name, SemaType* arg);
         bool isKernelSchema(SemaTypeSchema* schema) const;
 
         // The names of the operator schemas, keyed by operator.
@@ -46,6 +48,7 @@ namespace eokas
         SemaTypeRegistry* registry;
         SemaModule* kernelModule = nullptr;
         std::map<String, SemaTypeSchema*> schemas = {};
+        std::map<String, SemaTypeSchema*> closedSchemas = {};
         std::vector<SemaTypeSymbol*> types = {};
     };
 }

@@ -71,7 +71,6 @@ namespace eokas
                     return true;
                 }
 
-                case SemaTypeKind::ARRAY:
                 case SemaTypeKind::HEAP:
                 case SemaTypeKind::REF:
                 {

@@ -20,7 +20,10 @@ namespace eokas
             return registry->typeVoid();
 
         if (name == "Array")
-            return this->resolveHandleType(name, SemaTypeKind::ARRAY, node, scope);
+        {
+            module->diagnostics().error(name, "unknown type 'Array'; use Heap<T> with make/drop from eokas.kernel.");
+            return registry->typeError();
+        }
         if (name == "Heap")
             return this->resolveHandleType(name, SemaTypeKind::HEAP, node, scope);
         if (name == "Ref")
@@ -197,6 +200,29 @@ namespace eokas
         return inst;
     }
 
+    SemaType* SemaAnalyzer::selfStructType(SemaTypeStruct* type, SemaScope* scope)
+    {
+        if (type == nullptr)
+            return registry->typeError();
+        if (type->typeParams.empty())
+            return type;
+
+        std::vector<SemaType*> args;
+        args.reserve(type->typeParams.size());
+        for (const String& p : type->typeParams)
+        {
+            SemaTypeSymbol* sym = scope != nullptr ? scope->getType(p) : nullptr;
+            if (sym == nullptr || sym->type == nullptr)
+            {
+                module->diagnostics().error(type->getName(),
+                    "missing type parameter '%s' for 'this'.", p.cstr());
+                return registry->typeError();
+            }
+            args.push_back(sym->type);
+        }
+        return this->instantiateStruct(type, args, scope);
+    }
+
     SemaTypeFunc* SemaAnalyzer::instantiateFuncType(SemaTypeFunc* tpl, const std::vector<SemaType*>& args, SemaScope* scope)
     {
         (void) scope;
@@ -206,10 +232,14 @@ namespace eokas
 
         for (size_t i = 0; i < tpl->typeParams.size() && i < args.size(); i++)
         {
-            SemaType* c = i < tpl->typeParamConstrains.size() ? tpl->typeParamConstrains[i] : nullptr;
-            if (c == nullptr)
+            if (i >= tpl->typeParamConstrains.size())
                 continue;
-            this->checkConstrain(tpl->getName(), tpl->typeParams[i], args[i], this->substituteType(c, binding));
+            for (auto* c : tpl->typeParamConstrains[i])
+            {
+                if (c == nullptr)
+                    continue;
+                this->checkConstrain(tpl->getName(), tpl->typeParams[i], args[i], this->substituteType(c, binding));
+            }
         }
 
         auto* inst = static_cast<SemaTypeFunc*>(this->substituteType(tpl, binding));
@@ -285,7 +315,6 @@ namespace eokas
                 auto iter = binding.find(t->getName());
                 return iter != binding.end() ? iter->second : t;
             }
-            case SemaTypeKind::ARRAY:
             case SemaTypeKind::HEAP:
             case SemaTypeKind::REF:
             {
@@ -305,8 +334,13 @@ namespace eokas
                 nf->paramVariable = f->paramVariable;
                 nf->varg = f->varg;
                 nf->typeParams = f->typeParams;
-                for (auto* c : f->typeParamConstrains)
-                    nf->typeParamConstrains.push_back(this->substituteType(c, binding));
+                for (const auto& cs : f->typeParamConstrains)
+                {
+                    std::vector<SemaType*> subst;
+                    for (auto* c : cs)
+                        subst.push_back(this->substituteType(c, binding));
+                    nf->typeParamConstrains.push_back(subst);
+                }
                 return nf;
             }
             case SemaTypeKind::STRUCT:
@@ -379,7 +413,7 @@ namespace eokas
         }
         if (paramType->getKind() != argType->getKind())
             return SemaTypeRegistry::couldCastTo(argType, paramType);
-        if (paramType->isArray() || paramType->isHeap() || paramType->isRef())
+        if (paramType->isHeap() || paramType->isRef())
         {
             auto* ph = static_cast<SemaTypeHandle*>(paramType);
             auto* ah = static_cast<SemaTypeHandle*>(argType);
@@ -492,8 +526,20 @@ namespace eokas
         if (t->isStruct())
         {
             auto* st = static_cast<SemaTypeStruct*>(t);
+            // Function signatures are resolved before completeStruct, so a
+            // same-module struct can still have empty fields here. Fall back
+            // to AST default expressions in that window (List<FileInfo>).
             if (st->fields.empty() && st->node != nullptr && st->origin == nullptr)
-                return false;
+            {
+                if (st->node->members.empty())
+                    return true;
+                for (const auto& m : st->node->members)
+                {
+                    if (m.value == nullptr)
+                        return false;
+                }
+                return true;
+            }
             for (const auto& f : st->fields)
             {
                 if (f.value == nullptr)
@@ -530,6 +576,7 @@ namespace eokas
             func->typeParams.push_back(gd->name);
         }
         this->bindGenericParams(scope, func->typeParams);
+        this->bindGenericConstrains(scope, node->genericDefs);
 
         auto* ft = module->newType<SemaTypeFunc>("func");
         ft->typeParams = func->typeParams;
@@ -537,17 +584,14 @@ namespace eokas
         {
             if (gd == nullptr)
                 continue;
-            SemaType* c = nullptr;
-            if (!gd->constrains.empty())
-                c = this->resolveType(gd->constrains[0], scope);
-            ft->typeParamConstrains.push_back(c);
-            if (c != nullptr && c->isSchema())
+            std::vector<SemaType*> cs;
+            SemaTypeSymbol* tsym = scope->getType(gd->name, false);
+            if (tsym != nullptr && tsym->type != nullptr && tsym->type->isGenericParam())
             {
-                SemaTypeSymbol* tsym = scope->getType(gd->name, false);
-                if (tsym != nullptr && tsym->type != nullptr && tsym->type->isGenericParam())
-                    static_cast<SemaTypeGenericParam*>(tsym->type)->constrain =
-                        static_cast<SemaTypeSchema*>(c);
+                for (auto* s : static_cast<SemaTypeGenericParam*>(tsym->type)->constrains)
+                    cs.push_back(s);
             }
+            ft->typeParamConstrains.push_back(cs);
         }
 
         for (auto* arg : node->funcArgs)
@@ -578,6 +622,8 @@ namespace eokas
         if (func == nullptr || func->node == nullptr)
             return;
 
+        SemaFunc* savedFunc = activeFunc;
+        activeFunc = func;
         SemaType* savedRet = currentReturnType;
         currentReturnType = func->ret;
 
@@ -589,6 +635,7 @@ namespace eokas
         }
 
         currentReturnType = savedRet;
+        activeFunc = savedFunc;
     }
 
     /*
@@ -631,8 +678,11 @@ namespace eokas
             AstNodeGenericDef* gd = defs[i];
             if (gd == nullptr || gd->constrains.empty())
                 continue;
-            SemaType* c = this->resolveType(gd->constrains[0], scope);
-            this->checkConstrain(context, gd->name, args[i], c);
+            for (auto* cref : gd->constrains)
+            {
+                SemaType* c = this->resolveType(cref, scope);
+                this->checkConstrain(context, gd->name, args[i], c);
+            }
         }
     }
 
@@ -649,18 +699,14 @@ namespace eokas
                 paramName.cstr(), SemaTypeRegistry::describe(schema).cstr());
             return;
         }
-        if (!arg->isStruct())
-        {
-            module->diagnostics().error(context,
-                "type argument for '%s' must be a closed struct that satisfies '%s', got '%s'.",
-                paramName.cstr(), SemaTypeRegistry::describe(schema).cstr(),
-                SemaTypeRegistry::describe(arg).cstr());
+        // Analyzing a generic definition instantiates `Holder<T>` / `this` with the
+        // open parameter itself. Satisfies is checked when the definition is closed.
+        if (arg->isGenericParam())
             return;
-        }
         if (!SemaSatisfaction::satisfies(arg, static_cast<SemaTypeSchema*>(schema)))
         {
             module->diagnostics().error(context,
-                "struct '%s' does not satisfy schema '%s' (Constrains on '%s').",
+                "type '%s' does not satisfy schema '%s' (Constrains on '%s').",
                 SemaTypeRegistry::describe(arg).cstr(),
                 SemaTypeRegistry::describe(schema).cstr(),
                 paramName.cstr());
@@ -751,6 +797,62 @@ namespace eokas
     {
         for (auto& tp : names)
             this->addTypeSymbol(scope, tp, module->newType<SemaTypeGenericParam>(tp), "type");
+    }
+
+    std::vector<SemaType*> SemaAnalyzer::resolveConstrainList(AstNodeGenericDef* gd, SemaScope* scope)
+    {
+        std::vector<SemaType*> out;
+        if (gd == nullptr)
+            return out;
+        for (auto* cref : gd->constrains)
+        {
+            SemaType* c = this->resolveType(cref, scope);
+            if (c == nullptr)
+                continue;
+            bool dup = false;
+            for (auto* prev : out)
+            {
+                if (SemaTypeRegistry::equals(prev, c))
+                {
+                    dup = true;
+                    break;
+                }
+            }
+            if (dup)
+            {
+                module->diagnostics().error(gd->name,
+                    "duplicate Constrains schema '%s' on '%s'.",
+                    SemaTypeRegistry::describe(c).cstr(), gd->name.cstr());
+                continue;
+            }
+            out.push_back(c);
+        }
+        return out;
+    }
+
+    void SemaAnalyzer::bindGenericConstrains(SemaScope* scope, const std::vector<AstNodeGenericDef*>& defs)
+    {
+        for (auto* gd : defs)
+        {
+            if (gd == nullptr)
+                continue;
+            SemaTypeSymbol* tsym = scope != nullptr ? scope->getType(gd->name, false) : nullptr;
+            if (tsym == nullptr || tsym->type == nullptr || !tsym->type->isGenericParam())
+                continue;
+            auto* gp = static_cast<SemaTypeGenericParam*>(tsym->type);
+            gp->constrains.clear();
+            for (auto* c : this->resolveConstrainList(gd, scope))
+            {
+                if (c != nullptr && c->isSchema())
+                    gp->constrains.push_back(static_cast<SemaTypeSchema*>(c));
+                else if (c != nullptr && !c->isError())
+                {
+                    module->diagnostics().error(gd->name,
+                        "Constrains on '%s' must be a schema, got '%s'.",
+                        gd->name.cstr(), SemaTypeRegistry::describe(c).cstr());
+                }
+            }
+        }
     }
 
     SemaTypeSymbol* SemaAnalyzer::addTypeSymbol(SemaScope* scope, const String& name, SemaType* type, const char* noun)

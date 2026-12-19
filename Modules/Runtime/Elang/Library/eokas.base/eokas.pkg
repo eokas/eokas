@@ -1,7 +1,7 @@
 {
   "name": "eokas.base",
   "version": "1.0.0",
-  "description": "Time, color, pixels, HOM, JSON and OS",
+  "description": "Time, color, pixels, collections, HOM, JSON and OS",
   "eokas": {
     "engine": "eokas@01",
     "source": "./Source/",
@@ -10,7 +10,8 @@
       "eokas.base.color",
       "eokas.base.hom",
       "eokas.base.json",
-      "eokas.base.os"
+      "eokas.base.os",
+      "eokas.base.collections"
     ]
   },
   "native": {

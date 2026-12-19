@@ -27,6 +27,7 @@
       "eokas.utests.math.geometry",
       "eokas.utests.base.time",
       "eokas.utests.base.color",
+      "eokas.utests.base.collections",
       "eokas.utests.base.hom",
       "eokas.utests.base.json",
       "eokas.utests.base.os",

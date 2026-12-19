@@ -1,4 +1,6 @@
 module eokas.test {
+    import eokas.kernel;
+    import eokas.base.collections;
     import eokas.io.console;
 
     export proc SuiteFn() -> void;
@@ -14,11 +16,20 @@ module eokas.test {
 
     var gFilter: String = "";
     var gCurrent: CaseState = CaseState { };
-    var gMessages: Array<String> = Array<String>{ };
+    var gMessages: List<String> = List<String> { };
     var gMatched: I32 = 0;
     var gPassed: I32 = 0;
     var gFailed: I32 = 0;
     var gSkipped: I32 = 0;
+
+    func appendMessage(val msg: String) -> void {
+        gMessages.push(msg);
+    }
+
+    func clearMessages() -> void {
+        gMessages.drop();
+        gMessages = List<String> { };
+    }
 
     func join2(val a: String, val b: String) -> String {
         return a.concat(b);
@@ -90,7 +101,7 @@ module eokas.test {
         }
         gCurrent.failed = true;
         gCurrent.fails = gCurrent.fails + 1;
-        gMessages.push(msg);
+        appendMessage(msg);
     }
 
     export func recordPass() -> void {
@@ -161,7 +172,7 @@ module eokas.test {
         }
         gCurrent.skipped = true;
         if (msg.count() > 0) {
-            gMessages.push(join2("skipped: ", msg));
+            appendMessage(join2("skipped: ", msg));
         }
     }
 
@@ -179,7 +190,7 @@ module eokas.test {
         gCurrent.skipped = false;
         gCurrent.checks = 0;
         gCurrent.fails = 0;
-        gMessages.clear();
+        clearMessages();
         body();
         gCurrent.active = false;
         if (gCurrent.skipped) {
@@ -195,24 +206,25 @@ module eokas.test {
             }
         }
         var i: I32 = 0;
-        while (i < gMessages.count()) {
-            writeLine(join2("    ", gMessages[i]));
+        while (i < gMessages.count().toI32()) {
+            writeLine(join2("    ", gMessages.get(i)));
             i = i + 1;
         }
-        gMessages.clear();
+        clearMessages();
     }
 
-    export func suite(val args: Array<String>, val body: SuiteFn) -> I32 {
+    export func suite(val args: List<String>, val body: SuiteFn) -> I32 {
+        var argv = args;
         gFilter = "";
-        if (args.count() > 0) {
-            gFilter = args[0];
+        if (argv.count() > 0) {
+            gFilter = argv.get(0);
         }
         gMatched = 0;
         gPassed = 0;
         gFailed = 0;
         gSkipped = 0;
         gCurrent = CaseState { };
-        gMessages.clear();
+        clearMessages();
         writeLine("eokas.test");
         body();
         if (gFilter.count() > 0 && gMatched == 0) {

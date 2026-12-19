@@ -1,4 +1,6 @@
 module eokas.io.process {
+    import eokas.kernel;
+    import eokas.base.collections;
     import eokas.io.files;
     import eokas.io.native;
 
@@ -42,15 +44,16 @@ module eokas.io.process {
         return escaped.concat("\"");
     }
 
-    export func processRunFile(val file: String, val args: Array<String>) -> I32 {
+    export func processRunFile(val file: String, val args: List<String>) -> I32 {
         if (file.count() == 0) {
             return 0 - 1;
         }
         var cmd = processQuote(file);
+        var list = args;
         var i: I32 = 0;
-        val n = args.count();
+        val n = list.count().toI32();
         while (i < n) {
-            cmd = cmd.concat(" ").concat(processQuote(args[i]));
+            cmd = cmd.concat(" ").concat(processQuote(list.get(i)));
             i = i + 1;
         }
         return ioProcessRunFile(file, cmd);

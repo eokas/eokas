@@ -14,8 +14,8 @@
     },
     {
       "suite": "generics",
-      "name": "infer type argument through Array",
-      "file": "generics/infer-array.eokas",
+      "name": "infer type argument through Heap",
+      "file": "generics/infer-heap.eokas",
       "phase": "sema"
     },
     {
@@ -104,6 +104,12 @@
       "file": "generics/closed-field-default.eokas",
       "phase": "codegen",
       "contains": "Wrap<std::int32_t>"
+    },
+    {
+      "suite": "generics",
+      "name": "builtin types satisfy Compare",
+      "file": "generics/constrain-builtin-compare.eokas",
+      "phase": "sema"
     }
   ]
 }

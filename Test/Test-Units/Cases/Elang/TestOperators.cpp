@@ -50,13 +50,23 @@ EOKAS_TEST_CASE(specOperatorsArithmeticLogic) {
         "  }\n"
         "};\n",
         "condition must be of type 'Bool'"));
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var ok: Bool = false < true;\n"
+        "    var same: Bool = \"a\" < \"aa\";\n"
+        "    var utf: Bool = '¿' < 'À';\n"
+        "    return (ok && same && utf) ? 1 : 0;\n"
+        "  }\n"
+        "};\n"));
     return 0;
 }
 
-// Spec: 运算符 / 成员访问与下标 — struct 字段、enum 常量、Array[]；Heap 无 []。
+// Spec: 运算符 / 成员访问 — struct 字段、enum 常量；[] 已移除。
 EOKAS_TEST_CASE(specOperatorsMemberIndex) {
-    EOKAS_EXPECT(semaOk(
+    EOKAS_EXPECT(WithKernel().compileDemo(
         "module demo {\n"
+        "  import eokas.kernel;\n"
         "  struct Point { var x: I32 = 0; var y: I32 = 0; }\n"
         "  enum Tag { One, Two }\n"
         "  func f() -> I32 {\n"
@@ -64,9 +74,11 @@ EOKAS_TEST_CASE(specOperatorsMemberIndex) {
         "    var p = point.x;\n"
         "    point.x = 3;\n"
         "    var tag: Tag = Tag.Two;\n"
-        "    var arr = Array<I32>{1, 2, 3};\n"
-        "    var item: I32 = arr[0];\n"
-        "    arr[0] = item + p;\n"
+        "    val arr = make<I32>(1);\n"
+        "    arr.at(0.toU64()).set(1);\n"
+        "    var item: I32 = arr.get(0.toU64());\n"
+        "    arr.at(0.toU64()).set(item + p);\n"
+        "    drop(arr);\n"
         "    return item;\n"
         "  }\n"
         "};\n"));

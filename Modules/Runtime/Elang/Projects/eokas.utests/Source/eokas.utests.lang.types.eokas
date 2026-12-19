@@ -36,6 +36,21 @@ module eokas.utests.lang.types {
         var inner: T;
     }
 
+    struct OrderedBox<T: Equals<T> + Compare<T>> {
+        var inner: T;
+        func eq(val rhs: T) -> Bool {
+            return this.inner.equals(rhs);
+        }
+        func cmp(val rhs: T) -> I32 {
+            return this.inner.compare(rhs);
+        }
+    }
+
+    struct Dual : Ping + Countable {
+        func ping() -> I32 { return 1; }
+        func tally() -> I32 { return 2; }
+    }
+
     struct Point {
         var x: I32 = 0;
         var y: I32 = 0;
@@ -137,6 +152,21 @@ module eokas.utests.lang.types {
         test("lang.types.genericStructConstrainedBySchema", func() -> void {
             var h: Holder<Dot> = Holder<Dot> { inner = Dot { n = 9 } };
             expect(h.inner.ping()).toBe(9);
+        });
+
+        test("lang.types.genericStructConstrainedByMultipleSchemas", func() -> void {
+            var box: OrderedBox<I32> = OrderedBox<I32> { inner = 3 };
+            expect(box.eq(3)).toBe(true);
+            expect(box.cmp(4) < 0).toBe(true);
+        });
+
+        test("lang.types.structFollowsMultipleSchemas", func() -> void {
+            var d: Dual = Dual { };
+            expect(d.ping()).toBe(1);
+            expect(d.tally()).toBe(2);
+            var c: Countable = d;
+            expect(c.ping()).toBe(1);
+            expect(c.tally()).toBe(2);
         });
 
         test("lang.types.instanceMethodSelfRecursion", func() -> void {

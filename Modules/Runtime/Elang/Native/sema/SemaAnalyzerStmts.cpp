@@ -84,10 +84,6 @@ namespace eokas
                     "schema-typed '%s' requires an initializer that satisfies '%s'.",
                     node->name.cstr(),
                     SemaTypeRegistry::describe(declared).cstr());
-            else if (value == nullptr && declared->isHeap())
-                module->diagnostics().error(node->name,
-                    "Heap-typed '%s' requires an initializer (make or another Heap handle).",
-                    node->name.cstr());
             else if (value != nullptr && !this->couldConvertTo(value, declared))
                 module->diagnostics().error(node->name,
                     "cannot initialize '%s' of type '%s' with a value of type '%s'.",

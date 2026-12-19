@@ -1,11 +1,16 @@
 module eokas.utests.serials.arrays {
+    import eokas.kernel;
     import eokas.test;
 
     export func runSerialsArrays() -> void {
         test("serials.arrays.sameTypeMultipleValues", func() -> void {
-            var xs = Array<I32>{10, 11, 12};
-            expect(xs[0]).toBe(10);
-            expect(xs.count()).toBe(3);
+            var xs = make<I32>(3);
+            xs.at(0).set(10);
+            xs.at(1).set(11);
+            xs.at(2).set(12);
+            expect(xs.get(0)).toBe(10);
+            expect(xs.count() == 3).toBe(true);
+            drop(xs);
         });
     }
 };

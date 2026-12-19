@@ -1,11 +1,13 @@
 module eokas.base.color {
+    import eokas.kernel;
+    import eokas.base.collections;
     val COLOR_EPSILON: F32 = 0.000001f;
 
     func colorEq(val a: F32, val b: F32) -> Bool {
         return a >= b ? (a - b <= COLOR_EPSILON) : (b - a <= COLOR_EPSILON);
     }
 
-    export struct Color : Add<Color>, Sub<Color>, Mul<Color>, Neg<Color>, Equals<Color> {
+    export struct Color : Add<Color> + Sub<Color> + Mul<Color> + Neg<Color> + Equals<Color> {
         var r: F32 = 0.0f;
         var g: F32 = 0.0f;
         var b: F32 = 0.0f;
@@ -52,12 +54,10 @@ module eokas.base.color {
         return a < b ? a : b;
     }
 
-    func allocZeros(val count: I32) -> Array<U8> {
-        var out: Array<U8> = Array<U8>{ };
-        var i: I32 = 0;
-        while (i < count) {
-            out.push(0);
-            i = i + 1;
+    func allocZeros(val count: I32) -> List<U8> {
+        var out = List<U8> { };
+        if (count > 0) {
+            out.resize(count);
         }
         return out;
     }
@@ -322,7 +322,7 @@ module eokas.base.color {
         var width: U32 = 0;
         var height: U32 = 0;
         var format: ColorFormat = ColorFormat.Unknown;
-        var data: Array<U8> = Array<U8>{ };
+        var data: List<U8> = List<U8> { };
 
         func getArea(val x: U32, val y: U32, val w: U32, val h: U32) -> ColorMap {
             val bytes = w * h * colorFormatSize(this.format);
@@ -343,7 +343,7 @@ module eokas.base.color {
                     val dstStart = (i * w * bpp).toI32();
                     var b: I32 = 0;
                     while (b < row) {
-                        out.data[dstStart + b] = this.data[srcStart + b];
+                        out.data.set(dstStart + b, this.data.get(srcStart + b));
                         b = b + 1;
                     }
                     i = i + 1;
@@ -353,20 +353,21 @@ module eokas.base.color {
         }
 
         func setArea(val x: U32, val y: U32, val src: ColorMap) -> void {
-            if (x >= this.width || y >= this.height || src.format != this.format) {
+            var from = src;
+            if (x >= this.width || y >= this.height || from.format != this.format) {
                 return;
             }
             val bpp = colorFormatSize(this.format);
-            val cw = minU32(this.width - x, src.width);
-            val ch = minU32(this.height - y, src.height);
+            val cw = minU32(this.width - x, from.width);
+            val ch = minU32(this.height - y, from.height);
             val row = (cw * bpp).toI32();
             var i: U32 = 0;
             while (i < ch) {
                 val dstStart = (((y + i) * this.width + x) * bpp).toI32();
-                val srcStart = (i * src.width * bpp).toI32();
+                val srcStart = (i * from.width * bpp).toI32();
                 var b: I32 = 0;
                 while (b < row) {
-                    this.data[dstStart + b] = src.data[srcStart + b];
+                    this.data.set(dstStart + b, from.data.get(srcStart + b));
                     b = b + 1;
                 }
                 i = i + 1;
@@ -374,7 +375,8 @@ module eokas.base.color {
         }
 
         func clear() -> void {
-            this.data.clear();
+            this.data.drop();
+            this.data = List<U8> { };
             this.width = 0;
             this.height = 0;
             this.format = ColorFormat.Unknown;
@@ -391,13 +393,14 @@ module eokas.base.color {
         };
     }
 
-    export func colorMapFromData(val width: U32, val height: U32, val format: ColorFormat, val data: Array<U8>) -> ColorMap {
+    export func colorMapFromData(val width: U32, val height: U32, val format: ColorFormat, val data: List<U8>) -> ColorMap {
+        var src = data;
         var out = colorMapFromFormat(width, height, format);
         val n = out.data.count();
-        val m = data.count() < n ? data.count() : n;
+        val m = src.count() < n ? src.count() : n;
         var i: I32 = 0;
-        while (i < m) {
-            out.data[i] = data[i];
+        while (i.toU32() < m) {
+            out.data.set(i, src.get(i));
             i = i + 1;
         }
         return out;

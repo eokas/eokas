@@ -1,23 +1,27 @@
 module eokas.utests.crypto.hash {
+    import eokas.kernel;
+    import eokas.base.collections;
     import eokas.test;
     import eokas.crypto.hash;
 
-    func bytesChunk(val byteVal: U8, val count: I32) -> Array<U8> {
-        var block: Array<U8> = Array<U8>{ };
+    func bytesChunk(val byteVal: U8, val count: I32) -> List<U8> {
+        var block = List<U8> { };
         var i: I32 = 0;
+        block.resize(count);
         while (i < count) {
-            block.push(byteVal);
+            block.set(i, byteVal);
             i = i + 1;
         }
         return block;
     }
 
-    func bytesFromString(val s: String) -> Array<U8> {
-        var bytes: Array<U8> = Array<U8>{ };
+    func bytesFromString(val s: String) -> List<U8> {
+        var bytes = List<U8> { };
         var i: I32 = 0;
         val n = s.count();
+        bytes.resize(n);
         while (i < n) {
-            bytes.push(s.at(i).toU32());
+            bytes.set(i, s.at(i).toU32());
             i = i + 1;
         }
         return bytes;
@@ -39,8 +43,8 @@ module eokas.utests.crypto.hash {
             val full = sha256(input);
             var split = SHA256 { };
             split.reset();
-            val p1 = bytesFromString("eokas-");
-            val p2 = bytesFromString("test-hash");
+            var p1 = bytesFromString("eokas-");
+            var p2 = bytesFromString("test-hash");
             split.update(p1, 0, p1.count());
             split.update(p2, 0, p2.count());
             expect(split.finish() == full).toBe(true);
@@ -53,7 +57,7 @@ module eokas.utests.crypto.hash {
         });
 
         test("crypto.hash.sha256ChunkedBinary", func() -> void {
-            val block = bytesChunk(0x11, 65);
+            var block = bytesChunk(0x11, 65);
             var parts = SHA256 { };
             parts.reset();
             parts.update(block, 0, 64);

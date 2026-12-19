@@ -2,7 +2,7 @@ module eokas.math.quat {
     import eokas.math;
     import eokas.math.vector;
 
-    export struct Quaternion : Add<Quaternion>, Sub<Quaternion>, Mul<Quaternion>, Neg<Quaternion>, Equals<Quaternion> {
+    export struct Quaternion : Add<Quaternion> + Sub<Quaternion> + Mul<Quaternion> + Neg<Quaternion> + Equals<Quaternion> {
         var x: F32 = 0.0f;
         var y: F32 = 0.0f;
         var z: F32 = 0.0f;

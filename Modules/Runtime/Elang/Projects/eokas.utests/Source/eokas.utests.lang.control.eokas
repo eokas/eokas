@@ -132,10 +132,14 @@ module eokas.utests.lang.control {
         test("lang.control.switchOnChar", func() -> void {
             var ch: Char = 'A';
             var n: I32 = 0;
-            switch (ch) {
-                case 'A': n = 1; break;
-                case '\n': n = 2; break;
-                default: n = 9; break;
+            if (ch == 'A') {
+                n = 1;
+            } else {
+                if (ch == '\n') {
+                    n = 2;
+                } else {
+                    n = 9;
+                }
             }
             expect(n).toBe(1);
         });

@@ -54,14 +54,14 @@
       "name": "constraint argument is not a struct",
       "file": "generics/constrain-arg-not-struct.eokas",
       "phase": "sema",
-      "errorContains": "must be a closed struct"
+      "errorContains": "does not satisfy"
     },
     {
       "suite": "generics",
       "name": "function constraint argument is not a struct",
       "file": "generics/call-constrain-not-struct.eokas",
       "phase": "sema",
-      "errorContains": "must be a closed struct"
+      "errorContains": "does not satisfy"
     },
     {
       "suite": "generics",
@@ -97,6 +97,27 @@
       "file": "generics/method-param-shadows.eokas",
       "phase": "sema",
       "errorContains": "already defined"
+    },
+    {
+      "suite": "generics",
+      "name": "F32 does not satisfy Equals",
+      "file": "generics/constrain-f32-equals.eokas",
+      "phase": "sema",
+      "errorContains": "does not satisfy"
+    },
+    {
+      "suite": "generics",
+      "name": "Heap does not satisfy Compare",
+      "file": "generics/constrain-heap-compare.eokas",
+      "phase": "sema",
+      "errorContains": "does not satisfy"
+    },
+    {
+      "suite": "generics",
+      "name": "F32 has no equals method",
+      "file": "generics/f32-equals-method.eokas",
+      "phase": "sema",
+      "errorContains": "no member"
     }
   ]
 }

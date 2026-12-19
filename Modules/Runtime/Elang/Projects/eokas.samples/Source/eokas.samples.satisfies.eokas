@@ -1,5 +1,6 @@
 module eokas.samples.satisfies {
     // Satisfies / Constrains: struct T : S, schema C : B, T: S, schema value types.
+    // Multiple schemas are joined with +: struct T : A + B, T: Equals<T> + Compare<T>.
     // Refinement is forbidden: add(rhs: Vec2) -> Vec2 would not satisfy Number.
     schema Number {
         func add(val rhs: Number) -> Number;

@@ -46,10 +46,12 @@ EOKAS_TEST_CASE(specUserProc) {
     Parser p;
     const char* src =
         "module demo {\n"
+        "  import eokas.kernel;\n"
         "  proc Handler(val x: I32) -> void;\n"
         "  struct Point { var x: I32 = 0; }\n"
         "  func main() -> I32 {\n"
-        "    var xs = Array<I32>{1, 2};\n"
+        "    val xs = make<I32>(0);\n"
+        "    drop(xs);\n"
         "    var pt = Point { x = 1 };\n"
         "    var ok = 1 < 2;\n"
         "    return 0;\n"
@@ -222,16 +224,34 @@ EOKAS_TEST_CASE(specUserSchema) {
         SemaTypeSchema compare("Compare"); compare.isKernel = true;
         SemaTypeSchema indexOp("IndexOp"); indexOp.isKernel = true;
         EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeI32(), &add));
-        EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeI32(), &equals));
+        EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeI32(), &equals));
         EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeI32(), static_cast<SemaTypeSchema*>(run.typeOf("S"))));
         EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeBool(), &predicate));
         EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeBool(), &add));
-        EOKAS_EXPECT(SemaSatisfaction::satisfies(reg.typeString(), &compare));
+        EOKAS_EXPECT(!SemaSatisfaction::satisfies(reg.typeString(), &compare));
         EOKAS_EXPECT(!run.satisfies("I32", "S"));
 
-        SemaTypeArray arrayI32(reg.typeI32());
-        EOKAS_EXPECT(SemaSatisfaction::satisfies(&arrayI32, &indexOp));
-        EOKAS_EXPECT(!SemaTypeRegistry::couldCastTo(&arrayI32, &indexOp));
+        WithKernel kernel;
+        EOKAS_EXPECT(kernel.compileDemo(
+            "module demo {\n"
+            "  func f() -> I32 { return 0; }\n"
+            "};\n"));
+        SemaTypeRegistry& kreg = kernel.program.registry();
+        EOKAS_EXPECT(SemaSatisfaction::satisfies(kreg.typeI32(),
+            kernel.program.builtins().closedSchema("Equals", kreg.typeI32())));
+        EOKAS_EXPECT(SemaSatisfaction::satisfies(kreg.typeI32(),
+            kernel.program.builtins().closedSchema("Compare", kreg.typeI32())));
+        EOKAS_EXPECT(SemaSatisfaction::satisfies(kreg.typeString(),
+            kernel.program.builtins().closedSchema("Compare", kreg.typeString())));
+        EOKAS_EXPECT(SemaSatisfaction::satisfies(kreg.typeBool(),
+            kernel.program.builtins().closedSchema("Compare", kreg.typeBool())));
+        EOKAS_EXPECT(!SemaSatisfaction::satisfies(kreg.typeF32(),
+            kernel.program.builtins().closedSchema("Equals", kreg.typeF32())));
+        EOKAS_EXPECT(SemaSatisfaction::satisfies(kreg.typeF32(),
+            kernel.program.builtins().closedSchema("Compare", kreg.typeF32())));
+
+        SemaTypeHeap heapI32(reg.typeI32());
+        EOKAS_EXPECT(!SemaSatisfaction::satisfies(&heapI32, &indexOp));
     }
     return 0;
 }

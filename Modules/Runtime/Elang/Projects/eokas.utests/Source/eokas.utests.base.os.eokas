@@ -1,4 +1,6 @@
 module eokas.utests.base.os {
+    import eokas.kernel;
+    import eokas.base.collections;
     import eokas.test;
     import eokas.base.os;
     import eokas.io.files;
@@ -31,26 +33,51 @@ module eokas.utests.base.os {
         return s.slice(n - p, p) == suf;
     }
 
-    func split(val s: String, val delim: String) -> Array<String> {
-        var out: Array<String> = Array<String>{ };
+    func splitCount(val s: String, val delim: String) -> I32 {
         val n = s.count();
         val d = delim.count();
         if (d == 0) {
-            out.push(s);
+            return 1;
+        }
+        var count: I32 = 1;
+        var i: I32 = 0;
+        while (i <= n - d) {
+            if (s.slice(i, d) == delim) {
+                count = count + 1;
+                i = i + d;
+            } else {
+                i = i + 1;
+            }
+        }
+        return count;
+    }
+
+    func split(val s: String, val delim: String) -> List<String> {
+        val parts = splitCount(s, delim);
+        var out = List<String> { };
+        if (parts > 0) {
+            out.resize(parts);
+        }
+        val n = s.count();
+        val d = delim.count();
+        if (d == 0) {
+            out.set(0, s);
             return out;
         }
         var start: I32 = 0;
         var i: I32 = 0;
+        var w: I32 = 0;
         while (i <= n - d) {
             if (s.slice(i, d) == delim) {
-                out.push(s.slice(start, i - start));
+                out.set(w, s.slice(start, i - start));
+                w = w + 1;
                 i = i + d;
                 start = i;
             } else {
                 i = i + 1;
             }
         }
-        out.push(s.slice(start, n - start));
+        out.set(w, s.slice(start, n - start));
         return out;
     }
 
@@ -77,11 +104,12 @@ module eokas.utests.base.os {
         return out;
     }
 
-    func envHasKey(val envs: Array<EnvEntry>, val key: String) -> Bool {
+    func envHasKey(val envs: List<EnvEntry>, val key: String) -> Bool {
+        var list = envs;
         val upper = strUpper(key);
         var i: I32 = 0;
-        while (i < envs.count()) {
-            if (strUpper(envs[i].name) == upper) {
+        while (i < list.count().toI32()) {
+            if (strUpper(list.get(i).name) == upper) {
                 return true;
             }
             i = i + 1;
@@ -89,12 +117,13 @@ module eokas.utests.base.os {
         return false;
     }
 
-    func envValue(val envs: Array<EnvEntry>, val key: String) -> String {
+    func envValue(val envs: List<EnvEntry>, val key: String) -> String {
+        var list = envs;
         val upper = strUpper(key);
         var i: I32 = 0;
-        while (i < envs.count()) {
-            if (strUpper(envs[i].name) == upper) {
-                return envs[i].value;
+        while (i < list.count().toI32()) {
+            if (strUpper(list.get(i).name) == upper) {
+                return list.get(i).value;
             }
             i = i + 1;
         }
@@ -121,13 +150,13 @@ module eokas.utests.base.os {
         if (mac.count() == 0) {
             return true;
         }
-        val parts = split(mac, ":");
+        var parts = split(mac, ":");
         if (parts.count() != 6 && parts.count() != 8) {
             return false;
         }
         var i: I32 = 0;
-        while (i < parts.count()) {
-            if (!isHexByte(parts[i])) {
+        while (i < parts.count().toI32()) {
+            if (!isHexByte(parts.get(i))) {
                 return false;
             }
             i = i + 1;
@@ -136,13 +165,13 @@ module eokas.utests.base.os {
     }
 
     func isIPv4(val s: String) -> Bool {
-        val parts = split(s, ".");
+        var parts = split(s, ".");
         if (parts.count() != 4) {
             return false;
         }
         var i: I32 = 0;
         while (i < 4) {
-            val part = parts[i];
+            val part = parts.get(i);
             if (part.count() == 0 || part.count() > 3) {
                 return false;
             }
@@ -185,8 +214,8 @@ module eokas.utests.base.os {
 
     func isLoopbackAddress(val nic: NetInterface) -> Bool {
         if (nic.family == "IPv4") {
-            val parts = split(nic.address, ".");
-            return parts.count() == 4 && parts[0] == "127";
+            var parts = split(nic.address, ".");
+            return parts.count() == 4 && parts.get(0) == "127";
         }
         if (nic.family == "IPv6") {
             return nic.address == "::1" || nic.address == "0:0:0:0:0:0:0:1";
@@ -233,12 +262,12 @@ module eokas.utests.base.os {
     func osReadPathText(val path: String) -> String {
         var stream = fileOpen(path, "r");
         val n = stream.size().toI32();
-        val bytes = stream.read(n);
+        var bytes = stream.read(n);
         stream.close();
         var s = "";
         var i: I32 = 0;
-        while (i < bytes.count()) {
-            s = s.concat(bytes[i].toChar());
+        while (i < bytes.count().toI32()) {
+            s = s.concat(bytes.get(i).toChar());
             i = i + 1;
         }
         return s;
@@ -308,27 +337,27 @@ module eokas.utests.base.os {
             val arch = getCpuArch();
             expect(isKnownArch(arch)).toBe(true);
             expect(getCpuArch()).toBe(arch);
-            val cpus = getCpus();
-            val again = getCpus();
+            var cpus = getCpus();
+            var again = getCpus();
             expect(cpus.count() > 0).toBe(true);
             expect(again.count() == cpus.count()).toBe(true);
             if (isDesktop() || getSystemName() == "iOS") {
-                expect(cpus.count().toU32() == ncpu).toBe(true);
+                expect(cpus.count() == ncpu).toBe(true);
             }
             var i: I32 = 0;
-            while (i < cpus.count()) {
-                expect(again[i].model == cpus[i].model).toBe(true);
-                expect(again[i].speed == cpus[i].speed).toBe(true);
+            while (i < cpus.count().toI32()) {
+                expect(again.get(i).model == cpus.get(i).model).toBe(true);
+                expect(again.get(i).speed == cpus.get(i).speed).toBe(true);
                 i = i + 1;
             }
             if (getSystemName() == "Windows" || getSystemName() == "macOS") {
-                expect(cpus[0].model.count() > 0).toBe(true);
+                expect(cpus.get(0).model.count() > 0).toBe(true);
             }
             if (isDesktop()) {
                 var hasTicks = false;
                 var k: I32 = 0;
-                while (k < cpus.count()) {
-                    if (cpus[k].times.user + cpus[k].times.sys + cpus[k].times.idle > 0) {
+                while (k < cpus.count().toI32()) {
+                    if (cpus.get(k).times.user + cpus.get(k).times.sys + cpus.get(k).times.idle > 0) {
                         hasTicks = true;
                     }
                     k = k + 1;
@@ -358,7 +387,7 @@ module eokas.utests.base.os {
         test("base.os.env", func() -> void {
             val missing = "EOKAS_UNIT_OS_MISSING_KEY_XYZ";
             expect(getEnv(missing) == "").toBe(true);
-            val before = getEnvs();
+            var before = getEnvs();
             expect(before.count() > 0).toBe(true);
             expect(envHasKey(before, missing)).toBe(false);
             val path = getEnv("PATH");
@@ -366,11 +395,11 @@ module eokas.utests.base.os {
             expect(envHasKey(before, "PATH")).toBe(true);
             expect(envValue(before, "PATH") == path).toBe(true);
             var i: I32 = 0;
-            while (i < before.count()) {
-                expect(before[i].name.count() > 0).toBe(true);
-                expect(before[i].name.at(0) != '=').toBe(true);
-                expect(!strContains(before[i].name, "=")).toBe(true);
-                expect(getEnv(before[i].name) == before[i].value).toBe(true);
+            while (i < before.count().toI32()) {
+                expect(before.get(i).name.count() > 0).toBe(true);
+                expect(before.get(i).name.at(0) != '=').toBe(true);
+                expect(!strContains(before.get(i).name, "=")).toBe(true);
+                expect(getEnv(before.get(i).name) == before.get(i).value).toBe(true);
                 i = i + 1;
             }
             val key = "EOKAS_UNIT_OS_ENV";
@@ -454,8 +483,8 @@ module eokas.utests.base.os {
         });
 
         test("base.os.net", func() -> void {
-            val ifs = getNetInterfaces();
-            val again = getNetInterfaces();
+            var ifs = getNetInterfaces();
+            var again = getNetInterfaces();
             if (isDesktop()) {
                 expect(ifs.count() > 0).toBe(true);
                 expect(again.count() == ifs.count()).toBe(true);
@@ -463,8 +492,8 @@ module eokas.utests.base.os {
             var hasLoopback = false;
             var hasLoopbackV4 = false;
             var i: I32 = 0;
-            while (i < ifs.count()) {
-                val nic = ifs[i];
+            while (i < ifs.count().toI32()) {
+                val nic = ifs.get(i);
                 expect(nic.name.count() > 0).toBe(true);
                 expect(!strContains(nic.name, "\n")).toBe(true);
                 expect(!nic.name.startsWith("{")).toBe(true);

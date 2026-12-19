@@ -1,4 +1,6 @@
 module eokas.crypto.hash {
+    import eokas.kernel;
+    import eokas.base.collections;
     export val MD5_DIGEST_SIZE: U32 = 16;
     export val SHA256_DIGEST_SIZE: U32 = 32;
 
@@ -20,62 +22,55 @@ module eokas.crypto.hash {
         return s;
     }
 
-    func digestToHex(val digest: Array<U8>, val n: I32) -> String {
+    func digestToHex(val digest: List<U8>, val n: I32) -> String {
+        var bytes = digest;
         var out = "";
         var i: I32 = 0;
         while (i < n) {
-            out = out.concat(hexByte(digest[i]));
+            out = out.concat(hexByte(bytes.get(i)));
             i = i + 1;
         }
         return out;
     }
 
-    func hashStringToBytes(val s: String) -> Array<U8> {
-        var bytes: Array<U8> = Array<U8>{ };
+    func hashStringToBytes(val s: String) -> List<U8> {
+        var bytes = List<U8> { };
         var i: I32 = 0;
         val nc = s.count();
+        bytes.resize(nc);
         while (i < nc) {
-            bytes.push(s.at(i).toU32());
+            bytes.set(i, s.at(i).toU32());
             i = i + 1;
         }
         return bytes;
     }
 
-    func allocU8(val count: I32, val fill: U8) -> Array<U8> {
-        var out: Array<U8> = Array<U8>{ };
-        var i: I32 = 0;
-        while (i < count) {
-            out.push(fill);
-            i = i + 1;
-        }
-        return out;
-    }
-
-    func copyBytes(val dst: Array<U8>, val dstOff: I32, val src: Array<U8>, val srcOff: I32, val len: I32) -> Array<U8> {
+    func copyBytes(val dst: List<U8>, val dstOff: I32, val src: List<U8>, val srcOff: I32, val len: I32) -> List<U8> {
         var out = dst;
+        var srcBytes = src;
         var i: I32 = 0;
         while (i < len) {
-            out[dstOff + i] = src[srcOff + i];
+            out.set(dstOff + i, srcBytes.get(srcOff + i));
             i = i + 1;
         }
         return out;
     }
 
-    func fillZeroU8(val arr: Array<U8>, val off: I32, val len: I32) -> Array<U8> {
+    func fillZeroU8(val arr: List<U8>, val off: I32, val len: I32) -> List<U8> {
         var out = arr;
         var i: I32 = 0;
         while (i < len) {
-            out[off + i] = 0;
+            out.set(off + i, 0);
             i = i + 1;
         }
         return out;
     }
 
-    func fillZeroU32(val arr: Array<U32>, val off: I32, val len: I32) -> Array<U32> {
+    func fillZeroU32(val arr: List<U32>, val off: I32, val len: I32) -> List<U32> {
         var out = arr;
         var i: I32 = 0;
         while (i < len) {
-            out[off + i] = 0;
+            out.set(off + i, 0);
             i = i + 1;
         }
         return out;
@@ -122,124 +117,123 @@ module eokas.crypto.hash {
         return md5RotateLeft(a + md5I(b, c, d) + x + ac, s) + b;
     }
 
-    func md5Encode(val output: Array<U8>, val outOff: I32, val input: Array<U32>, val inOff: I32, val len: I32) -> Array<U8> {
+    func md5Encode(val output: List<U8>, val outOff: I32, val input: List<U32>, val inOff: I32, val len: I32) -> List<U8> {
         var out = output;
+        var words = input;
         var i: I32 = 0;
         var j: I32 = 0;
         while (j < len) {
-            val v = input[inOff + i];
-            out[outOff + j] = (v & 0xff).toU8();
-            out[outOff + j + 1] = ((v |> 8) & 0xff).toU8();
-            out[outOff + j + 2] = ((v |> 16) & 0xff).toU8();
-            out[outOff + j + 3] = ((v |> 24) & 0xff).toU8();
+            val v = words.get(inOff + i);
+            out.set(outOff + j, (v & 0xff).toU8());
+            out.set(outOff + j + 1, ((v |> 8) & 0xff).toU8());
+            out.set(outOff + j + 2, ((v |> 16) & 0xff).toU8());
+            out.set(outOff + j + 3, ((v |> 24) & 0xff).toU8());
             i = i + 1;
             j = j + 4;
         }
         return out;
     }
 
-    func md5Decode(val output: Array<U32>, val outOff: I32, val input: Array<U8>, val inOff: I32, val len: I32) -> Array<U32> {
+    func md5Decode(val output: List<U32>, val outOff: I32, val input: List<U8>, val inOff: I32, val len: I32) -> List<U32> {
         var out = output;
+        var bytes = input;
         var i: I32 = 0;
         var j: I32 = 0;
         while (j < len) {
-            val a: U32 = input[inOff + j].toU32();
-            val b: U32 = input[inOff + j + 1].toU32() |< 8;
-            val c: U32 = input[inOff + j + 2].toU32() |< 16;
-            val d: U32 = input[inOff + j + 3].toU32() |< 24;
-            out[outOff + i] = a | b | c | d;
+            val a: U32 = bytes.get(inOff + j).toU32();
+            val b: U32 = bytes.get(inOff + j + 1).toU32() |< 8;
+            val c: U32 = bytes.get(inOff + j + 2).toU32() |< 16;
+            val d: U32 = bytes.get(inOff + j + 3).toU32() |< 24;
+            out.set(outOff + i, a | b | c | d);
             i = i + 1;
             j = j + 4;
         }
         return out;
     }
 
-    func md5Transform(val state: Array<U32>, val block: Array<U8>, val blockOff: I32) -> Array<U32> {
-        var a: U32 = state[0];
-        var b: U32 = state[1];
-        var c: U32 = state[2];
-        var d: U32 = state[3];
-        var x: Array<U32> = Array<U32>{ };
-        var xi: I32 = 0;
-        while (xi < 16) {
-            x.push(0);
-            xi = xi + 1;
-        }
+    func md5Transform(val state: List<U32>, val block: List<U8>, val blockOff: I32) -> List<U32> {
+        var stIn = state;
+        var a: U32 = stIn.get(0);
+        var b: U32 = stIn.get(1);
+        var c: U32 = stIn.get(2);
+        var d: U32 = stIn.get(3);
+        var x = List<U32> { };
+        x.resize(16);
         x = md5Decode(x, 0, block, blockOff, MD5_BLOCK_SIZE);
 
-        a = md5FF(a, b, c, d, x[0], 7, 0xd76aa478);
-        d = md5FF(d, a, b, c, x[1], 12, 0xe8c7b756);
-        c = md5FF(c, d, a, b, x[2], 17, 0x242070db);
-        b = md5FF(b, c, d, a, x[3], 22, 0xc1bdceee);
-        a = md5FF(a, b, c, d, x[4], 7, 0xf57c0faf);
-        d = md5FF(d, a, b, c, x[5], 12, 0x4787c62a);
-        c = md5FF(c, d, a, b, x[6], 17, 0xa8304613);
-        b = md5FF(b, c, d, a, x[7], 22, 0xfd469501);
-        a = md5FF(a, b, c, d, x[8], 7, 0x698098d8);
-        d = md5FF(d, a, b, c, x[9], 12, 0x8b44f7af);
-        c = md5FF(c, d, a, b, x[10], 17, 0xffff5bb1);
-        b = md5FF(b, c, d, a, x[11], 22, 0x895cd7be);
-        a = md5FF(a, b, c, d, x[12], 7, 0x6b901122);
-        d = md5FF(d, a, b, c, x[13], 12, 0xfd987193);
-        c = md5FF(c, d, a, b, x[14], 17, 0xa679438e);
-        b = md5FF(b, c, d, a, x[15], 22, 0x49b40821);
+        a = md5FF(a, b, c, d, x.get(0), 7, 0xd76aa478);
+        d = md5FF(d, a, b, c, x.get(1), 12, 0xe8c7b756);
+        c = md5FF(c, d, a, b, x.get(2), 17, 0x242070db);
+        b = md5FF(b, c, d, a, x.get(3), 22, 0xc1bdceee);
+        a = md5FF(a, b, c, d, x.get(4), 7, 0xf57c0faf);
+        d = md5FF(d, a, b, c, x.get(5), 12, 0x4787c62a);
+        c = md5FF(c, d, a, b, x.get(6), 17, 0xa8304613);
+        b = md5FF(b, c, d, a, x.get(7), 22, 0xfd469501);
+        a = md5FF(a, b, c, d, x.get(8), 7, 0x698098d8);
+        d = md5FF(d, a, b, c, x.get(9), 12, 0x8b44f7af);
+        c = md5FF(c, d, a, b, x.get(10), 17, 0xffff5bb1);
+        b = md5FF(b, c, d, a, x.get(11), 22, 0x895cd7be);
+        a = md5FF(a, b, c, d, x.get(12), 7, 0x6b901122);
+        d = md5FF(d, a, b, c, x.get(13), 12, 0xfd987193);
+        c = md5FF(c, d, a, b, x.get(14), 17, 0xa679438e);
+        b = md5FF(b, c, d, a, x.get(15), 22, 0x49b40821);
 
-        a = md5GG(a, b, c, d, x[1], 5, 0xf61e2562);
-        d = md5GG(d, a, b, c, x[6], 9, 0xc040b340);
-        c = md5GG(c, d, a, b, x[11], 14, 0x265e5a51);
-        b = md5GG(b, c, d, a, x[0], 20, 0xe9b6c7aa);
-        a = md5GG(a, b, c, d, x[5], 5, 0xd62f105d);
-        d = md5GG(d, a, b, c, x[10], 9, 0x2441453);
-        c = md5GG(c, d, a, b, x[15], 14, 0xd8a1e681);
-        b = md5GG(b, c, d, a, x[4], 20, 0xe7d3fbc8);
-        a = md5GG(a, b, c, d, x[9], 5, 0x21e1cde6);
-        d = md5GG(d, a, b, c, x[14], 9, 0xc33707d6);
-        c = md5GG(c, d, a, b, x[3], 14, 0xf4d50d87);
-        b = md5GG(b, c, d, a, x[8], 20, 0x455a14ed);
-        a = md5GG(a, b, c, d, x[13], 5, 0xa9e3e905);
-        d = md5GG(d, a, b, c, x[2], 9, 0xfcefa3f8);
-        c = md5GG(c, d, a, b, x[7], 14, 0x676f02d9);
-        b = md5GG(b, c, d, a, x[12], 20, 0x8d2a4c8a);
+        a = md5GG(a, b, c, d, x.get(1), 5, 0xf61e2562);
+        d = md5GG(d, a, b, c, x.get(6), 9, 0xc040b340);
+        c = md5GG(c, d, a, b, x.get(11), 14, 0x265e5a51);
+        b = md5GG(b, c, d, a, x.get(0), 20, 0xe9b6c7aa);
+        a = md5GG(a, b, c, d, x.get(5), 5, 0xd62f105d);
+        d = md5GG(d, a, b, c, x.get(10), 9, 0x2441453);
+        c = md5GG(c, d, a, b, x.get(15), 14, 0xd8a1e681);
+        b = md5GG(b, c, d, a, x.get(4), 20, 0xe7d3fbc8);
+        a = md5GG(a, b, c, d, x.get(9), 5, 0x21e1cde6);
+        d = md5GG(d, a, b, c, x.get(14), 9, 0xc33707d6);
+        c = md5GG(c, d, a, b, x.get(3), 14, 0xf4d50d87);
+        b = md5GG(b, c, d, a, x.get(8), 20, 0x455a14ed);
+        a = md5GG(a, b, c, d, x.get(13), 5, 0xa9e3e905);
+        d = md5GG(d, a, b, c, x.get(2), 9, 0xfcefa3f8);
+        c = md5GG(c, d, a, b, x.get(7), 14, 0x676f02d9);
+        b = md5GG(b, c, d, a, x.get(12), 20, 0x8d2a4c8a);
 
-        a = md5HH(a, b, c, d, x[5], 4, 0xfffa3942);
-        d = md5HH(d, a, b, c, x[8], 11, 0x8771f681);
-        c = md5HH(c, d, a, b, x[11], 16, 0x6d9d6122);
-        b = md5HH(b, c, d, a, x[14], 23, 0xfde5380c);
-        a = md5HH(a, b, c, d, x[1], 4, 0xa4beea44);
-        d = md5HH(d, a, b, c, x[4], 11, 0x4bdecfa9);
-        c = md5HH(c, d, a, b, x[7], 16, 0xf6bb4b60);
-        b = md5HH(b, c, d, a, x[10], 23, 0xbebfbc70);
-        a = md5HH(a, b, c, d, x[13], 4, 0x289b7ec6);
-        d = md5HH(d, a, b, c, x[0], 11, 0xeaa127fa);
-        c = md5HH(c, d, a, b, x[3], 16, 0xd4ef3085);
-        b = md5HH(b, c, d, a, x[6], 23, 0x4881d05);
-        a = md5HH(a, b, c, d, x[9], 4, 0xd9d4d039);
-        d = md5HH(d, a, b, c, x[12], 11, 0xe6db99e5);
-        c = md5HH(c, d, a, b, x[15], 16, 0x1fa27cf8);
-        b = md5HH(b, c, d, a, x[2], 23, 0xc4ac5665);
+        a = md5HH(a, b, c, d, x.get(5), 4, 0xfffa3942);
+        d = md5HH(d, a, b, c, x.get(8), 11, 0x8771f681);
+        c = md5HH(c, d, a, b, x.get(11), 16, 0x6d9d6122);
+        b = md5HH(b, c, d, a, x.get(14), 23, 0xfde5380c);
+        a = md5HH(a, b, c, d, x.get(1), 4, 0xa4beea44);
+        d = md5HH(d, a, b, c, x.get(4), 11, 0x4bdecfa9);
+        c = md5HH(c, d, a, b, x.get(7), 16, 0xf6bb4b60);
+        b = md5HH(b, c, d, a, x.get(10), 23, 0xbebfbc70);
+        a = md5HH(a, b, c, d, x.get(13), 4, 0x289b7ec6);
+        d = md5HH(d, a, b, c, x.get(0), 11, 0xeaa127fa);
+        c = md5HH(c, d, a, b, x.get(3), 16, 0xd4ef3085);
+        b = md5HH(b, c, d, a, x.get(6), 23, 0x4881d05);
+        a = md5HH(a, b, c, d, x.get(9), 4, 0xd9d4d039);
+        d = md5HH(d, a, b, c, x.get(12), 11, 0xe6db99e5);
+        c = md5HH(c, d, a, b, x.get(15), 16, 0x1fa27cf8);
+        b = md5HH(b, c, d, a, x.get(2), 23, 0xc4ac5665);
 
-        a = md5II(a, b, c, d, x[0], 6, 0xf4292244);
-        d = md5II(d, a, b, c, x[7], 10, 0x432aff97);
-        c = md5II(c, d, a, b, x[14], 15, 0xab9423a7);
-        b = md5II(b, c, d, a, x[5], 21, 0xfc93a039);
-        a = md5II(a, b, c, d, x[12], 6, 0x655b59c3);
-        d = md5II(d, a, b, c, x[3], 10, 0x8f0ccc92);
-        c = md5II(c, d, a, b, x[10], 15, 0xffeff47d);
-        b = md5II(b, c, d, a, x[1], 21, 0x85845dd1);
-        a = md5II(a, b, c, d, x[8], 6, 0x6fa87e4f);
-        d = md5II(d, a, b, c, x[15], 10, 0xfe2ce6e0);
-        c = md5II(c, d, a, b, x[6], 15, 0xa3014314);
-        b = md5II(b, c, d, a, x[13], 21, 0x4e0811a1);
-        a = md5II(a, b, c, d, x[4], 6, 0xf7537e82);
-        d = md5II(d, a, b, c, x[11], 10, 0xbd3af235);
-        c = md5II(c, d, a, b, x[2], 15, 0x2ad7d2bb);
-        b = md5II(b, c, d, a, x[9], 21, 0xeb86d391);
+        a = md5II(a, b, c, d, x.get(0), 6, 0xf4292244);
+        d = md5II(d, a, b, c, x.get(7), 10, 0x432aff97);
+        c = md5II(c, d, a, b, x.get(14), 15, 0xab9423a7);
+        b = md5II(b, c, d, a, x.get(5), 21, 0xfc93a039);
+        a = md5II(a, b, c, d, x.get(12), 6, 0x655b59c3);
+        d = md5II(d, a, b, c, x.get(3), 10, 0x8f0ccc92);
+        c = md5II(c, d, a, b, x.get(10), 15, 0xffeff47d);
+        b = md5II(b, c, d, a, x.get(1), 21, 0x85845dd1);
+        a = md5II(a, b, c, d, x.get(8), 6, 0x6fa87e4f);
+        d = md5II(d, a, b, c, x.get(15), 10, 0xfe2ce6e0);
+        c = md5II(c, d, a, b, x.get(6), 15, 0xa3014314);
+        b = md5II(b, c, d, a, x.get(13), 21, 0x4e0811a1);
+        a = md5II(a, b, c, d, x.get(4), 6, 0xf7537e82);
+        d = md5II(d, a, b, c, x.get(11), 10, 0xbd3af235);
+        c = md5II(c, d, a, b, x.get(2), 15, 0x2ad7d2bb);
+        b = md5II(b, c, d, a, x.get(9), 21, 0xeb86d391);
 
         var st = state;
-        st[0] = state[0] + a;
-        st[1] = state[1] + b;
-        st[2] = state[2] + c;
-        st[3] = state[3] + d;
+        st.set(0, stIn.get(0) + a);
+        st.set(1, stIn.get(1) + b);
+        st.set(2, stIn.get(2) + c);
+        st.set(3, stIn.get(3) + d);
         return st;
     }
 
@@ -281,20 +275,21 @@ module eokas.crypto.hash {
         return v.toU32();
     }
 
-    func sha256Pack32(val str: Array<U8>, val off: I32) -> U32 {
-        val b0: U32 = str[off + 0].toU32() |< 24;
-        val b1: U32 = str[off + 1].toU32() |< 16;
-        val b2: U32 = str[off + 2].toU32() |< 8;
-        val b3: U32 = str[off + 3].toU32();
+    func sha256Pack32(val str: List<U8>, val off: I32) -> U32 {
+        var bytes = str;
+        val b0: U32 = bytes.get(off + 0).toU32() |< 24;
+        val b1: U32 = bytes.get(off + 1).toU32() |< 16;
+        val b2: U32 = bytes.get(off + 2).toU32() |< 8;
+        val b3: U32 = bytes.get(off + 3).toU32();
         return b0 | b1 | b2 | b3;
     }
 
-    func sha256Unpack32(val x: U32, val str: Array<U8>, val off: I32) -> Array<U8> {
+    func sha256Unpack32(val x: U32, val str: List<U8>, val off: I32) -> List<U8> {
         var out = str;
-        out[off + 3] = (x & 0xff).toU8();
-        out[off + 2] = ((x |> 8) & 0xff).toU8();
-        out[off + 1] = ((x |> 16) & 0xff).toU8();
-        out[off + 0] = ((x |> 24) & 0xff).toU8();
+        out.set(off + 3, (x & 0xff).toU8());
+        out.set(off + 2, ((x |> 8) & 0xff).toU8());
+        out.set(off + 1, ((x |> 16) & 0xff).toU8());
+        out.set(off + 0, ((x |> 24) & 0xff).toU8());
         return out;
     }
 
@@ -366,48 +361,42 @@ module eokas.crypto.hash {
     }
 
     export struct MD5 {
-        var buffer: Array<U8> = Array<U8>{ };
-        var count: Array<U32> = Array<U32>{ };
-        var state: Array<U32> = Array<U32>{ };
+        var buffer: List<U8> = List<U8> { };
+        var count: List<U32> = List<U32> { };
+        var state: List<U32> = List<U32> { };
 
         func ensureState() -> void {
-            if (this.buffer.count() < MD5_BLOCK_SIZE) {
-                this.buffer = allocU8(MD5_BLOCK_SIZE, 0);
-            }
-            if (this.count.count() < 2) {
-                this.count = Array<U32>{ 0, 0 };
-            }
-            if (this.state.count() < 4) {
-                this.state = Array<U32>{ 0, 0, 0, 0 };
-            }
+            this.buffer.resize(MD5_BLOCK_SIZE);
+            this.count.resize(2);
+            this.state.resize(4);
         }
 
         func initState() -> void {
             this.ensureState();
-            this.count[0] = 0;
-            this.count[1] = 0;
-            this.state[0] = 0x67452301;
-            this.state[1] = 0xefcdab89;
-            this.state[2] = 0x98badcfe;
-            this.state[3] = 0x10325476;
+            this.count.set(0, 0);
+            this.count.set(1, 0);
+            this.state.set(0, 0x67452301);
+            this.state.set(1, 0xefcdab89);
+            this.state.set(2, 0x98badcfe);
+            this.state.set(3, 0x10325476);
         }
 
-        func updateBytes(val data: Array<U8>, val offset: I32, val length: I32) -> void {
+        func updateBytes(val data: List<U8>, val offset: I32, val length: I32) -> void {
             this.ensureState();
-            val input = data;
+            var input = data;
             var buf = this.buffer;
             var st = this.state;
             var lengthLeft: I32 = length;
             var inputOff: I32 = offset;
-            var index: U32 = (this.count[0] / 8) % 64;
+            var index: U32 = (this.count.get(0) / 8) % 64;
 
             val bitAdd: U32 = (lengthLeft.toU32() |< 3);
-            val newLo = this.count[0] + bitAdd;
+            val newLo = this.count.get(0) + bitAdd;
             if (newLo < bitAdd) {
-                this.count[1] = this.count[1] + 1;
+                this.count.set(1, this.count.get(1) + 1);
             }
-            this.count[0] = newLo;
-            this.count[1] = this.count[1] + (lengthLeft.toU32() |> 29);
+            this.count.set(0, newLo);
+            this.count.set(1, this.count.get(1) + (lengthLeft.toU32() |> 29));
 
             val firstpart: I32 = 64 - index.toI32();
             var offsetLocal: I32 = 0;
@@ -426,37 +415,40 @@ module eokas.crypto.hash {
             this.state = st;
         }
 
-        func finalizeDigest() -> Array<U8> {
+        func finalizeDigest() -> List<U8> {
             this.ensureState();
-            var bits: Array<U8> = allocU8(8, 0);
+            var bits = List<U8> { };
+            bits.resize(8);
             var cnt = this.count;
             bits = md5Encode(bits, 0, cnt, 0, 8);
             this.count = cnt;
 
-            val index: U32 = (this.count[0] / 8) % 64;
+            val index: U32 = (this.count.get(0) / 8) % 64;
             val padLen: I32 = index.toI32() < 56 ? (56 - index.toI32()) : (120 - index.toI32());
-            var padding: Array<U8> = allocU8(padLen, 0);
-            padding[0] = 0x80;
+            var padding = List<U8> { };
+            padding.resize(padLen);
+            padding.set(0, 0x80);
             this.updateBytes(padding, 0, padLen);
             this.updateBytes(bits, 0, 8);
             var st = this.state;
             var buf = this.buffer;
-            var digest: Array<U8> = allocU8(MD5_DIGEST_SIZE.toI32(), 0);
+            var digest = List<U8> { };
+            digest.resize(MD5_DIGEST_SIZE.toI32());
             digest = md5Encode(digest, 0, st, 0, MD5_DIGEST_SIZE.toI32());
             buf = fillZeroU8(buf, 0, MD5_BLOCK_SIZE);
             this.buffer = buf;
             this.state = st;
-            this.count[0] = 0;
-            this.count[1] = 0;
+            this.count.set(0, 0);
+            this.count.set(1, 0);
             return digest;
         }
 
         func compute(val input: String) -> String {
-            val bytes = hashStringToBytes(input);
-            return this.computeBytes(bytes, 0, bytes.count());
+            var bytes = hashStringToBytes(input);
+            return this.computeBytes(bytes, 0, bytes.count().toI32());
         }
 
-        func computeBytes(val data: Array<U8>, val offset: I32, val length: I32) -> String {
+        func computeBytes(val data: List<U8>, val offset: I32, val length: I32) -> String {
             this.initState();
             var off: I32 = 0;
             while (off < length) {
@@ -478,49 +470,47 @@ module eokas.crypto.hash {
         return h.compute(input);
     }
 
-    func sha256TransformBlock(val m_h: Array<U32>, val message: Array<U8>, val msgOff: I32, val blockNb: I32) -> Array<U32> {
+    func sha256TransformBlock(val m_h: List<U32>, val message: List<U8>, val msgOff: I32, val blockNb: I32) -> List<U32> {
         var mh = m_h;
         var bi: I32 = 0;
         while (bi < blockNb) {
             val subOff = msgOff + (bi.toU32() |< 6).toI32();
-            var w: Array<U32> = Array<U32>{ };
+            var w = List<U32> { };
+            w.resize(64);
             var wi: I32 = 0;
-            while (wi < 64) {
-                w.push(0);
-                wi = wi + 1;
-            }
             var j: I32 = 0;
             while (j < 16) {
-                w[j] = sha256Pack32(message, subOff + (j.toU32() |< 2).toI32());
+                w.set(j, sha256Pack32(message, subOff + (j.toU32() |< 2).toI32()));
                 j = j + 1;
             }
             while (j < 64) {
-                w[j] = sha256F4(w[j - 2]) + w[j - 7] + sha256F3(w[j - 15]) + w[j - 16];
+                w.set(j, sha256F4(w.get(j - 2)) + w.get(j - 7) + sha256F3(w.get(j - 15)) + w.get(j - 16));
                 j = j + 1;
             }
-            var wv: Array<U32> = Array<U32>{ };
+            var wv = List<U32> { };
+            wv.resize(8);
             wi = 0;
             while (wi < 8) {
-                wv.push(mh[wi]);
+                wv.set(wi, mh.get(wi));
                 wi = wi + 1;
             }
             j = 0;
             while (j < 64) {
-                val t1: U32 = wv[7] + sha256F2(wv[4]) + sha256Ch(wv[4], wv[5], wv[6]) + sha256KAt(j) + w[j];
-                val t2: U32 = sha256F1(wv[0]) + sha256Maj(wv[0], wv[1], wv[2]);
-                wv[7] = wv[6];
-                wv[6] = wv[5];
-                wv[5] = wv[4];
-                wv[4] = wv[3] + t1;
-                wv[3] = wv[2];
-                wv[2] = wv[1];
-                wv[1] = wv[0];
-                wv[0] = t1 + t2;
+                val t1: U32 = wv.get(7) + sha256F2(wv.get(4)) + sha256Ch(wv.get(4), wv.get(5), wv.get(6)) + sha256KAt(j) + w.get(j);
+                val t2: U32 = sha256F1(wv.get(0)) + sha256Maj(wv.get(0), wv.get(1), wv.get(2));
+                wv.set(7, wv.get(6));
+                wv.set(6, wv.get(5));
+                wv.set(5, wv.get(4));
+                wv.set(4, wv.get(3) + t1);
+                wv.set(3, wv.get(2));
+                wv.set(2, wv.get(1));
+                wv.set(1, wv.get(0));
+                wv.set(0, t1 + t2);
                 j = j + 1;
             }
             wi = 0;
             while (wi < 8) {
-                mh[wi] = mh[wi] + wv[wi];
+                mh.set(wi, mh.get(wi) + wv.get(wi));
                 wi = wi + 1;
             }
             bi = bi + 1;
@@ -531,28 +521,24 @@ module eokas.crypto.hash {
     export struct SHA256 {
         var m_tot_len: U64 = 0;
         var m_len: U32 = 0;
-        var m_block: Array<U8> = Array<U8>{ };
-        var m_h: Array<U32> = Array<U32>{ };
+        var m_block: List<U8> = List<U8> { };
+        var m_h: List<U32> = List<U32> { };
 
         func ensureBlock() -> void {
-            if (this.m_block.count() < 128) {
-                this.m_block = allocU8(128, 0);
-            }
-            if (this.m_h.count() < 8) {
-                this.m_h = Array<U32>{ 0, 0, 0, 0, 0, 0, 0, 0 };
-            }
+            this.m_block.resize(128);
+            this.m_h.resize(8);
         }
 
         func initState() -> void {
             this.ensureBlock();
-            this.m_h[0] = 0x6a09e667;
-            this.m_h[1] = 0xbb67ae85;
-            this.m_h[2] = 0x3c6ef372;
-            this.m_h[3] = 0xa54ff53a;
-            this.m_h[4] = 0x510e527f;
-            this.m_h[5] = 0x9b05688c;
-            this.m_h[6] = 0x1f83d9ab;
-            this.m_h[7] = 0x5be0cd19;
+            this.m_h.set(0, 0x6a09e667);
+            this.m_h.set(1, 0xbb67ae85);
+            this.m_h.set(2, 0x3c6ef372);
+            this.m_h.set(3, 0xa54ff53a);
+            this.m_h.set(4, 0x510e527f);
+            this.m_h.set(5, 0x9b05688c);
+            this.m_h.set(6, 0x1f83d9ab);
+            this.m_h.set(7, 0x5be0cd19);
             this.m_len = 0;
             this.m_tot_len = 0;
         }
@@ -561,9 +547,9 @@ module eokas.crypto.hash {
             this.initState();
         }
 
-        func update(val data: Array<U8>, val offset: I32, val length: I32) -> void {
+        func update(val data: List<U8>, val offset: I32, val length: I32) -> void {
             this.ensureBlock();
-            val message = data;
+            var message = data;
             var mh = this.m_h;
             var blk = this.m_block;
             val len: U32 = length.toU32();
@@ -592,7 +578,8 @@ module eokas.crypto.hash {
 
         func finish() -> String {
             this.ensureBlock();
-            var digest: Array<U8> = allocU8(SHA256_DIGEST_SIZE.toI32(), 0);
+            var digest = List<U8> { };
+            digest.resize(SHA256_DIGEST_SIZE.toI32());
             val modLen: U32 = this.m_len % 64;
             val modLimit: U32 = 55;
             val block_nb: U32 = 1 + ((modLen > modLimit) ? 1 : 0);
@@ -603,13 +590,13 @@ module eokas.crypto.hash {
             var blk = this.m_block;
             var mh = this.m_h;
             blk = fillZeroU8(blk, this.m_len.toI32(), pm_len - this.m_len.toI32());
-            blk[this.m_len.toI32()] = 0x80;
+            blk.set(this.m_len.toI32(), 0x80);
             blk = sha256Unpack32(u64HighU32(len_b), blk, pm_len - 8);
             blk = sha256Unpack32(u64LowU32(len_b), blk, pm_len - 4);
             mh = sha256TransformBlock(mh, blk, 0, block_nb.toI32());
             var i: I32 = 0;
             while (i < 8) {
-                digest = sha256Unpack32(mh[i], digest, (i.toU32() |< 2).toI32());
+                digest = sha256Unpack32(mh.get(i), digest, (i.toU32() |< 2).toI32());
                 i = i + 1;
             }
             this.m_block = blk;
@@ -618,11 +605,11 @@ module eokas.crypto.hash {
         }
 
         func compute(val input: String) -> String {
-            val bytes = hashStringToBytes(input);
-            return this.computeBytes(bytes, 0, bytes.count());
+            var bytes = hashStringToBytes(input);
+            return this.computeBytes(bytes, 0, bytes.count().toI32());
         }
 
-        func computeBytes(val data: Array<U8>, val offset: I32, val length: I32) -> String {
+        func computeBytes(val data: List<U8>, val offset: I32, val length: I32) -> String {
             this.reset();
             var off: I32 = 0;
             while (off < length) {

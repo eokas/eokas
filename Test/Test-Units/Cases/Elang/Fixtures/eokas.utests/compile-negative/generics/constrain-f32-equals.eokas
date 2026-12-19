@@ -1,0 +1,9 @@
+module demo {
+    func same<T: Equals<T>>(val a: T, val b: T) -> Bool {
+        return a.equals(b);
+    }
+    func f() -> I32 {
+        val ok: Bool = same<F32>(1.0f, 1.0f);
+        return 0;
+    }
+};

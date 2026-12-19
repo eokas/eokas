@@ -1,4 +1,6 @@
 module eokas.io.files {
+    import eokas.kernel;
+    import eokas.base.collections;
     import eokas.io.streams;
     import eokas.io.native;
 
@@ -47,8 +49,8 @@ module eokas.io.files {
         func size() -> I64 {
             return ioFileSize(this.handle);
         }
-        func read(val size: I32) -> Array<U8> {
-            var out: Array<U8> = Array<U8>{ };
+        func read(val size: I32) -> List<U8> {
+            var out = List<U8> { };
             val n = ioFileReadToBuf(this.handle, size);
             var i: I32 = 0;
             while (i < n) {
@@ -57,11 +59,12 @@ module eokas.io.files {
             }
             return out;
         }
-        func write(val data: Array<U8>) -> I32 {
-            val n = data.count();
+        func write(val data: List<U8>) -> I32 {
+            var bytes = data;
+            val n = bytes.count().toI32();
             var i: I32 = 0;
             while (i < n) {
-                ioFileBufSet(i, data[i]);
+                ioFileBufSet(i, bytes.get(i));
                 i = i + 1;
             }
             return ioFileWriteBuf(this.handle, n);
@@ -102,19 +105,20 @@ module eokas.io.files {
         return FileStream { handle = h, path = path, mode = mode, popened = false };
     }
 
-    func bytesToString(val bytes: Array<U8>) -> String {
+    func bytesToString(val bytes: List<U8>) -> String {
+        var data = bytes;
         var s = "";
         var i: I32 = 0;
-        val n = bytes.count();
+        val n = data.count().toI32();
         while (i < n) {
-            s = s.concat(bytes[i].toChar());
+            s = s.concat(data.get(i).toChar());
             i = i + 1;
         }
         return s;
     }
 
-    func stringToBytes(val s: String) -> Array<U8> {
-        var bytes: Array<U8> = Array<U8>{ };
+    func stringToBytes(val s: String) -> List<U8> {
+        var bytes = List<U8> { };
         var i: I32 = 0;
         val n = s.count();
         while (i < n) {
@@ -129,13 +133,13 @@ module eokas.io.files {
         if (!stream.open()) {
             return false;
         }
-        val bytes = stream.read(stream.size());
+        var bytes = stream.read(stream.size());
         stream.close();
         content = bytesToString(bytes);
         return true;
     }
 
-    export func fileReadData(val path: String, var data: Array<U8>, val size: I32) -> Bool {
+    export func fileReadData(val path: String, var data: List<U8>, val size: I32) -> Bool {
         var stream = FileStream { path = path, mode = "rb" };
         if (!stream.open()) {
             return false;
@@ -160,20 +164,20 @@ module eokas.io.files {
         return true;
     }
 
-    export func fileWriteData(val path: String, var data: Array<U8>, val size: I32) -> Bool {
+    export func fileWriteData(val path: String, var data: List<U8>, val size: I32) -> Bool {
         var stream = FileStream { path = path, mode = "wb" };
         if (!stream.open()) {
             return false;
         }
         var n = size;
-        val have = data.count();
+        val have = data.count().toI32();
         if (n > have) {
             n = have;
         }
-        var slice: Array<U8> = Array<U8>{ };
+        var slice = List<U8> { };
         var i: I32 = 0;
         while (i < n) {
-            slice.push(data[i]);
+            slice.push(data.get(i));
             i = i + 1;
         }
         stream.write(slice);
@@ -204,8 +208,8 @@ module eokas.io.files {
     export proc FileInfoPredicate(val info: FileInfo) -> Bool;
     export proc FileNamePredicate(val name: String) -> Bool;
 
-    export func fileListFileInfosWhere(val path: String, val pred: FileInfoPredicate) -> Array<FileInfo> {
-        var out: Array<FileInfo> = Array<FileInfo>{ };
+    export func fileListFileInfosWhere(val path: String, val pred: FileInfoPredicate) -> List<FileInfo> {
+        var out = List<FileInfo> { };
         val list = ioInfoListOpen(path);
         val n = ioInfoListCount(list);
         var i: I32 = 0;
@@ -228,12 +232,12 @@ module eokas.io.files {
         return out;
     }
 
-    export func fileListFileInfos(val path: String) -> Array<FileInfo> {
+    export func fileListFileInfos(val path: String) -> List<FileInfo> {
         return fileListFileInfosWhere(path, func(val info: FileInfo) -> Bool { return true; });
     }
 
-    func collectNames(val list: I64, val pred: FileNamePredicate) -> Array<String> {
-        var out: Array<String> = Array<String>{ };
+    func collectNames(val list: I64, val pred: FileNamePredicate) -> List<String> {
+        var out = List<String> { };
         val n = ioNameListCount(list);
         var i: I32 = 0;
         while (i < n) {
@@ -247,49 +251,47 @@ module eokas.io.files {
         return out;
     }
 
-    export func fileListFileNamesWhere(val path: String, val pred: FileNamePredicate) -> Array<String> {
+    export func fileListFileNamesWhere(val path: String, val pred: FileNamePredicate) -> List<String> {
         return collectNames(ioNameListOpen(path), pred);
     }
-    export func fileListFileNames(val path: String) -> Array<String> {
+    export func fileListFileNames(val path: String) -> List<String> {
         return fileListFileNamesWhere(path, func(val name: String) -> Bool { return true; });
     }
-    export func fileListFolderNamesWhere(val path: String, val pred: FileNamePredicate) -> Array<String> {
+    export func fileListFolderNamesWhere(val path: String, val pred: FileNamePredicate) -> List<String> {
         return collectNames(ioFolderListOpen(path), pred);
     }
-    export func fileListFolderNames(val path: String) -> Array<String> {
+    export func fileListFolderNames(val path: String) -> List<String> {
         return fileListFolderNamesWhere(path, func(val name: String) -> Bool { return true; });
     }
 
     func asciiLower(val c: Char) -> Char {
-        switch (c) {
-            case 'A': return 'a';
-            case 'B': return 'b';
-            case 'C': return 'c';
-            case 'D': return 'd';
-            case 'E': return 'e';
-            case 'F': return 'f';
-            case 'G': return 'g';
-            case 'H': return 'h';
-            case 'I': return 'i';
-            case 'J': return 'j';
-            case 'K': return 'k';
-            case 'L': return 'l';
-            case 'M': return 'm';
-            case 'N': return 'n';
-            case 'O': return 'o';
-            case 'P': return 'p';
-            case 'Q': return 'q';
-            case 'R': return 'r';
-            case 'S': return 's';
-            case 'T': return 't';
-            case 'U': return 'u';
-            case 'V': return 'v';
-            case 'W': return 'w';
-            case 'X': return 'x';
-            case 'Y': return 'y';
-            case 'Z': return 'z';
-            default: return c;
-        }
+        if (c == 'A') { return 'a'; }
+        if (c == 'B') { return 'b'; }
+        if (c == 'C') { return 'c'; }
+        if (c == 'D') { return 'd'; }
+        if (c == 'E') { return 'e'; }
+        if (c == 'F') { return 'f'; }
+        if (c == 'G') { return 'g'; }
+        if (c == 'H') { return 'h'; }
+        if (c == 'I') { return 'i'; }
+        if (c == 'J') { return 'j'; }
+        if (c == 'K') { return 'k'; }
+        if (c == 'L') { return 'l'; }
+        if (c == 'M') { return 'm'; }
+        if (c == 'N') { return 'n'; }
+        if (c == 'O') { return 'o'; }
+        if (c == 'P') { return 'p'; }
+        if (c == 'Q') { return 'q'; }
+        if (c == 'R') { return 'r'; }
+        if (c == 'S') { return 's'; }
+        if (c == 'T') { return 't'; }
+        if (c == 'U') { return 'u'; }
+        if (c == 'V') { return 'v'; }
+        if (c == 'W') { return 'w'; }
+        if (c == 'X') { return 'x'; }
+        if (c == 'Y') { return 'y'; }
+        if (c == 'Z') { return 'z'; }
+        return c;
     }
 
     func globMatchAt(val name: String, val ni: I32, val pat: String, val pi: I32) -> Bool {
@@ -322,8 +324,8 @@ module eokas.io.files {
         return false;
     }
 
-    export func fileGlob(val path: String, val pattern: String) -> Array<FileInfo> {
-        var out: Array<FileInfo> = Array<FileInfo>{ };
+    export func fileGlob(val path: String, val pattern: String) -> List<FileInfo> {
+        var out = List<FileInfo> { };
         val list = ioInfoListOpen(path);
         val n = ioInfoListCount(list);
         var i: I32 = 0;

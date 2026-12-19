@@ -14,6 +14,8 @@ namespace eokas
         String name = "";
         SemaType* type = nullptr;
         bool mutability = false;     // true for `var`, false for `val`
+        bool isParameter = false;
+        bool compileTimeConstant = false;
         bool exported = false;
         bool isBuiltin = false;      // primitive / kernel schema injected into every module
         bool nativeImport = false;   // bound from a C++ package header

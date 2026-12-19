@@ -20,6 +20,7 @@ namespace eokas
     {
         error = "";
         schemas.clear();
+        closedSchemas.clear();
         kernelModule = nullptr;
         if (kernel == nullptr)
         {
@@ -69,7 +70,7 @@ namespace eokas
 
         auto* ft = kernel->newType<SemaTypeFunc>("func");
         ft->typeParams = func->typeParams;
-        ft->typeParamConstrains.push_back(nullptr);
+        ft->typeParamConstrains.push_back({});
 
         SemaFunc::Param p;
         p.variable = false;
@@ -125,6 +126,60 @@ namespace eokas
     {
         auto iter = schemas.find(name);
         return iter != schemas.end() ? iter->second : nullptr;
+    }
+
+    SemaTypeSchema* SemaBuiltins::closedSchema(const String& name, SemaType* arg)
+    {
+        SemaTypeSchema* tpl = this->getSchema(name);
+        if (tpl == nullptr || arg == nullptr)
+            return nullptr;
+        if (tpl->typeParams.empty())
+            return tpl;
+        if (kernelModule == nullptr)
+            return nullptr;
+
+        String key = name + "<" + SemaTypeRegistry::describe(arg) + ">";
+        auto cached = closedSchemas.find(key);
+        if (cached != closedSchemas.end())
+            return cached->second;
+
+        auto subst = [arg](SemaType* t) -> SemaType*
+        {
+            if (t != nullptr && t->isGenericParam())
+                return arg;
+            return t;
+        };
+
+        auto* inst = kernelModule->newType<SemaTypeSchema>(tpl->getName());
+        inst->typeArgs.push_back(arg);
+        inst->origin = tpl;
+        inst->isKernel = true;
+        inst->node = tpl->node;
+        for (const auto& m : tpl->methods)
+        {
+            SemaTypeSchema::Method mm;
+            mm.name = m.name;
+            if (m.type != nullptr)
+            {
+                auto* ft = kernelModule->newType<SemaTypeFunc>("func");
+                ft->ret = subst(m.type->ret);
+                for (auto* p : m.type->params)
+                    ft->params.push_back(subst(p));
+                ft->paramVariable = m.type->paramVariable;
+                mm.type = ft;
+            }
+            inst->methods.push_back(mm);
+            inst->effective.push_back(mm);
+
+            SemaTypeSchema::Member sm;
+            sm.name = mm.name;
+            sm.type = mm.type;
+            sm.isFunc = true;
+            inst->members.push_back(sm);
+        }
+        inst->effectiveReady = true;
+        closedSchemas[key] = inst;
+        return inst;
     }
 
     bool SemaBuiltins::isKernelSchema(SemaTypeSchema* schema) const

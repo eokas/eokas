@@ -13,5 +13,8 @@
       "eokas.io.native": "eokas.io.native.hpp"
     }
   },
+  "dependencies": {
+    "eokas.base": { "path": "../eokas.base" }
+  },
   "target": { "kind": "static" }
 }

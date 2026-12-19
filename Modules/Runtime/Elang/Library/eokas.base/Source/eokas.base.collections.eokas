@@ -1,0 +1,574 @@
+module eokas.base.collections {
+    import eokas.kernel;
+
+    export proc ElementPredicate<T>(val item: T) -> Bool;
+
+    export struct List<T> {
+        var items: Heap<T> = make<T>(0);
+        var used: U32 = 0;
+
+        func count() -> U32 {
+            return this.used;
+        }
+
+        func capacity() -> U32 {
+            return this.items.count().toU32();
+        }
+
+        func ensure(val need: U32) -> void {
+            val cap = this.items.count().toU32();
+            if (need <= cap) {
+                return;
+            }
+            var nextCap: U32 = cap;
+            if (nextCap == 0) {
+                nextCap = 4;
+            }
+            while (nextCap < need) {
+                nextCap = nextCap * 2;
+            }
+            var next = make<T>(nextCap.toU64());
+            var i: U32 = 0;
+            while (i < this.used) {
+                next.set(i.toU64(), this.items.get(i.toU64()));
+                i = i + 1;
+            }
+            drop(this.items);
+            this.items = next;
+        }
+
+        func resize(val count: U32) -> void {
+            if (count > this.used) {
+                this.ensure(count);
+                var fresh = make<T>(1);
+                val fill = fresh.get(0);
+                drop(fresh);
+                var i: U32 = this.used;
+                while (i < count) {
+                    this.items.set(i.toU64(), fill);
+                    i = i + 1;
+                }
+            }
+            this.used = count;
+        }
+
+        func get(val index: U32) -> T {
+            if (index >= this.used) {
+                return this.items.get(this.items.count());
+            }
+            return this.items.get(index.toU64());
+        }
+
+        func set(val index: U32, val item: T) -> void {
+            if (index >= this.used) {
+                val discarded = this.items.get(this.items.count());
+                return;
+            }
+            this.items.set(index.toU64(), item);
+        }
+
+        func insert(val index: U32, val item: T) -> void {
+            if (index > this.used) {
+                val discarded = this.items.get(this.items.count());
+                return;
+            }
+            this.ensure(this.used + 1);
+            var i: U32 = this.used;
+            while (i > index) {
+                this.items.set(i.toU64(), this.items.get((i - 1).toU64()));
+                i = i - 1;
+            }
+            this.items.set(index.toU64(), item);
+            this.used = this.used + 1;
+        }
+
+        func remove(val index: U32) -> void {
+            if (index >= this.used) {
+                val discarded = this.items.get(this.items.count());
+                return;
+            }
+            var i: U32 = index;
+            while (i + 1 < this.used) {
+                this.items.set(i.toU64(), this.items.get((i + 1).toU64()));
+                i = i + 1;
+            }
+            this.used = this.used - 1;
+        }
+
+        func removeAll(val cond: ElementPredicate<T>) -> U32 {
+            var write: U32 = 0;
+            var i: U32 = 0;
+            while (i < this.used) {
+                val item = this.items.get(i.toU64());
+                if (!cond(item)) {
+                    if (write != i) {
+                        this.items.set(write.toU64(), item);
+                    }
+                    write = write + 1;
+                }
+                i = i + 1;
+            }
+            val removed = this.used - write;
+            this.used = write;
+            return removed;
+        }
+
+        func push(val item: T) -> void {
+            this.ensure(this.used + 1);
+            this.items.set(this.used.toU64(), item);
+            this.used = this.used + 1;
+        }
+
+        func pop() -> T {
+            if (this.used == 0) {
+                return this.items.get(this.items.count());
+            }
+            this.used = this.used - 1;
+            return this.items.get(this.used.toU64());
+        }
+
+        func drop() -> void {
+            drop(this.items);
+            this.items = make<T>(0);
+            this.used = 0;
+        }
+    }
+
+    export struct MapLink {
+        var left: U32 = 0;
+        var right: U32 = 0;
+        var parent: U32 = 0;
+        var freeNext: U32 = 0;
+        var color: U8 = 1;
+    }
+
+    export struct MapTree<K: Compare<K>, V> {
+        var keys: Heap<K> = make<K>(0);
+        var vals: Heap<V> = make<V>(0);
+        var links: Heap<MapLink> = make<MapLink>(0);
+        var root: U32 = 0;
+        var used: U32 = 0;
+        var cap: U32 = 0;
+        var freeHead: U32 = 0;
+        var nextSlot: U32 = 1;
+
+        func linkAt(val node: U32) -> MapLink {
+            return this.links.get(node.toU64());
+        }
+
+        func writeLink(val node: U32, val link: MapLink) -> void {
+            this.links.at(node.toU64()).set(link);
+        }
+
+        func isRed(val node: U32) -> Bool {
+            if (node == 0) {
+                return false;
+            }
+            if (this.links.count() == 0) {
+                return false;
+            }
+            return this.linkAt(node).color == 0;
+        }
+
+        func setColor(val node: U32, val c: U8) -> void {
+            if (node == 0) {
+                return;
+            }
+            var link = this.linkAt(node);
+            link.color = c;
+            this.writeLink(node, link);
+        }
+
+        func keyAt(val node: U32) -> K {
+            return this.keys.at(node.toU64()).get();
+        }
+
+        func ensure(val need: U32) -> void {
+            if (need <= this.cap) {
+                return;
+            }
+            var nextCap: U32 = this.cap;
+            if (nextCap == 0) {
+                nextCap = 4;
+            }
+            while (nextCap < need) {
+                nextCap = nextCap * 2;
+            }
+            val slots = (nextCap + 1).toU64();
+            var nextKeys = make<K>(slots);
+            var nextVals = make<V>(slots);
+            var nextLinks = make<MapLink>(slots);
+            val oldCount = this.keys.count();
+            var i: U64 = 0;
+            while (i < oldCount) {
+                nextKeys.set(i, this.keys.get(i));
+                nextVals.set(i, this.vals.get(i));
+                nextLinks.set(i, this.links.get(i));
+                i = i + 1;
+            }
+            drop(this.keys);
+            drop(this.vals);
+            drop(this.links);
+            this.keys = nextKeys;
+            this.vals = nextVals;
+            this.links = nextLinks;
+            this.cap = nextCap;
+        }
+
+        func allocSlot() -> U32 {
+            if (this.freeHead != 0) {
+                val slot = this.freeHead;
+                this.freeHead = this.linkAt(slot).freeNext;
+                return slot;
+            }
+            val slot = this.nextSlot;
+            this.nextSlot = this.nextSlot + 1;
+            return slot;
+        }
+
+        func recycleSlot(val slot: U32) -> void {
+            this.keys.at(slot.toU64()).set(this.keys.get(0));
+            this.vals.at(slot.toU64()).set(this.vals.get(0));
+            this.writeLink(slot, MapLink { freeNext = this.freeHead });
+            this.freeHead = slot;
+        }
+
+        func find(val key: K) -> U32 {
+            var x: U32 = this.root;
+            while (x != 0) {
+                val cmp = key.compare(this.keyAt(x));
+                if (cmp == 0) {
+                    return x;
+                }
+                if (cmp < 0) {
+                    x = this.linkAt(x).left;
+                } else {
+                    x = this.linkAt(x).right;
+                }
+            }
+            return 0;
+        }
+
+        func defaultValue() -> V {
+            if (this.vals.count() == 0) {
+                var tmp = make<V>(1);
+                val d = tmp.get(0);
+                drop(tmp);
+                return d;
+            }
+            return this.vals.get(0);
+        }
+
+        func rotateLeft(val x: U32) -> void {
+            var xLink = this.linkAt(x);
+            val y = xLink.right;
+            var yLink = this.linkAt(y);
+            xLink.right = yLink.left;
+            this.writeLink(x, xLink);
+            if (yLink.left != 0) {
+                var leftLink = this.linkAt(yLink.left);
+                leftLink.parent = x;
+                this.writeLink(yLink.left, leftLink);
+            }
+            yLink.parent = xLink.parent;
+            if (xLink.parent == 0) {
+                this.root = y;
+            } else {
+                var pLink = this.linkAt(xLink.parent);
+                if (x == pLink.left) {
+                    pLink.left = y;
+                } else {
+                    pLink.right = y;
+                }
+                this.writeLink(xLink.parent, pLink);
+            }
+            yLink.left = x;
+            this.writeLink(y, yLink);
+            xLink = this.linkAt(x);
+            xLink.parent = y;
+            this.writeLink(x, xLink);
+        }
+
+        func rotateRight(val x: U32) -> void {
+            var xLink = this.linkAt(x);
+            val y = xLink.left;
+            var yLink = this.linkAt(y);
+            xLink.left = yLink.right;
+            this.writeLink(x, xLink);
+            if (yLink.right != 0) {
+                var rightLink = this.linkAt(yLink.right);
+                rightLink.parent = x;
+                this.writeLink(yLink.right, rightLink);
+            }
+            yLink.parent = xLink.parent;
+            if (xLink.parent == 0) {
+                this.root = y;
+            } else {
+                var pLink = this.linkAt(xLink.parent);
+                if (x == pLink.right) {
+                    pLink.right = y;
+                } else {
+                    pLink.left = y;
+                }
+                this.writeLink(xLink.parent, pLink);
+            }
+            yLink.right = x;
+            this.writeLink(y, yLink);
+            xLink = this.linkAt(x);
+            xLink.parent = y;
+            this.writeLink(x, xLink);
+        }
+
+        func insertFixup(val node: U32) -> void {
+            var z: U32 = node;
+            while (z != this.root && this.isRed(this.linkAt(z).parent)) {
+                val p = this.linkAt(z).parent;
+                val g = this.linkAt(p).parent;
+                if (p == this.linkAt(g).left) {
+                    val y = this.linkAt(g).right;
+                    if (this.isRed(y)) {
+                        this.setColor(p, 1);
+                        this.setColor(y, 1);
+                        this.setColor(g, 0);
+                        z = g;
+                    } else {
+                        if (z == this.linkAt(p).right) {
+                            z = p;
+                            this.rotateLeft(z);
+                        }
+                        val zp = this.linkAt(z).parent;
+                        this.setColor(zp, 1);
+                        this.setColor(this.linkAt(zp).parent, 0);
+                        this.rotateRight(this.linkAt(zp).parent);
+                    }
+                } else {
+                    val y = this.linkAt(g).left;
+                    if (this.isRed(y)) {
+                        this.setColor(p, 1);
+                        this.setColor(y, 1);
+                        this.setColor(g, 0);
+                        z = g;
+                    } else {
+                        if (z == this.linkAt(p).left) {
+                            z = p;
+                            this.rotateRight(z);
+                        }
+                        val zp = this.linkAt(z).parent;
+                        this.setColor(zp, 1);
+                        this.setColor(this.linkAt(zp).parent, 0);
+                        this.rotateLeft(this.linkAt(zp).parent);
+                    }
+                }
+            }
+            this.setColor(this.root, 1);
+        }
+
+        func set(val key: K, val value: V) -> void {
+            val found = this.find(key);
+            if (found != 0) {
+                this.vals.at(found.toU64()).set(value);
+                return;
+            }
+            this.ensure(this.used + 1);
+            val z = this.allocSlot();
+            this.keys.at(z.toU64()).set(key);
+            this.vals.at(z.toU64()).set(value);
+            var zLink = MapLink { color = 0 };
+            var y: U32 = 0;
+            var x: U32 = this.root;
+            while (x != 0) {
+                y = x;
+                if (key.compare(this.keyAt(x)) < 0) {
+                    x = this.linkAt(x).left;
+                } else {
+                    x = this.linkAt(x).right;
+                }
+            }
+            zLink.parent = y;
+            this.writeLink(z, zLink);
+            if (y == 0) {
+                this.root = z;
+            } else {
+                var yLink = this.linkAt(y);
+                if (key.compare(this.keyAt(y)) < 0) {
+                    yLink.left = z;
+                } else {
+                    yLink.right = z;
+                }
+                this.writeLink(y, yLink);
+            }
+            this.insertFixup(z);
+            this.used = this.used + 1;
+        }
+
+        func transplant(val u: U32, val v: U32) -> void {
+            val uParent = this.linkAt(u).parent;
+            if (uParent == 0) {
+                this.root = v;
+            } else {
+                var pLink = this.linkAt(uParent);
+                if (u == pLink.left) {
+                    pLink.left = v;
+                } else {
+                    pLink.right = v;
+                }
+                this.writeLink(uParent, pLink);
+            }
+            var vLink = this.linkAt(v);
+            vLink.parent = uParent;
+            this.writeLink(v, vLink);
+        }
+
+        func minimum(val node: U32) -> U32 {
+            var x: U32 = node;
+            while (this.linkAt(x).left != 0) {
+                x = this.linkAt(x).left;
+            }
+            return x;
+        }
+
+        func deleteFixup(val node: U32) -> void {
+            var x: U32 = node;
+            while (x != this.root && !this.isRed(x)) {
+                val xp = this.linkAt(x).parent;
+                if (x == this.linkAt(xp).left) {
+                    var w: U32 = this.linkAt(xp).right;
+                    if (this.isRed(w)) {
+                        this.setColor(w, 1);
+                        this.setColor(xp, 0);
+                        this.rotateLeft(xp);
+                        w = this.linkAt(this.linkAt(x).parent).right;
+                    }
+                    if (!this.isRed(this.linkAt(w).left) && !this.isRed(this.linkAt(w).right)) {
+                        this.setColor(w, 0);
+                        x = this.linkAt(x).parent;
+                    } else {
+                        if (!this.isRed(this.linkAt(w).right)) {
+                            this.setColor(this.linkAt(w).left, 1);
+                            this.setColor(w, 0);
+                            this.rotateRight(w);
+                            w = this.linkAt(this.linkAt(x).parent).right;
+                        }
+                        val p = this.linkAt(x).parent;
+                        this.setColor(w, this.linkAt(p).color);
+                        this.setColor(p, 1);
+                        this.setColor(this.linkAt(w).right, 1);
+                        this.rotateLeft(p);
+                        x = this.root;
+                    }
+                } else {
+                    var w: U32 = this.linkAt(xp).left;
+                    if (this.isRed(w)) {
+                        this.setColor(w, 1);
+                        this.setColor(xp, 0);
+                        this.rotateRight(xp);
+                        w = this.linkAt(this.linkAt(x).parent).left;
+                    }
+                    if (!this.isRed(this.linkAt(w).right) && !this.isRed(this.linkAt(w).left)) {
+                        this.setColor(w, 0);
+                        x = this.linkAt(x).parent;
+                    } else {
+                        if (!this.isRed(this.linkAt(w).left)) {
+                            this.setColor(this.linkAt(w).right, 1);
+                            this.setColor(w, 0);
+                            this.rotateLeft(w);
+                            w = this.linkAt(this.linkAt(x).parent).left;
+                        }
+                        val p = this.linkAt(x).parent;
+                        this.setColor(w, this.linkAt(p).color);
+                        this.setColor(p, 1);
+                        this.setColor(this.linkAt(w).left, 1);
+                        this.rotateRight(p);
+                        x = this.root;
+                    }
+                }
+            }
+            this.setColor(x, 1);
+        }
+
+        func contains(val key: K) -> Bool {
+            return this.find(key) != 0;
+        }
+
+        func get(val key: K) -> V {
+            val node = this.find(key);
+            if (node == 0) {
+                return this.defaultValue();
+            }
+            return this.vals.at(node.toU64()).get();
+        }
+
+        func remove(val key: K) -> void {
+            var z: U32 = this.find(key);
+            if (z == 0) {
+                return;
+            }
+            if (this.linkAt(z).left != 0 && this.linkAt(z).right != 0) {
+                val succ = this.minimum(this.linkAt(z).right);
+                this.keys.at(z.toU64()).set(this.keyAt(succ));
+                this.vals.at(z.toU64()).set(this.vals.at(succ.toU64()).get());
+                z = succ;
+            }
+            val y = z;
+            val yBlack = !this.isRed(y);
+            var x: U32 = 0;
+            if (this.linkAt(z).left == 0) {
+                x = this.linkAt(z).right;
+            } else {
+                x = this.linkAt(z).left;
+            }
+            this.transplant(z, x);
+            if (yBlack) {
+                this.deleteFixup(x);
+            }
+            this.recycleSlot(y);
+            this.used = this.used - 1;
+        }
+
+        func drop() -> void {
+            drop(this.keys);
+            drop(this.vals);
+            drop(this.links);
+            this.keys = make<K>(0);
+            this.vals = make<V>(0);
+            this.links = make<MapLink>(0);
+            this.root = 0;
+            this.used = 0;
+            this.cap = 0;
+            this.freeHead = 0;
+            this.nextSlot = 1;
+        }
+    }
+
+    export struct Map<K: Compare<K>, V> {
+        var tree: MapTree<K, V> = MapTree<K, V> { };
+
+        func count() -> U32 {
+            return this.tree.used;
+        }
+
+        func capacity() -> U32 {
+            return this.tree.cap;
+        }
+
+        func contains(val key: K) -> Bool {
+            return this.tree.contains(key);
+        }
+
+        func get(val key: K) -> V {
+            return this.tree.get(key);
+        }
+
+        func set(val key: K, val value: V) -> void {
+            this.tree.set(key, value);
+        }
+
+        func remove(val key: K) -> void {
+            this.tree.remove(key);
+        }
+
+        func drop() -> void {
+            this.tree.drop();
+        }
+    }
+};

@@ -1,4 +1,6 @@
 module eokas.io.streams {
+    import eokas.kernel;
+    import eokas.base.collections;
     export enum SeekOrigin { Beg, Cur, End }
 
     export schema Stream {
@@ -10,16 +12,16 @@ module eokas.io.streams {
         func eos() -> Bool;
         func pos() -> I64;
         func size() -> I64;
-        func read(val size: I32) -> Array<U8>;
-        func write(val data: Array<U8>) -> I32;
+        func read(val size: I32) -> List<U8>;
+        func write(val data: List<U8>) -> I32;
         func seek(val offset: I32, val origin: SeekOrigin) -> Bool;
         func flush() -> void;
     }
 
     export func streamReadFrom(var src: Stream, var dest: Stream) -> void {
         while (!src.eos()) {
-            val chunk = src.read(1024);
-            val isize = chunk.count();
+            var chunk = src.read(1024);
+            val isize = chunk.count().toI32();
             if (isize == 0) {
                 break;
             }
@@ -61,10 +63,10 @@ module eokas.io.streams {
         func size() -> I64 {
             return this.bound.size();
         }
-        func read(val size: I32) -> Array<U8> {
+        func read(val size: I32) -> List<U8> {
             return this.bound.read(size);
         }
-        func write(val data: Array<U8>) -> I32 {
+        func write(val data: List<U8>) -> I32 {
             return this.bound.write(data);
         }
         func seek(val offset: I32, val origin: SeekOrigin) -> Bool {
@@ -96,21 +98,24 @@ module eokas.io.streams {
         func eos() -> Bool { return this.base.eos(); }
         func pos() -> I64 { return this.base.pos(); }
         func size() -> I64 { return this.base.size(); }
-        func read(val size: I32) -> Array<U8> { return this.base.read(size); }
-        func write(val data: Array<U8>) -> I32 { return this.base.write(data); }
+        func read(val size: I32) -> List<U8> { return this.base.read(size); }
+        func write(val data: List<U8>) -> I32 { return this.base.write(data); }
         func seek(val offset: I32, val origin: SeekOrigin) -> Bool { return this.base.seek(offset, origin); }
         func flush() -> void { this.base.flush(); }
         func target() -> Stream { return this.base.target(); }
         func bind(var s: Stream) -> void { this.base.bind(s); }
 
         func readU8(var value: U8) -> Bool {
-            val b = this.read(1);
+            var b = this.read(1);
             if (b.count() != 1) { return false; }
-            value = b[0];
+            value = b.get(0);
             return true;
         }
         func writeU8(val value: U8) -> Bool {
-            return this.write(Array<U8>{ value }) == 1;
+            var bytes = List<U8> { };
+            bytes.resize(1);
+            bytes.set(0, value);
+            return this.write(bytes) == 1;
         }
         func readI8(var value: I8) -> Bool {
             var u: U8 = 0;
@@ -122,16 +127,20 @@ module eokas.io.streams {
             return this.writeU8(value);
         }
         func readU16(var value: U16) -> Bool {
-            val b = this.read(2);
+            var b = this.read(2);
             if (b.count() != 2) { return false; }
-            val b0: U32 = b[0];
-            val b1: U32 = b[1];
+            val b0: U32 = b.get(0);
+            val b1: U32 = b.get(1);
             value = b0 | (b1 |< 8);
             return true;
         }
         func writeU16(val value: U16) -> Bool {
             val u: U32 = value;
-            return this.write(Array<U8>{ u, (u |> 8) }) == 2;
+            var bytes = List<U8> { };
+            bytes.resize(2);
+            bytes.set(0, u.toU8());
+            bytes.set(1, (u |> 8).toU8());
+            return this.write(bytes) == 2;
         }
         func readI16(var value: I16) -> Bool {
             var u: U16 = 0;
@@ -143,22 +152,23 @@ module eokas.io.streams {
             return this.writeU16(value);
         }
         func readU32(var value: U32) -> Bool {
-            val b = this.read(4);
+            var b = this.read(4);
             if (b.count() != 4) { return false; }
-            val b0: U32 = b[0];
-            val b1: U32 = b[1];
-            val b2: U32 = b[2];
-            val b3: U32 = b[3];
+            val b0: U32 = b.get(0);
+            val b1: U32 = b.get(1);
+            val b2: U32 = b.get(2);
+            val b3: U32 = b.get(3);
             value = b0 | (b1 |< 8) | (b2 |< 16) | (b3 |< 24);
             return true;
         }
         func writeU32(val value: U32) -> Bool {
-            return this.write(Array<U8>{
-                value,
-                value |> 8,
-                value |> 16,
-                value |> 24
-            }) == 4;
+            var bytes = List<U8> { };
+            bytes.resize(4);
+            bytes.set(0, (value & 0xff).toU8());
+            bytes.set(1, ((value |> 8) & 0xff).toU8());
+            bytes.set(2, ((value |> 16) & 0xff).toU8());
+            bytes.set(3, ((value |> 24) & 0xff).toU8());
+            return this.write(bytes) == 4;
         }
         func readI32(var value: I32) -> Bool {
             var u: U32 = 0;
@@ -170,30 +180,31 @@ module eokas.io.streams {
             return this.writeU32(value);
         }
         func readU64(var value: U64) -> Bool {
-            val b = this.read(8);
+            var b = this.read(8);
             if (b.count() != 8) { return false; }
-            val b0: U64 = b[0];
-            val b1: U64 = b[1];
-            val b2: U64 = b[2];
-            val b3: U64 = b[3];
-            val b4: U64 = b[4];
-            val b5: U64 = b[5];
-            val b6: U64 = b[6];
-            val b7: U64 = b[7];
+            val b0: U64 = b.get(0);
+            val b1: U64 = b.get(1);
+            val b2: U64 = b.get(2);
+            val b3: U64 = b.get(3);
+            val b4: U64 = b.get(4);
+            val b5: U64 = b.get(5);
+            val b6: U64 = b.get(6);
+            val b7: U64 = b.get(7);
             value = b0 | (b1 |< 8) | (b2 |< 16) | (b3 |< 24) | (b4 |< 32) | (b5 |< 40) | (b6 |< 48) | (b7 |< 56);
             return true;
         }
         func writeU64(val value: U64) -> Bool {
-            return this.write(Array<U8>{
-                value,
-                value |> 8,
-                value |> 16,
-                value |> 24,
-                value |> 32,
-                value |> 40,
-                value |> 48,
-                value |> 56
-            }) == 8;
+            var bytes = List<U8> { };
+            bytes.resize(8);
+            bytes.set(0, value.toU8());
+            bytes.set(1, (value |> 8).toU8());
+            bytes.set(2, (value |> 16).toU8());
+            bytes.set(3, (value |> 24).toU8());
+            bytes.set(4, (value |> 32).toU8());
+            bytes.set(5, (value |> 40).toU8());
+            bytes.set(6, (value |> 48).toU8());
+            bytes.set(7, (value |> 56).toU8());
+            return this.write(bytes) == 8;
         }
         func readI64(var value: I64) -> Bool {
             var u: U64 = 0;
@@ -237,11 +248,11 @@ module eokas.io.streams {
             var size: U16 = 0;
             if (!this.readU16(size)) { return false; }
             val n = size.toI32();
-            val b = this.read(n);
-            if (b.count() != n) { return false; }
+            var b = this.read(n);
+            if (b.count().toI32() != n) { return false; }
             var i: I32 = 0;
             while (i < n) {
-                value = value.concat(b[i].toChar());
+                value = value.concat(b.get(i).toChar());
                 i = i + 1;
             }
             return true;
@@ -250,7 +261,7 @@ module eokas.io.streams {
             val n = value.count();
             if (!this.writeU16(n)) { return false; }
             var i: I32 = 0;
-            var bytes: Array<U8> = Array<U8>{ };
+            var bytes = List<U8> { };
             while (i < n) {
                 bytes.push(value.at(i).toU32());
                 i = i + 1;
@@ -274,21 +285,24 @@ module eokas.io.streams {
         func eos() -> Bool { return this.base.eos(); }
         func pos() -> I64 { return this.base.pos(); }
         func size() -> I64 { return this.base.size(); }
-        func read(val size: I32) -> Array<U8> { return this.base.read(size); }
-        func write(val data: Array<U8>) -> I32 { return this.base.write(data); }
+        func read(val size: I32) -> List<U8> { return this.base.read(size); }
+        func write(val data: List<U8>) -> I32 { return this.base.write(data); }
         func seek(val offset: I32, val origin: SeekOrigin) -> Bool { return this.base.seek(offset, origin); }
         func flush() -> void { this.base.flush(); }
         func target() -> Stream { return this.base.target(); }
         func bind(var s: Stream) -> void { this.base.bind(s); }
 
         func readChar(var value: U8) -> Bool {
-            val b = this.read(1);
+            var b = this.read(1);
             if (b.count() != 1) { return false; }
-            value = b[0];
+            value = b.get(0);
             return true;
         }
         func writeChar(val value: U8) -> Bool {
-            return this.write(Array<U8>{ value }) == 1;
+            var bytes = List<U8> { };
+            bytes.resize(1);
+            bytes.set(0, value);
+            return this.write(bytes) == 1;
         }
         func readCString(var value: String) -> Bool {
             var c: U8 = 0;
@@ -310,7 +324,7 @@ module eokas.io.streams {
         }
         func writeText(val value: String) -> Bool {
             val n = value.count();
-            var bytes: Array<U8> = Array<U8>{ };
+            var bytes = List<U8> { };
             var i: I32 = 0;
             while (i < n) {
                 bytes.push(value.at(i).toU32());

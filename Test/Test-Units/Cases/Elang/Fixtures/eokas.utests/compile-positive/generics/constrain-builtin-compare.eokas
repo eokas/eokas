@@ -1,0 +1,14 @@
+module demo {
+    func maxOf<T: Compare<T>>(val a: T, val b: T) -> T {
+        if (a.compare(b) > 0) { return a; }
+        return b;
+    }
+    func f() -> I32 {
+        val n: I32 = maxOf<I32>(1, 2);
+        val s: String = maxOf<String>("a", "b");
+        val c: Char = maxOf<Char>('A', 'B');
+        val ok: Bool = maxOf<Bool>(false, true);
+        val x: F64 = maxOf<F64>(1.0, 2.0);
+        return n;
+    }
+};

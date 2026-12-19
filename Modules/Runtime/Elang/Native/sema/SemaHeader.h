@@ -26,7 +26,6 @@ namespace eokas
         STRUCT,         // value-type aggregate
         ENUM,           // nominal enumeration
         SCHEMA,         // 契约: value type whose payload Satisfies the schema
-        ARRAY,          // built-in Array<T>
         HEAP,           // built-in Heap<T>
         REF,            // built-in Ref<T>
         GENERIC_PARAM,  // a type parameter (T) inside a generic definition
@@ -112,7 +111,6 @@ namespace eokas
     class SemaTypeEnum;
     class SemaTypeSchema;
     class SemaTypeHandle;
-    class SemaTypeArray;
     class SemaTypeHeap;
     class SemaTypeRef;
     class SemaTypeGenericParam;
