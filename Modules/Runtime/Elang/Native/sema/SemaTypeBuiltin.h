@@ -210,11 +210,11 @@ namespace eokas
         SemaType* lookupMember(const String& name, SemaTypeOpsContext& ctx) const override;
     };
 
-    class SemaTypeSlot : public SemaTypeHandle
+    class SemaTypeRef : public SemaTypeHandle
     {
     public:
-        explicit SemaTypeSlot(SemaType* element)
-            : SemaTypeHandle(SemaTypeKind::SLOT, "Slot", element)
+        explicit SemaTypeRef(SemaType* element)
+            : SemaTypeHandle(SemaTypeKind::REF, "Ref", element)
         {}
 
         bool hasDefaultValue() const override { return true; }
@@ -222,7 +222,7 @@ namespace eokas
         SemaType* lookupMember(const String& name, SemaTypeOpsContext& ctx) const override;
     };
 
-    // Creates Heap<T> / Slot<T> owned by `module`.
+    // Creates Heap<T> / Ref<T> owned by `module`.
     SemaTypeHandle* SemaNewHandle(SemaModule* module, SemaTypeKind kind, SemaType* element);
 }
 

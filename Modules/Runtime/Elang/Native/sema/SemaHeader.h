@@ -27,7 +27,7 @@ namespace eokas
         ENUM,           // nominal enumeration
         SCHEMA,         // 契约: value type whose payload Satisfies the schema
         HEAP,           // built-in Heap<T>
-        SLOT,           // built-in Slot<T>
+        REF,            // built-in Ref<T>
         GENERIC_PARAM,  // a type parameter (T) inside a generic definition
         ERROR_TYPE,     // error-recovery placeholder
     };
@@ -74,9 +74,9 @@ namespace eokas
         STD_STRING,
         CONST_STD_STRING,
         CONST_STD_STRING_REF,
-        C_PTR,          // T* mapped to Slot<T>
-        C_CONST_PTR,    // const T* mapped to Slot<T>
-        VOID_PTR,       // void* mapped to Slot<U8>
+        C_PTR,          // T* mapped to Ref<T>
+        C_CONST_PTR,    // const T* mapped to Ref<T>
+        VOID_PTR,       // void* mapped to Ref<U8>
     };
 
     enum class SemaDiagnosticLevel
@@ -112,7 +112,7 @@ namespace eokas
     class SemaTypeSchema;
     class SemaTypeHandle;
     class SemaTypeHeap;
-    class SemaTypeSlot;
+    class SemaTypeRef;
     class SemaTypeGenericParam;
     class SemaBuiltins;
     class SemaTypeRegistry;

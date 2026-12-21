@@ -56,8 +56,8 @@ EOKAS_TEST_CASE(specBuiltinArrayRemoved) {
     EOKAS_EXPECT(parseFail(
         "module demo { func f() -> I32 { var xs = [1, 2]; return 0; } };"));
     EOKAS_EXPECT(semaErrorContains(
-        "module demo { func f(val x: Ref<I32>) -> I32 { return 0; } };",
-        "unknown type 'Ref'."));
+        "module demo { func f(val x: Slot<I32>) -> I32 { return 0; } };",
+        "unknown type 'Slot'; use Ref<T>."));
     {
         WithKernel run;
         EOKAS_EXPECT(run.loadKernel());
@@ -117,16 +117,16 @@ EOKAS_TEST_CASE(specBuiltinHeap) {
     return 0;
 }
 
-// Spec: 内置槽 Slot<T> — 显式类型；无 []；不作为 if 条件。
-EOKAS_TEST_CASE(specBuiltinSlot) {
+// Spec: 内置引用 Ref<T> — 显式类型；无 []；不作为 if 条件。
+EOKAS_TEST_CASE(specBuiltinRef) {
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
-        "  func f(val x: Slot<I32>) -> I32 { return 0; }\n"
+        "  func f(val x: Ref<I32>) -> I32 { return 0; }\n"
         "};\n"));
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
         "  func f() -> I32 {\n"
-        "    var r: Slot<I32>;\n"
+        "    var r: Ref<I32>;\n"
         "    var ok: Bool = r.valid();\n"
         "    if (ok) { return 1; }\n"
         "    return 0;\n"
@@ -134,7 +134,7 @@ EOKAS_TEST_CASE(specBuiltinSlot) {
         "};\n"));
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
-        "  func f(val r: Slot<I32>) -> I32 {\n"
+        "  func f(val r: Ref<I32>) -> I32 {\n"
         "    var ok: Bool = r.valid();\n"
         "    if (ok) {\n"
         "      var x: I32 = r.get();\n"
@@ -146,7 +146,7 @@ EOKAS_TEST_CASE(specBuiltinSlot) {
         "};\n"));
     EOKAS_EXPECT(semaErrorContains(
         "module demo {\n"
-        "  func f(val r: Slot<I32>) -> I32 {\n"
+        "  func f(val r: Ref<I32>) -> I32 {\n"
         "    if (r) { return 0; }\n"
         "    return 1;\n"
         "  }\n"

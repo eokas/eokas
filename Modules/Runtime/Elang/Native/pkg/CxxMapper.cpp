@@ -495,13 +495,13 @@ namespace eokas
             }
             if (type.stars != 1)
             {
-                error = String::format("only single-level pointers are mapped to Slot<T>.");
+                error = String::format("only single-level pointers are mapped to Ref<T>.");
                 return nullptr;
             }
             if (type.base == "void")
             {
                 origin = SemaCxxOrigin::VOID_PTR;
-                return SemaNewHandle(module, SemaTypeKind::SLOT, reg.typeU8());
+                return SemaNewHandle(module, SemaTypeKind::REF, reg.typeU8());
             }
             if (mapped == nullptr)
             {
@@ -509,7 +509,7 @@ namespace eokas
                 return nullptr;
             }
             origin = type.typeConst ? SemaCxxOrigin::C_CONST_PTR : SemaCxxOrigin::C_PTR;
-            return SemaNewHandle(module, SemaTypeKind::SLOT, mapped);
+            return SemaNewHandle(module, SemaTypeKind::REF, mapped);
         }
 
         bool mapFuncDecl(

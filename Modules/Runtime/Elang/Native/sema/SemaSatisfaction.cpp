@@ -72,7 +72,7 @@ namespace eokas
                 }
 
                 case SemaTypeKind::HEAP:
-                case SemaTypeKind::SLOT:
+                case SemaTypeKind::REF:
                 {
                     auto* ha = static_cast<SemaTypeHandle*>(from);
                     auto* hb = static_cast<SemaTypeHandle*>(to);
