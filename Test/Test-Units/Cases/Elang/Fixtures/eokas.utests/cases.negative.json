@@ -118,6 +118,34 @@
       "file": "generics/f32-equals-method.eokas",
       "phase": "sema",
       "errorContains": "no member"
+    },
+    {
+      "suite": "variables",
+      "name": "reassign val binding",
+      "file": "variables/val-reassign.eokas",
+      "phase": "sema",
+      "errorContains": "immutable 'val' symbol"
+    },
+    {
+      "suite": "variables",
+      "name": "assign to val field",
+      "file": "variables/val-field-assign.eokas",
+      "phase": "sema",
+      "errorContains": "immutable 'val' field"
+    },
+    {
+      "suite": "variables",
+      "name": "field write on immutable primary",
+      "file": "variables/immutable-primary-field-assign.eokas",
+      "phase": "sema",
+      "errorContains": "immutable expression"
+    },
+    {
+      "suite": "variables",
+      "name": "var parameter needs mutable place",
+      "file": "variables/var-param-val-binding.eokas",
+      "phase": "sema",
+      "errorContains": "mutable place"
     }
   ]
 }

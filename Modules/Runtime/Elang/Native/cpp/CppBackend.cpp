@@ -665,6 +665,8 @@ namespace eokas
         for (auto& f : type->fields)
         {
             String decl;
+            if (f.isConst)
+                decl += "const ";
             decl += this->genType(f.type);
             decl += " ";
             decl += f.name;
@@ -857,6 +859,8 @@ namespace eokas
             return false;
 
         String decl;
+        if (!sym->mutability)
+            decl += "const ";
         decl += this->genType(sym->type);
         decl += " ";
         decl += sym->name;
@@ -1425,6 +1429,8 @@ namespace eokas
             {
                 auto* s = static_cast<SemaStmtSymbolDef*>(stmt);
                 String decl;
+                if (!s->mutability)
+                    decl += "const ";
                 decl += this->genType(s->type);
                 decl += " ";
                 decl += s->name;

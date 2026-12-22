@@ -117,7 +117,7 @@ module my.demo {
 
 整数：`I8` … `I64`、`U8` … `U64`；浮点：`F32`、`F64`；`Bool`、`Char`、`String`。长度与 `String` 的字节索引均为 **`U64`**：`String.count()` / `String.at(index)`、`Ref.count()` / `Ref.at(index)`、`make<T>(x)` 的 `x`。
 
-`var` 可重新赋值；`val` 初始化后不可再赋。
+`var` 可重新赋值；`val` 初始化后不可再赋（初始化式可以是运行时表达式，例如 `val x = n`）。对 `struct` 实例，`val` 字段与不可变绑定上的 `var` 字段均不可在构造后再赋值。
 
 ```eokas
 var n: I32 = 0;

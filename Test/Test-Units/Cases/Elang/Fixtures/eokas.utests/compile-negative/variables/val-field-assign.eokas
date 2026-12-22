@@ -1,0 +1,10 @@
+module demo {
+    struct Box {
+        val n: I32 = 0;
+    }
+
+    func f() -> void {
+        var b = Box { };
+        b.n = 2;
+    }
+};

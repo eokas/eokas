@@ -34,6 +34,33 @@ namespace eokas
             return false;
         }
 
+        SemaType* lookupIdentityToMethod(const SemaType* self, const String& method, SemaTypeOpsContext& ctx)
+        {
+            static const char* kPairs[][2] = {
+                {"toI8", "I8"}, {"toI16", "I16"}, {"toI32", "I32"}, {"toI64", "I64"},
+                {"toU8", "U8"}, {"toU16", "U16"}, {"toU32", "U32"}, {"toU64", "U64"},
+            };
+            for (auto& pair : kPairs)
+            {
+                if (method != pair[0] || self->getName() != pair[1])
+                    continue;
+                SemaType* target = nullptr;
+                const String& tn = pair[1];
+                if (tn == "I8") target = ctx.registry->typeI8();
+                else if (tn == "I16") target = ctx.registry->typeI16();
+                else if (tn == "I32") target = ctx.registry->typeI32();
+                else if (tn == "I64") target = ctx.registry->typeI64();
+                else if (tn == "U8") target = ctx.registry->typeU8();
+                else if (tn == "U16") target = ctx.registry->typeU16();
+                else if (tn == "U32") target = ctx.registry->typeU32();
+                else if (tn == "U64") target = ctx.registry->typeU64();
+                if (target == nullptr)
+                    return nullptr;
+                return ctx.makeFuncType(target, {});
+            }
+            return nullptr;
+        }
+
         SemaType* lookupToStar(const SemaType* self, const String& key, SemaTypeOpsContext& ctx)
         {
             static const char* kToSchema[] = {
@@ -173,6 +200,8 @@ namespace eokas
     */
     SemaType* SemaTypeInteger::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
     {
+        if (SemaType* id = lookupIdentityToMethod(this, name, ctx))
+            return id;
         if (SemaType* to = lookupToStar(this, name, ctx))
             return to;
         if (SemaType* eq = lookupKernelCompareMethod(this, name, ctx))

@@ -308,15 +308,9 @@ namespace eokas
                     SemaTypeRegistry::describe(expected).cstr());
             if (i < ft->paramVariable.size() && ft->paramVariable[i])
             {
-                bool mutableBinding = false;
-                if (out->args[i] != nullptr && out->args[i]->kind == SemaExprKind::SYMBOL_REF)
-                {
-                    auto* ref = static_cast<SemaExprSymbolRef*>(out->args[i]);
-                    mutableBinding = ref->symbol != nullptr && ref->symbol->mutability;
-                }
-                if (!mutableBinding)
+                if (!this->isMutablePlace(out->args[i]))
                     module->diagnostics().error("call",
-                        "argument %d is a 'var' parameter and must be a mutable binding.",
+                        "argument %d is a 'var' parameter and must be a mutable place.",
                         (int) i + 1);
             }
         }

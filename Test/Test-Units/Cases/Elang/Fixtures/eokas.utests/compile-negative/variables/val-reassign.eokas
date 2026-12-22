@@ -1,0 +1,6 @@
+module demo {
+    func f() -> void {
+        val x: I32 = 0;
+        x = 1;
+    }
+};

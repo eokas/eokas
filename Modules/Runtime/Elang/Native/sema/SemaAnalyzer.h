@@ -88,7 +88,6 @@ namespace eokas
         // ---- compile-time constants (see SemaConstEval.cpp) ----
         bool isConstValSymbol(SemaValueSymbol* sym) const;
         bool isConstantExpr(SemaExpr* expr, SemaScope* scope);
-        void requireConstantValFieldInit(SemaExpr* expr, SemaScope* scope, const String& fieldName);
 
         // ---- operator typing ----
         SemaType* checkBinaryOp(AstNodeExprBinary* ast, SemaExprBinary* out);
@@ -112,6 +111,8 @@ namespace eokas
         static bool isIntLiteral(SemaExpr* expr);
         static bool isFloatLiteral(SemaExpr* expr);
         static bool isPlaceExpr(SemaExpr* expr);
+        bool isMutablePlace(SemaExpr* expr) const;
+        void checkFieldWrite(SemaExpr* left, SemaScope* scope);
 
         // == / ordering: mutuallyCastable on static types, or literal adapt to peer.
         bool operandsMutuallyCastable(SemaExpr* left, SemaExpr* right);

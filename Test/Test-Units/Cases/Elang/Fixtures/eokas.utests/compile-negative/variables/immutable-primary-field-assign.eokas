@@ -1,0 +1,10 @@
+module demo {
+    struct S {
+        var n: I32 = 0;
+    }
+
+    func f() -> void {
+        val s = S { };
+        s.n = 1;
+    }
+};

@@ -615,6 +615,7 @@ namespace eokas
 
             auto* vsym = this->addValueSymbol(scope, arg->name, arg->variable, arg);
             vsym->type = p.type;
+            vsym->isParameter = true;
         }
 
         func->ret = node->funcRet != nullptr ? this->resolveType(node->funcRet, scope) : registry->typeVoid();
@@ -777,6 +778,59 @@ namespace eokas
             return isPlaceExpr(ref->obj);
         }
         return false;
+    }
+
+    static const SemaTypeStruct::Field* structFieldForKey(SemaExpr* obj, const String& key)
+    {
+        if (obj == nullptr || obj->type == nullptr || !obj->type->isStruct())
+            return nullptr;
+        return static_cast<SemaTypeStruct*>(obj->type)->getField(key);
+    }
+
+    bool SemaAnalyzer::isMutablePlace(SemaExpr* expr) const
+    {
+        if (expr == nullptr)
+            return false;
+        if (expr->kind == SemaExprKind::SYMBOL_REF)
+        {
+            auto* ref = static_cast<SemaExprSymbolRef*>(expr);
+            return ref->symbol != nullptr && ref->symbol->mutability;
+        }
+        if (expr->kind == SemaExprKind::OBJECT_REF)
+        {
+            auto* ref = static_cast<SemaExprObjectRef*>(expr);
+            if (ref->obj == nullptr || ref->obj->type == nullptr)
+                return false;
+            if (ref->obj->type->isSchema() || ref->obj->type->isEnum())
+                return false;
+            const SemaTypeStruct::Field* mid = structFieldForKey(ref->obj, ref->key);
+            if (mid == nullptr || mid->isConst)
+                return false;
+            return this->isMutablePlace(ref->obj);
+        }
+        return false;
+    }
+
+    void SemaAnalyzer::checkFieldWrite(SemaExpr* left, SemaScope* scope)
+    {
+        (void)scope;
+        if (left == nullptr || left->kind != SemaExprKind::OBJECT_REF)
+            return;
+        auto* ref = static_cast<SemaExprObjectRef*>(left);
+        const SemaTypeStruct::Field* target = structFieldForKey(ref->obj, ref->key);
+        if (target == nullptr)
+            return;
+        if (target->isConst)
+        {
+            module->diagnostics().error(ref->key,
+                "cannot assign to immutable 'val' field '%s'.", ref->key.cstr());
+            return;
+        }
+        if (!this->isMutablePlace(left))
+        {
+            module->diagnostics().error(ref->key,
+                "cannot assign to field '%s' on an immutable expression.", ref->key.cstr());
+        }
     }
 
     bool SemaAnalyzer::couldConvertTo(SemaExpr* from, SemaType* to)

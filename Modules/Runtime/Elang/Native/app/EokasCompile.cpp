@@ -19,6 +19,11 @@ namespace eokas
     {
         const char* KERNEL_MODULE_PATH = "eokas.kernel";
 
+        String canonSourcePath(const String& path)
+        {
+            return File::absolutePath(path).replace("\\", "/");
+        }
+
         bool hasHeader(const std::vector<NativeHeader>& headers, const String& modulePath)
         {
             for (const NativeHeader& header : headers)
@@ -98,10 +103,11 @@ namespace eokas
         for (size_t i = 0; i < kernelFiles.size(); i++)
         {
             const String& kf = kernelFiles[kernelFiles.size() - 1 - i];
+            const String kfCanon = canonSourcePath(kf);
             bool present = false;
             for (const String& existing : filesToParse)
             {
-                if (existing == kf)
+                if (canonSourcePath(existing) == kfCanon)
                 {
                     present = true;
                     break;
@@ -114,9 +120,10 @@ namespace eokas
         std::set<String> parsedFiles;
         for (const String& filePath : filesToParse)
         {
-            if (parsedFiles.find(filePath) != parsedFiles.end())
+            const String pathCanon = canonSourcePath(filePath);
+            if (parsedFiles.find(pathCanon) != parsedFiles.end())
                 continue;
-            parsedFiles.insert(filePath);
+            parsedFiles.insert(pathCanon);
 
             String source = PackageLayout::readSourceText(filePath);
             parsers.push_back(std::make_unique<Parser>());

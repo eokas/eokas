@@ -1,0 +1,8 @@
+module demo {
+    func f() -> I32 {
+        val lo: Char = '0';
+        var hi: Char = '9';
+        var mid: Char = '5';
+        return mid.isInRange(lo, hi) ? 1 : 0;
+    }
+};

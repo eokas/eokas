@@ -127,7 +127,13 @@ namespace eokas
 #endif
         String exeDir = File::basePath(Process::executingPath());
         if (!exeDir.isEmpty())
+        {
+            // Prefer Elang/Library (../../Library from Binary/<profile>/) over a copy beside the exe.
+            String treeLibrary =
+                File::combinePath(File::combinePath(exeDir, ".."), File::combinePath("..", "Library"));
+            candidates.push_back(File::combinePath(treeLibrary, packageName));
             candidates.push_back(File::combinePath(File::combinePath(exeDir, "Library"), packageName));
+        }
 
         for (const String& root : candidates)
         {

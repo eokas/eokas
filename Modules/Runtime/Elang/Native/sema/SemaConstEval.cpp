@@ -104,19 +104,4 @@ namespace eokas
                 return false;
         }
     }
-
-    void SemaAnalyzer::requireConstantValFieldInit(SemaExpr* expr, SemaScope* scope, const String& fieldName)
-    {
-        if (expr == nullptr)
-        {
-            module->diagnostics().error(fieldName,
-                "field '%s' is 'val' and requires a compile-time constant initializer.",
-                fieldName.cstr());
-            return;
-        }
-        if (!this->isConstantExpr(expr, scope))
-            module->diagnostics().error(fieldName,
-                "initializer for 'val' field '%s' must be a compile-time constant expression.",
-                fieldName.cstr());
-    }
 }

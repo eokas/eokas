@@ -147,6 +147,10 @@ namespace eokas
             if (ref->symbol != nullptr && !ref->symbol->mutability)
                 module->diagnostics().error(ref->name, "cannot assign to immutable 'val' symbol '%s'.", ref->name.cstr());
         }
+        else if (out->left->kind == SemaExprKind::OBJECT_REF)
+        {
+            this->checkFieldWrite(out->left, scope);
+        }
 
         if (out->left->type != nullptr && !this->couldConvertTo(out->right, out->left->type))
             module->diagnostics().error("assign",
