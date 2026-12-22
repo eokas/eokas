@@ -198,18 +198,6 @@ namespace eokas
         SemaTypeF64() : SemaTypeFloat(SemaPrimitiveKind::PRIM_F64, "F64") {}
     };
 
-    class SemaTypeHeap : public SemaTypeHandle
-    {
-    public:
-        explicit SemaTypeHeap(SemaType* element)
-            : SemaTypeHandle(SemaTypeKind::HEAP, "Heap", element)
-        {}
-
-        bool hasDefaultValue() const override { return true; }
-
-        SemaType* lookupMember(const String& name, SemaTypeOpsContext& ctx) const override;
-    };
-
     class SemaTypeRef : public SemaTypeHandle
     {
     public:
@@ -222,7 +210,7 @@ namespace eokas
         SemaType* lookupMember(const String& name, SemaTypeOpsContext& ctx) const override;
     };
 
-    // Creates Heap<T> / Ref<T> owned by `module`.
+    // Creates Ref<T> owned by `module`.
     SemaTypeHandle* SemaNewHandle(SemaModule* module, SemaTypeKind kind, SemaType* element);
 }
 

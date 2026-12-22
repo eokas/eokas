@@ -31,7 +31,7 @@ EOKAS_TEST_CASE(specBuiltinScalars) {
     return 0;
 }
 
-// Spec: Array<T> removed — only Heap<T> for sequences.
+// Spec: Array<T> removed — sequences use Ref<T> with make/drop.
 EOKAS_TEST_CASE(specBuiltinArrayRemoved) {
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
@@ -66,7 +66,7 @@ EOKAS_TEST_CASE(specBuiltinArrayRemoved) {
         AstNodeModule* ast = p.parse(
             "module app.main {\n"
             "  import eokas.kernel;\n"
-            "  func main(val args: Heap<String>) -> I32 {\n"
+            "  func main(val args: Ref<String>) -> I32 {\n"
             "    drop(args);\n"
             "    return 0;\n"
             "  }\n"
@@ -83,21 +83,13 @@ EOKAS_TEST_CASE(specBuiltinArrayRemoved) {
     return 0;
 }
 
-// Spec: 内置堆 Heap<T> — 不是 Array；无 {} 构造；无 []；默认 None；void 元素非法。
+// Spec: Heap<T> removed — Ref<T> is the builtin reference / make region.
 EOKAS_TEST_CASE(specBuiltinHeap) {
-    EOKAS_EXPECT(semaOk(
+    EOKAS_EXPECT(semaErrorContains(
         "module demo {\n"
         "  func f(val x: Heap<I32>) -> I32 { return 0; }\n"
-        "};\n"));
-    EOKAS_EXPECT(semaOk(
-        "module demo {\n"
-        "  func f() -> I32 {\n"
-        "    var h: Heap<I32>;\n"
-        "    var ok: Bool = h.valid();\n"
-        "    if (ok) { return 1; }\n"
-        "    return 0;\n"
-        "  }\n"
-        "};\n"));
+        "};\n",
+        "unknown type 'Heap'"));
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
         "  func f() -> I32 { var h = Heap<I32>{1, 2}; return 0; }\n"
@@ -108,11 +100,17 @@ EOKAS_TEST_CASE(specBuiltinHeap) {
         "};\n"));
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
-        "  func f(val h: Heap<void>) -> I32 { return 0; }\n"
-        "};\n"));
-    EOKAS_EXPECT(semaFail(
-        "module demo {\n"
         "  func f() -> I32 { return make<I64>(1).count(); }\n"
+        "};\n"));
+    EOKAS_EXPECT(WithKernel().compileDemo(
+        "module demo {\n"
+        "  import eokas.kernel;\n"
+        "  func f() -> U64 { return make<I64>(1).count(); }\n"
+        "};\n"));
+    EOKAS_EXPECT(WithKernel().compileDemo(
+        "module demo {\n"
+        "  import eokas.kernel;\n"
+        "  func f() -> I32 { return make<I64>(1).count().toI32(); }\n"
         "};\n"));
     return 0;
 }
@@ -152,6 +150,27 @@ EOKAS_TEST_CASE(specBuiltinRef) {
         "  }\n"
         "};\n",
         "condition must be of type 'Bool'"));
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    var r: Ref<I32>;\n"
+        "    var ok: Bool = r.valid();\n"
+        "    if (ok) { return 1; }\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n"));
+    EOKAS_EXPECT(semaFail(
+        "module demo {\n"
+        "  func f(val r: Ref<void>) -> I32 { return 0; }\n"
+        "};\n"));
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    val x = 0;\n"
+        "    val ref: Ref<I32> = x;\n"
+        "    return ref.get();\n"
+        "  }\n"
+        "};\n"));
     return 0;
 }
 
@@ -180,7 +199,7 @@ EOKAS_TEST_CASE(specBuiltinString) {
     Parser p;
     AstNodeModule* ast = p.parse(
         "module demo {\n"
-        "  func f(val s: String) -> I32 {\n"
+        "  func f(val s: String) -> U64 {\n"
         "    var t = s.concat(\"x\");\n"
         "    var n = t.count();\n"
         "    var z = \"a\\x00b\";\n"
@@ -210,11 +229,12 @@ EOKAS_TEST_CASE(specBuiltinString) {
     EOKAS_EXPECT(source.contains("throw std::out_of_range"));
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
-        "  func f() -> I32 {\n"
+        "  func f() -> U64 {\n"
         "    var s: String = \"abc\";\n"
         "    var c: Char = s.at(0);\n"
         "    var t = s.concat('!'.toString());\n"
-        "    return c == 'a' ? t.count() : 0;\n"
+        "    val z: U64 = 0;\n"
+        "    return c == 'a' ? t.count() : z;\n"
         "  }\n"
         "};\n"));
     EOKAS_EXPECT(semaFail(

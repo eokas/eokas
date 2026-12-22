@@ -30,7 +30,7 @@ module eokas.io.process {
 
     func processQuote(val value: String) -> String {
         var escaped = "\"";
-        var i: I32 = 0;
+        var i: U64 = 0;
         val n = value.count();
         while (i < n) {
             val c = value.at(i);
@@ -50,9 +50,9 @@ module eokas.io.process {
         }
         var cmd = processQuote(file);
         var list = args;
-        var i: I32 = 0;
-        val n = list.count().toI32();
-        while (i < n) {
+        var i: U32 = 0;
+        val n = list.count();
+        while (i.toU64() < n) {
             cmd = cmd.concat(" ").concat(processQuote(list.get(i)));
             i = i + 1;
         }

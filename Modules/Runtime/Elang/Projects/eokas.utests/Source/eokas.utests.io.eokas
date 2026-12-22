@@ -44,7 +44,7 @@ module eokas.utests.io {
 
     func readPathText(val path: String) -> String {
         var stream = fileOpen(path, "r");
-        val n = stream.size().toI32();
+        val n = stream.size();
         var bytes = stream.read(n);
         stream.close();
         val text = bytesText(bytes);
@@ -110,7 +110,7 @@ module eokas.utests.io {
             var got = bin.read(10);
             bin.close();
             expect(got.count()).toBe(4);
-            expect(got.count() > 0.toU32() && got.get(0) == 1).toBe(true);
+            expect(got.count() > 0 && got.get(0) == 1).toBe(true);
             var out = List<U8> { };
             expect(fileReadData(binPath, out, 100)).toBe(true);
             expect(fileReadData(fileCombinePath(root, "no.bin"), out, 1)).toBe(false);
@@ -249,7 +249,7 @@ module eokas.utests.io {
             expect(raw.size() > 0).toBe(true);
             var rawBytes = raw.read(raw.size());
             raw.close();
-            expect(rawBytes.count() > 0.toU32() && rawBytes.get(0) == wu8).toBe(true);
+            expect(rawBytes.count() > 0 && rawBytes.get(0) == wu8).toBe(true);
             rawBytes.drop();
 
             var reader = fileOpen(path, "rb");
@@ -318,7 +318,7 @@ module eokas.utests.io {
             expect(rebound.isOpen()).toBe(true);
             expect(rebound.size() > 0).toBe(true);
             var chunk = rebound.read(2);
-            expect(chunk.count() > 0.toU32()).toBe(true);
+            expect(chunk.count() > 0).toBe(true);
             chunk.drop();
             rebound.seek(0, SeekOrigin.Beg);
             rebound.flush();
@@ -358,7 +358,7 @@ module eokas.utests.io {
             var pipe = processOpen("echo eokas-pipe", "r");
             expect(pipe.isOpen()).toBe(true);
             var bytes = pipe.read(32);
-            expect(bytes.count() >= 0.toU32()).toBe(true);
+            expect(bytes.count() >= 0).toBe(true);
             pipe.close();
             quoted.drop();
             bytes.drop();

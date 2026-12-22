@@ -43,33 +43,33 @@ module eokas.io.files {
         func eos() -> Bool {
             return ioFileEos(this.handle) != 0;
         }
-        func pos() -> I64 {
+        func pos() -> U64 {
             return ioFilePos(this.handle);
         }
-        func size() -> I64 {
+        func size() -> U64 {
             return ioFileSize(this.handle);
         }
-        func read(val size: I32) -> List<U8> {
+        func read(val size: U64) -> List<U8> {
             var out = List<U8> { };
             val n = ioFileReadToBuf(this.handle, size);
             var i: I32 = 0;
-            while (i < n) {
+            while (i.toU64() < n) {
                 out.push(ioFileBufAt(i));
                 i = i + 1;
             }
             return out;
         }
-        func write(val data: List<U8>) -> I32 {
+        func write(val data: List<U8>) -> U64 {
             var bytes = data;
-            val n = bytes.count().toI32();
+            val n = bytes.count();
             var i: I32 = 0;
-            while (i < n) {
+            while (i.toU64() < n) {
                 ioFileBufSet(i, bytes.get(i));
                 i = i + 1;
             }
             return ioFileWriteBuf(this.handle, n);
         }
-        func seek(val offset: I32, val origin: SeekOrigin) -> Bool {
+        func seek(val offset: I64, val origin: SeekOrigin) -> Bool {
             var code: I32 = 1;
             switch (origin) {
                 case SeekOrigin.Beg:
@@ -108,9 +108,9 @@ module eokas.io.files {
     func bytesToString(val bytes: List<U8>) -> String {
         var data = bytes;
         var s = "";
-        var i: I32 = 0;
-        val n = data.count().toI32();
-        while (i < n) {
+        var i: U32 = 0;
+        val n = data.count();
+        while (i.toU64() < n) {
             s = s.concat(data.get(i).toChar());
             i = i + 1;
         }
@@ -119,7 +119,7 @@ module eokas.io.files {
 
     func stringToBytes(val s: String) -> List<U8> {
         var bytes = List<U8> { };
-        var i: I32 = 0;
+        var i: U64 = 0;
         val n = s.count();
         while (i < n) {
             bytes.push(s.at(i).toU32());
@@ -140,13 +140,13 @@ module eokas.io.files {
         return true;
     }
 
-    export func fileReadData(val path: String, var data: List<U8>, val size: I32) -> Bool {
+    export func fileReadData(val path: String, var data: List<U8>, val size: U64) -> Bool {
         var stream = FileStream { path = path, mode = "rb" };
         if (!stream.open()) {
             return false;
         }
         var n = size;
-        val sz = stream.size().toI32();
+        val sz = stream.size();
         if (n > sz) {
             n = sz;
         }
@@ -168,19 +168,19 @@ module eokas.io.files {
         return true;
     }
 
-    export func fileWriteData(val path: String, var data: List<U8>, val size: I32) -> Bool {
+    export func fileWriteData(val path: String, var data: List<U8>, val size: U64) -> Bool {
         var stream = FileStream { path = path, mode = "wb" };
         if (!stream.open()) {
             return false;
         }
         var n = size;
-        val have = data.count().toI32();
+        val have = data.count();
         if (n > have) {
             n = have;
         }
         var slice = List<U8> { };
-        var i: I32 = 0;
-        while (i < n) {
+        var i: U32 = 0;
+        while (i.toU64() < n) {
             slice.push(data.get(i));
             i = i + 1;
         }
@@ -218,7 +218,7 @@ module eokas.io.files {
         val list = ioInfoListOpen(path);
         val n = ioInfoListCount(list);
         var i: I32 = 0;
-        while (i < n) {
+        while (i.toU64() < n) {
             var info = FileInfo {
                 name = ioInfoListName(list, i),
                 size = ioInfoListSize(list, i),
@@ -245,7 +245,7 @@ module eokas.io.files {
         var out = List<String> { };
         val n = ioNameListCount(list);
         var i: I32 = 0;
-        while (i < n) {
+        while (i.toU64() < n) {
             val name = ioNameListAt(list, i);
             if (pred(name)) {
                 out.push(name);
@@ -299,7 +299,7 @@ module eokas.io.files {
         return c;
     }
 
-    func globMatchAt(val name: String, val ni: I32, val pat: String, val pi: I32) -> Bool {
+    func globMatchAt(val name: String, val ni: U64, val pat: String, val pi: U64) -> Bool {
         val nn = name.count();
         val pn = pat.count();
         if (pi >= pn) {
@@ -334,7 +334,7 @@ module eokas.io.files {
         val list = ioInfoListOpen(path);
         val n = ioInfoListCount(list);
         var i: I32 = 0;
-        while (i < n) {
+        while (i.toU64() < n) {
             var info = FileInfo {
                 name = ioInfoListName(list, i),
                 size = ioInfoListSize(list, i),
@@ -355,12 +355,12 @@ module eokas.io.files {
 
     func lastPathSeparator(val path: String) -> I32 {
         var last: I32 = 0 - 1;
-        var i: I32 = 0;
+        var i: U64 = 0;
         val n = path.count();
         while (i < n) {
             val c = path.at(i);
             if (c == '/' || c == '\\') {
-                last = i;
+                last = i.toI32();
             }
             i = i + 1;
         }
@@ -384,41 +384,41 @@ module eokas.io.files {
         if (index < 0) {
             return path;
         }
-        return path.slice(index + 1, path.count() - (index + 1));
+        return path.slice((index + 1).toU64(), path.count() - (index + 1).toU64());
     }
 
     export func fileNameWithoutExtension(val path: String) -> String {
         val name = fileNameOf(path);
         var dot: I32 = 0 - 1;
-        var i: I32 = 0;
+        var i: U64 = 0;
         val n = name.count();
         while (i < n) {
             if (name.at(i) == '.') {
-                dot = i;
+                dot = i.toI32();
             }
             i = i + 1;
         }
         if (dot < 0) {
             return name;
         }
-        return name.slice(0, dot);
+        return name.slice(0, dot.toU64());
     }
 
     export func fileExtension(val path: String) -> String {
         val name = fileNameOf(path);
         var dot: I32 = 0 - 1;
-        var i: I32 = 0;
+        var i: U64 = 0;
         val n = name.count();
         while (i < n) {
             if (name.at(i) == '.') {
-                dot = i;
+                dot = i.toI32();
             }
             i = i + 1;
         }
         if (dot < 0) {
             return "";
         }
-        return name.slice(dot, n - dot);
+        return name.slice(dot.toU64(), n - dot.toU64());
     }
 
     export func fileCombinePath(val path1: String, val path2: String) -> String {

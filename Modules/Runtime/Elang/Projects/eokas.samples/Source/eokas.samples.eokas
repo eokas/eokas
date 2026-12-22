@@ -8,7 +8,7 @@ module eokas.samples {
     import eokas.samples.demo_cpp;
     import eokas.samples.test;
 
-    func main(val args: Heap<String>) -> I32 {
+    func main(val args: Ref<String>) -> I32 {
         val timeCode = runTime();
         if (timeCode != 0) {
             return timeCode;
@@ -32,7 +32,7 @@ module eokas.samples {
         var argv = List<String> { };
         var i: U64 = 0;
         while (i < args.count()) {
-            argv.push(args.get(i));
+            argv.push(args.at(i).get());
             i = i + 1;
         }
         val testCode = runTest(argv);

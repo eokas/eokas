@@ -54,7 +54,11 @@ module eokas.base.color {
         return a < b ? a : b;
     }
 
-    func allocZeros(val count: I32) -> List<U8> {
+    func minU64(val a: U64, val b: U64) -> U64 {
+        return a < b ? a : b;
+    }
+
+    func allocZeros(val count: U64) -> List<U8> {
         var out = List<U8> { };
         if (count > 0) {
             out.resize(count);
@@ -157,7 +161,7 @@ module eokas.base.color {
         R32G32B32A32_SINT
     }
 
-    export func colorFormatSize(val format: ColorFormat) -> U32 {
+    export func colorFormatSize(val format: ColorFormat) -> U64 {
         switch (format) {
             case ColorFormat.Unknown:
                 return 0;
@@ -319,12 +323,12 @@ module eokas.base.color {
     export func R16G16B16A16_A(val color: U64) -> U64 { return color & 0xFFFF; }
 
     export struct ColorMap {
-        var width: U32 = 0;
-        var height: U32 = 0;
+        var width: U64 = 0;
+        var height: U64 = 0;
         var format: ColorFormat = ColorFormat.Unknown;
         var data: List<U8> = List<U8> { };
 
-        func getArea(val x: U32, val y: U32, val w: U32, val h: U32) -> ColorMap {
+        func getArea(val x: U32, val y: U32, val w: U64, val h: U64) -> ColorMap {
             val bytes = w * h * colorFormatSize(this.format);
             var out = ColorMap {
                 width = w,
@@ -334,8 +338,8 @@ module eokas.base.color {
             };
             if (x < this.width && y < this.height) {
                 val bpp = colorFormatSize(this.format);
-                val cw = minU32(this.width - x, w);
-                val ch = minU32(this.height - y, h);
+                val cw = minU64(this.width - x, w);
+                val ch = minU64(this.height - y, h);
                 val row = (cw * bpp).toI32();
                 var i: U32 = 0;
                 while (i < ch) {
@@ -358,8 +362,8 @@ module eokas.base.color {
                 return;
             }
             val bpp = colorFormatSize(this.format);
-            val cw = minU32(this.width - x, from.width);
-            val ch = minU32(this.height - y, from.height);
+            val cw = minU64(this.width - x, from.width);
+            val ch = minU64(this.height - y, from.height);
             val row = (cw * bpp).toI32();
             var i: U32 = 0;
             while (i < ch) {
@@ -382,7 +386,7 @@ module eokas.base.color {
         }
     }
 
-    export func colorMapFromFormat(val width: U32, val height: U32, val format: ColorFormat) -> ColorMap {
+    export func colorMapFromFormat(val width: U64, val height: U64, val format: ColorFormat) -> ColorMap {
         val bytes = width * height * colorFormatSize(format);
         return ColorMap {
             width = width,
@@ -392,7 +396,7 @@ module eokas.base.color {
         };
     }
 
-    export func colorMapFromData(val width: U32, val height: U32, val format: ColorFormat, val data: List<U8>) -> ColorMap {
+    export func colorMapFromData(val width: U64, val height: U64, val format: ColorFormat, val data: List<U8>) -> ColorMap {
         var src = data;
         var out = colorMapFromFormat(width, height, format);
         val n = out.data.count();

@@ -342,7 +342,7 @@ namespace eokas
         auto* out = module->newExpr<SemaExprArrayRef>();
         out->obj = this->analyzeExpr(node->obj, scope);
         out->key = this->analyzeExpr(node->key, scope);
-        module->diagnostics().error("[]", "subscript operator is not supported; use Heap.at/get for sequences.");
+        module->diagnostics().error("[]", "subscript operator is not supported; use Ref.at for sequences.");
         out->type = registry->typeError();
         (void)node;
         (void)scope;
@@ -354,7 +354,7 @@ namespace eokas
         auto* out = module->newExpr<SemaExprArrayValue>();
         if (node->type != nullptr)
             this->resolveType(node->type, scope);
-        module->diagnostics().error("array", "array value syntax is removed; use make and push with Heap<T>.");
+        module->diagnostics().error("array", "array value syntax is removed; use make with Ref<T>.");
         out->type = registry->typeError();
 
         for (auto* e : node->elements)

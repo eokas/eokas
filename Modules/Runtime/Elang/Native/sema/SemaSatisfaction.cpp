@@ -71,7 +71,6 @@ namespace eokas
                     return true;
                 }
 
-                case SemaTypeKind::HEAP:
                 case SemaTypeKind::REF:
                 {
                     auto* ha = static_cast<SemaTypeHandle*>(from);

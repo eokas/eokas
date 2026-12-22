@@ -2,12 +2,12 @@ module eokas.base.json {
     import eokas.base.native;
     import eokas.base.hom;
 
-    func findCommentEnd(val source: String, val from: I32) -> I32 {
+    func findCommentEnd(val source: String, val from: U64) -> I32 {
         val n = source.count();
         var i = from;
         while (i + 1 < n) {
             if (source.at(i) == '*' && source.at(i + 1) == '/') {
-                return i;
+                return i.toI32();
             }
             i = i + 1;
         }
@@ -16,7 +16,7 @@ module eokas.base.json {
 
     struct JsonParser {
         var source: String = "";
-        var position: I32 = 0;
+        var position: U64 = 0;
 
         func nextChar() -> Char {
             if (this.position >= this.source.count()) {
@@ -289,7 +289,7 @@ module eokas.base.json {
 
     struct JsonChecker {
         var source: String = "";
-        var position: I32 = 0;
+        var position: U64 = 0;
         var ok: Bool = true;
 
         func fail() -> void {

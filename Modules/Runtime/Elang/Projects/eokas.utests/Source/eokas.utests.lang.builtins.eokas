@@ -43,62 +43,62 @@ module eokas.utests.lang.builtins {
         });
 
         test("lang.builtins.arrayValueCountIndexReadAndWrite", func() -> void {
-            var xs: Heap<I32> = make<I32>(5);
+            var xs: Ref<I32> = make<I32>(5);
             var v1: I32 = 1;
             var v2: I32 = 2;
             var v3: I32 = 3;
             var v4: I32 = 4;
             var v5: I32 = 5;
-            xs.set(0, v1);
-            xs.set(1, v2);
-            xs.set(2, v3);
-            xs.set(3, v4);
-            xs.set(4, v5);
+            xs.at(0).set(v1);
+            xs.at(1).set(v2);
+            xs.at(2).set(v3);
+            xs.at(3).set(v4);
+            xs.at(4).set(v5);
             expect(xs.count() == 5).toBe(true);
-            expect(xs.get(0)).toBe(1);
-            xs.at(0).set(xs.get(0) + 1);
-            expect(xs.get(0)).toBe(2);
-            var empty: Heap<I32> = make<I32>(0);
+            expect(xs.at(0).get()).toBe(1);
+            xs.at(0).set(xs.at(0).get() + 1);
+            expect(xs.at(0).get()).toBe(2);
+            var empty: Ref<I32> = make<I32>(0);
             expect(empty.count() == 0).toBe(true);
-            var mixed: Heap<I32> = make<I32>(3);
+            var mixed: Ref<I32> = make<I32>(3);
             var z: I32 = 0;
             var sum: I32 = 1 + 2;
-            mixed.set(0, z);
-            mixed.set(1, sum);
-            mixed.set(2, v3);
-            expect(mixed.get(1)).toBe(3);
+            mixed.at(0).set(z);
+            mixed.at(1).set(sum);
+            mixed.at(2).set(v3);
+            expect(mixed.at(1).get()).toBe(3);
             drop(xs);
             drop(empty);
             drop(mixed);
         });
 
         test("lang.builtins.arrayPushPopInsertRemoveClear", func() -> void {
-            var xs: Heap<I32> = make<I32>(4);
+            var xs: Ref<I32> = make<I32>(4);
             var a: I32 = 1;
             var b: I32 = 2;
             var c: I32 = 3;
             var d: I32 = 6;
             var e: I32 = 9;
-            xs.set(0, a);
-            xs.set(1, b);
-            xs.set(2, c);
-            xs.set(3, d);
+            xs.at(0).set(a);
+            xs.at(1).set(b);
+            xs.at(2).set(c);
+            xs.at(3).set(d);
             expect(xs.count() == 4).toBe(true);
-            expect(xs.get(3)).toBe(6);
-            xs.set(0, e);
-            expect(xs.get(0)).toBe(9);
-            expect(xs.get(1)).toBe(2);
+            expect(xs.at(3).get()).toBe(6);
+            xs.at(0).set(e);
+            expect(xs.at(0).get()).toBe(9);
+            expect(xs.at(1).get()).toBe(2);
             expect(xs.count() == 4).toBe(true);
             drop(xs);
         });
 
         test("lang.builtins.valArrayIsReadableButHoldsItsOwnObject", func() -> void {
-            val xs: Heap<I32> = make<I32>(3);
+            val xs: Ref<I32> = make<I32>(3);
             xs.at(0).set(1);
             xs.at(1).set(2);
             xs.at(2).set(3);
             expect(xs.count()).toBe(3);
-            expect(xs.get(1)).toBe(2);
+            expect(xs.at(1).get()).toBe(2);
             drop(xs);
         });
 

@@ -64,7 +64,7 @@ EOKAS_TEST_CASE(specConvertStringForbidden) {
         "};\n"));
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
-        "  func f() -> I32 { var c: Char = 'A'; var s: String = c.toString(); return s.count(); }\n"
+        "  func f() -> U64 { var c: Char = 'A'; var s: String = c.toString(); return s.count(); }\n"
         "};\n"));
     return 0;
 }
@@ -177,7 +177,7 @@ EOKAS_TEST_CASE(specCompareMethodsAndConstrains) {
         "    if (a.compare(b) > 0) { return a; }\n"
         "    return b;\n"
         "  }\n"
-        "  func g(val h: Heap<I32>) -> Heap<I32> { return maxOf<Heap<I32>>(h, h); }\n"
+        "  func g(val h: Ref<I32>) -> Ref<I32> { return maxOf<Ref<I32>>(h, h); }\n"
         "  func f() -> I32 { return 0; }\n"
         "};\n"));
     WithKernel f32Method;

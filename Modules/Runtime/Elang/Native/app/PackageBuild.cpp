@@ -84,7 +84,7 @@ namespace eokas
             }
             if (found.empty())
             {
-                error = "package must define 'func main(val args: Heap<String>) -> I32'.";
+                error = "package must define 'func main(val args: Ref<String>) -> I32'.";
                 return false;
             }
             if (found.size() != 1)

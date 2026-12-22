@@ -9,9 +9,9 @@ module eokas.utests.serials.modifySlice {
             xs.at(1).set(2);
             xs.at(2).set(3);
             var four: I32 = 4;
-            xs.set(3, four);
+            xs.at(3).set(four);
             expect(xs.count() == 4).toBe(true);
-            expect(xs.get(3)).toBe(4);
+            expect(xs.at(3).get()).toBe(4);
             drop(xs);
         });
     }

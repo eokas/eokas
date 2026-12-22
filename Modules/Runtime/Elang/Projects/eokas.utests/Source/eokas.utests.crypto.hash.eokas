@@ -17,7 +17,7 @@ module eokas.utests.crypto.hash {
 
     func bytesFromString(val s: String) -> List<U8> {
         var bytes = List<U8> { };
-        var i: I32 = 0;
+        var i: U64 = 0;
         val n = s.count();
         bytes.resize(n);
         while (i < n) {

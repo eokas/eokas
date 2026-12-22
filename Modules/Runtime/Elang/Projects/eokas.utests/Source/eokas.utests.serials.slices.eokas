@@ -7,8 +7,8 @@ module eokas.utests.serials.slices {
             var empty = make<I32>(0);
             expect(empty.count() == 0).toBe(true);
             var words = make<String>(2);
-            words.set(0, "Go");
-            words.set(1, "Slices");
+            words.at(0).set("Go");
+            words.at(1).set("Slices");
             expect(words.count() == 2).toBe(true);
             drop(empty);
             drop(words);

@@ -21,11 +21,14 @@ namespace eokas
 
         if (name == "Array")
         {
-            module->diagnostics().error(name, "unknown type 'Array'; use Heap<T> with make/drop from eokas.kernel.");
+            module->diagnostics().error(name, "unknown type 'Array'; use Ref<T> with make/drop from eokas.kernel.");
             return registry->typeError();
         }
         if (name == "Heap")
-            return this->resolveHandleType(name, SemaTypeKind::HEAP, node, scope);
+        {
+            module->diagnostics().error(name, "unknown type 'Heap'; use Ref<T> with make/drop from eokas.kernel.");
+            return registry->typeError();
+        }
         if (name == "Slot")
         {
             module->diagnostics().error(name, "unknown type 'Slot'; use Ref<T>.");
@@ -320,7 +323,6 @@ namespace eokas
                 auto iter = binding.find(t->getName());
                 return iter != binding.end() ? iter->second : t;
             }
-            case SemaTypeKind::HEAP:
             case SemaTypeKind::REF:
             {
                 auto* h = static_cast<SemaTypeHandle*>(t);
@@ -418,7 +420,7 @@ namespace eokas
         }
         if (paramType->getKind() != argType->getKind())
             return SemaTypeRegistry::couldCastTo(argType, paramType);
-        if (paramType->isHeap() || paramType->isRef())
+        if (paramType->isRef())
         {
             auto* ph = static_cast<SemaTypeHandle*>(paramType);
             auto* ah = static_cast<SemaTypeHandle*>(argType);
@@ -759,12 +761,36 @@ namespace eokas
         return SemaSatisfaction::satisfies(from, schema);
     }
 
+    bool SemaAnalyzer::isPlaceExpr(SemaExpr* expr)
+    {
+        if (expr == nullptr)
+            return false;
+        if (expr->kind == SemaExprKind::SYMBOL_REF)
+            return true;
+        if (expr->kind == SemaExprKind::OBJECT_REF)
+        {
+            auto* ref = static_cast<SemaExprObjectRef*>(expr);
+            if (ref->obj == nullptr || ref->obj->type == nullptr)
+                return false;
+            if (ref->obj->type->isEnum() || ref->obj->type->isSchema())
+                return false;
+            return isPlaceExpr(ref->obj);
+        }
+        return false;
+    }
+
     bool SemaAnalyzer::couldConvertTo(SemaExpr* from, SemaType* to)
     {
         if (this->couldCastTo(from, to))
             return true;
         if (from == nullptr || to == nullptr || from->type == nullptr)
             return false;
+        if (to->isRef() && this->isPlaceExpr(from))
+        {
+            auto* handle = static_cast<SemaTypeHandle*>(to);
+            if (handle->element != nullptr && SemaTypeRegistry::equals(from->type, handle->element))
+                return true;
+        }
         // Stricter than To*: int literals still do not become floats,
         // float literals still do not become integers.
         if (isIntLiteral(from) && to->isFloat())

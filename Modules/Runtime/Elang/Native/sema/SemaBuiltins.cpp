@@ -66,7 +66,7 @@ namespace eokas
         SemaScope* scope = kernel->newScope(SemaScopeKind::FUNCTION, kernel->getRoot());
         func->scope = scope;
         SemaType* tParam = kernelGenericT(kernel, scope);
-        SemaType* heapT = kernel->newType<SemaTypeHeap>(tParam);
+        SemaType* refT = kernel->newType<SemaTypeRef>(tParam);
 
         auto* ft = kernel->newType<SemaTypeFunc>("func");
         ft->typeParams = func->typeParams;
@@ -76,14 +76,14 @@ namespace eokas
         p.variable = false;
         if (isMake)
         {
-            p.name = "count";
+            p.name = "x";
             p.type = registry->typeU64();
-            func->ret = heapT;
+            func->ret = refT;
         }
         else
         {
-            p.name = "heap";
-            p.type = heapT;
+            p.name = "ref";
+            p.type = refT;
             func->ret = registry->typeVoid();
         }
         func->params.push_back(p);

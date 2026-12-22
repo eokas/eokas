@@ -4,39 +4,39 @@ module eokas.base.collections {
     export proc ElementPredicate<T>(val item: T) -> Bool;
 
     export struct List<T> {
-        var items: Heap<T>;
-        var used: U32 = 0;
+        var items: Ref<T>;
+        var used: U64 = 0;
 
-        func count() -> U32 {
+        func count() -> U64 {
             return this.used;
         }
 
-        func capacity() -> U32 {
+        func capacity() -> U64 {
             if (!this.items.valid()) {
                 return 0;
             }
-            return this.items.count().toU32();
+            return this.items.count();
         }
 
-        func ensure(val need: U32) -> void {
-            var cap: U32 = 0;
+        func ensure(val need: U64) -> void {
+            var cap: U64 = 0;
             if (this.items.valid()) {
-                cap = this.items.count().toU32();
+                cap = this.items.count();
             }
             if (need <= cap) {
                 return;
             }
-            var nextCap: U32 = cap;
+            var nextCap: U64 = cap;
             if (nextCap == 0) {
                 nextCap = 4;
             }
             while (nextCap < need) {
                 nextCap = nextCap * 2;
             }
-            var next = make<T>(nextCap.toU64());
+            var next = make<T>(nextCap);
             var i: U32 = 0;
             while (i < this.used) {
-                next.set(i.toU64(), this.items.get(i.toU64()));
+                next.at(i.toU64()).set(this.items.at(i.toU64()).get());
                 i = i + 1;
             }
             if (this.items.valid()) {
@@ -45,15 +45,15 @@ module eokas.base.collections {
             this.items = next;
         }
 
-        func resize(val count: U32) -> void {
+        func resize(val count: U64) -> void {
             if (count > this.used) {
                 this.ensure(count);
                 var fresh = make<T>(1);
-                val fill = fresh.get(0);
+                val fill = fresh.get();
                 drop(fresh);
                 var i: U32 = this.used;
                 while (i < count) {
-                    this.items.set(i.toU64(), fill);
+                    this.items.at(i.toU64()).set(fill);
                     i = i + 1;
                 }
             }
@@ -62,7 +62,7 @@ module eokas.base.collections {
 
         func emptyValue() -> T {
             var tmp = make<T>(1);
-            val d = tmp.get(0);
+            val d = tmp.get();
             drop(tmp);
             return d;
         }
@@ -71,14 +71,14 @@ module eokas.base.collections {
             if (index >= this.used || !this.items.valid()) {
                 return this.emptyValue();
             }
-            return this.items.get(index.toU64());
+            return this.items.at(index.toU64()).get();
         }
 
         func set(val index: U32, val item: T) -> void {
             if (index >= this.used || !this.items.valid()) {
                 return;
             }
-            this.items.set(index.toU64(), item);
+            this.items.at(index.toU64()).set(item);
         }
 
         func insert(val index: U32, val item: T) -> void {
@@ -88,10 +88,10 @@ module eokas.base.collections {
             this.ensure(this.used + 1);
             var i: U32 = this.used;
             while (i > index) {
-                this.items.set(i.toU64(), this.items.get((i - 1).toU64()));
+                this.items.at(i.toU64()).set(this.items.at((i - 1).toU64()).get());
                 i = i - 1;
             }
-            this.items.set(index.toU64(), item);
+            this.items.at(index.toU64()).set(item);
             this.used = this.used + 1;
         }
 
@@ -101,20 +101,20 @@ module eokas.base.collections {
             }
             var i: U32 = index;
             while (i + 1 < this.used) {
-                this.items.set(i.toU64(), this.items.get((i + 1).toU64()));
+                this.items.at(i.toU64()).set(this.items.at((i + 1).toU64()).get());
                 i = i + 1;
             }
             this.used = this.used - 1;
         }
 
-        func removeAll(val cond: ElementPredicate<T>) -> U32 {
+        func removeAll(val cond: ElementPredicate<T>) -> U64 {
             var write: U32 = 0;
             var i: U32 = 0;
             while (i < this.used) {
-                val item = this.items.get(i.toU64());
+                val item = this.items.at(i.toU64()).get();
                 if (!cond(item)) {
                     if (write != i) {
-                        this.items.set(write.toU64(), item);
+                        this.items.at(write.toU64()).set(item);
                     }
                     write = write + 1;
                 }
@@ -127,7 +127,7 @@ module eokas.base.collections {
 
         func push(val item: T) -> void {
             this.ensure(this.used + 1);
-            this.items.set(this.used.toU64(), item);
+            this.items.at(this.used.toU64()).set(item);
             this.used = this.used + 1;
         }
 
@@ -136,7 +136,7 @@ module eokas.base.collections {
                 return this.emptyValue();
             }
             this.used = this.used - 1;
-            return this.items.get(this.used.toU64());
+            return this.items.at(this.used.toU64()).get();
         }
 
         func drop() -> void {
@@ -156,17 +156,17 @@ module eokas.base.collections {
     }
 
     export struct MapTree<K: Compare<K>, V> {
-        var keys: Heap<K>;
-        var vals: Heap<V>;
-        var links: Heap<MapLink>;
+        var keys: Ref<K>;
+        var vals: Ref<V>;
+        var links: Ref<MapLink>;
         var root: U32 = 0;
-        var used: U32 = 0;
-        var cap: U32 = 0;
+        var used: U64 = 0;
+        var cap: U64 = 0;
         var freeHead: U32 = 0;
         var nextSlot: U32 = 1;
 
         func linkAt(val node: U32) -> MapLink {
-            return this.links.get(node.toU64());
+            return this.links.at(node.toU64()).get();
         }
 
         func writeLink(val node: U32, val link: MapLink) -> void {
@@ -196,18 +196,18 @@ module eokas.base.collections {
             return this.keys.at(node.toU64()).get();
         }
 
-        func ensure(val need: U32) -> void {
+        func ensure(val need: U64) -> void {
             if (need <= this.cap) {
                 return;
             }
-            var nextCap: U32 = this.cap;
+            var nextCap: U64 = this.cap;
             if (nextCap == 0) {
                 nextCap = 4;
             }
             while (nextCap < need) {
                 nextCap = nextCap * 2;
             }
-            val slots = (nextCap + 1).toU64();
+            val slots = nextCap + 1;
             var nextKeys = make<K>(slots);
             var nextVals = make<V>(slots);
             var nextLinks = make<MapLink>(slots);
@@ -217,9 +217,9 @@ module eokas.base.collections {
             }
             var i: U64 = 0;
             while (i < oldCount) {
-                nextKeys.set(i, this.keys.get(i));
-                nextVals.set(i, this.vals.get(i));
-                nextLinks.set(i, this.links.get(i));
+                nextKeys.at(i).set(this.keys.at(i).get());
+                nextVals.at(i).set(this.vals.at(i).get());
+                nextLinks.at(i).set(this.links.at(i).get());
                 i = i + 1;
             }
             if (this.keys.valid()) {
@@ -249,8 +249,8 @@ module eokas.base.collections {
         }
 
         func recycleSlot(val slot: U32) -> void {
-            this.keys.at(slot.toU64()).set(this.keys.get(0));
-            this.vals.at(slot.toU64()).set(this.vals.get(0));
+            this.keys.at(slot.toU64()).set(this.keys.get());
+            this.vals.at(slot.toU64()).set(this.vals.get());
             this.writeLink(slot, MapLink { freeNext = this.freeHead });
             this.freeHead = slot;
         }
@@ -274,11 +274,11 @@ module eokas.base.collections {
         func defaultValue() -> V {
             if (!this.vals.valid() || this.vals.count() == 0) {
                 var tmp = make<V>(1);
-                val d = tmp.get(0);
+                val d = tmp.get();
                 drop(tmp);
                 return d;
             }
-            return this.vals.get(0);
+            return this.vals.get();
         }
 
         func rotateLeft(val x: U32) -> void {
@@ -568,11 +568,11 @@ module eokas.base.collections {
     export struct Map<K: Compare<K>, V> {
         var tree: MapTree<K, V> = MapTree<K, V> { };
 
-        func count() -> U32 {
+        func count() -> U64 {
             return this.tree.used;
         }
 
-        func capacity() -> U32 {
+        func capacity() -> U64 {
             return this.tree.cap;
         }
 

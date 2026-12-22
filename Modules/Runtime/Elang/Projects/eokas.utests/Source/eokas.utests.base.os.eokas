@@ -14,7 +14,7 @@ module eokas.utests.base.os {
         if (p > n) {
             return false;
         }
-        var i: I32 = 0;
+        var i: U64 = 0;
         while (i <= n - p) {
             if (s.slice(i, p) == part) {
                 return true;
@@ -40,7 +40,7 @@ module eokas.utests.base.os {
             return 1;
         }
         var count: I32 = 1;
-        var i: I32 = 0;
+        var i: U64 = 0;
         while (i <= n - d) {
             if (s.slice(i, d) == delim) {
                 count = count + 1;
@@ -64,8 +64,8 @@ module eokas.utests.base.os {
             out.set(0, s);
             return out;
         }
-        var start: I32 = 0;
-        var i: I32 = 0;
+        var start: U64 = 0;
+        var i: U64 = 0;
         var w: I32 = 0;
         while (i <= n - d) {
             if (s.slice(i, d) == delim) {
@@ -84,7 +84,7 @@ module eokas.utests.base.os {
     func asciiUpper(val c: Char) -> Char {
         val lower = "abcdefghijklmnopqrstuvwxyz";
         val upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        var i: I32 = 0;
+        var i: U64 = 0;
         while (i < 26) {
             if (lower.at(i) == c) {
                 return upper.at(i);
@@ -96,7 +96,7 @@ module eokas.utests.base.os {
 
     func strUpper(val s: String) -> String {
         var out = "";
-        var i: I32 = 0;
+        var i: U64 = 0;
         while (i < s.count()) {
             out = out.concat(asciiUpper(s.at(i)));
             i = i + 1;
@@ -185,7 +185,7 @@ module eokas.utests.base.os {
                 return false;
             }
             var n: I32 = 0;
-            var k: I32 = 0;
+            var k: U64 = 0;
             while (k < part.count()) {
                 val c = part.at(k);
                 if (c < '0' || c > '9') {
@@ -209,7 +209,7 @@ module eokas.utests.base.os {
         if (s.count() == 0 || s.count() > 45 || !strContains(s, ":")) {
             return false;
         }
-        var i: I32 = 0;
+        var i: U64 = 0;
         while (i < s.count()) {
             val c = s.at(i);
             val ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') || c == ':' || c == '.';
@@ -246,7 +246,7 @@ module eokas.utests.base.os {
             return false;
         }
         var digit = false;
-        var i: I32 = 0;
+        var i: U64 = 0;
         while (i < s.count()) {
             val c = s.at(i);
             if (c >= '0' && c <= '9') {
@@ -272,7 +272,7 @@ module eokas.utests.base.os {
 
     func osReadPathText(val path: String) -> String {
         var stream = fileOpen(path, "r");
-        val n = stream.size().toI32();
+        val n = stream.size();
         var bytes = stream.read(n);
         stream.close();
         var s = "";

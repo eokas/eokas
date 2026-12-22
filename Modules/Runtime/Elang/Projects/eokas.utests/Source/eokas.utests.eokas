@@ -60,11 +60,11 @@ module eokas.utests {
         });
     }
 
-    func main(val args: Heap<String>) -> I32 {
+    func main(val args: Ref<String>) -> I32 {
         var argv = List<String> { };
         var i: U64 = 0;
         while (i < args.count()) {
-            argv.push(args.get(i));
+            argv.push(args.at(i).get());
             i = i + 1;
         }
         val rc = runTests(argv);

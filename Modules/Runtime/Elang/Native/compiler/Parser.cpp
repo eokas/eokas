@@ -623,11 +623,11 @@ namespace eokas {
 
 			if(this->checkToken(Token::LCB, false, false)) {
 				if(typeName == "Array") {
-					this->error("Array<T> is removed; use Heap<T> with make from eokas.kernel.");
+					this->error("Array<T> is removed; use Ref<T> with make from eokas.kernel.");
 					return nullptr;
 				}
 				if(typeName == "Heap") {
-					this->error("Heap cannot be constructed with { ... }; use make from eokas.kernel.");
+					this->error("Heap is removed; use Ref<T> with make from eokas.kernel.");
 					return nullptr;
 				}
 				auto* typeNode = factory->create<AstNodeTypeRef>(p);
@@ -920,11 +920,11 @@ namespace eokas {
 		errorMsg = savedErr;
 
 		if(type->name == "Array") {
-			this->error("Array<T> is removed; use Heap<T> with make from eokas.kernel.");
+			this->error("Array<T> is removed; use Ref<T> with make from eokas.kernel.");
 			return nullptr;
 		}
 		if(type->name == "Heap") {
-			this->error("Heap cannot be constructed with { ... }; use make from eokas.kernel.");
+			this->error("Heap is removed; use Ref<T> with make from eokas.kernel.");
 			return nullptr;
 		}
 		if(isStruct || empty)

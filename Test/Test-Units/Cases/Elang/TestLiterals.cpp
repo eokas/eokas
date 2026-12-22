@@ -126,7 +126,7 @@ EOKAS_TEST_CASE(specLiteralsChar) {
         "module demo { func f() -> I32 { var c: Char = 'A'; var n: U8 = c; return 0; } };"));
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
-        "  func f() -> I32 {\n"
+        "  func f() -> U64 {\n"
         "    var a: Char = 'A';\n"
         "    var ok: Bool = a.isAscii() && a.isAlpha() && a.isUpper() && !a.isNumber();\n"
         "    ok = ok && '0'.isNumber() && 'f'.isHex() && '_'.isAlpha_();\n"
@@ -135,7 +135,8 @@ EOKAS_TEST_CASE(specLiteralsChar) {
         "    var hi: Char = '9';\n"
         "    var five: Char = '5';\n"
         "    ok = ok && five.isInRange(lo, hi);\n"
-        "    return ok ? a.toString().count() : 0;\n"
+        "    val z: U64 = 0;\n"
+        "    return ok ? a.toString().count() : z;\n"
         "  }\n"
         "};\n"));
     EOKAS_EXPECT(semaFail(

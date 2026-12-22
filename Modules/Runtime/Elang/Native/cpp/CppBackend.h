@@ -95,6 +95,7 @@ namespace eokas
     private:
         std::stringstream mOut;
         int mIndent = 0;
+        int mTempSeq = 0;
         String mError = "";
         SemaModule* mModule = nullptr;
         bool mHasEntry = false;

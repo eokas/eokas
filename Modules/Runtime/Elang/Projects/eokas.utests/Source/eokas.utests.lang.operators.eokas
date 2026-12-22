@@ -96,10 +96,10 @@ module eokas.utests.lang.operators {
             arr.at(0).set(1);
             arr.at(1).set(2);
             arr.at(2).set(3);
-            var item: I32 = arr.get(0);
+            var item: I32 = arr.at(0).get();
             arr.at(0).set(item + 1);
-            expect(arr.get(0)).toBe(2);
-            expect(arr.get((1 + 1).toU64())).toBe(3);
+            expect(arr.at(0).get()).toBe(2);
+            expect(arr.at((1 + 1).toU64()).get()).toBe(3);
             drop(arr);
         });
     }

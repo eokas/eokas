@@ -2,11 +2,13 @@ module eokas.utests.lang.heap {
     import eokas.test;
     import eokas.kernel;
 
+    struct BindCell {
+        var n: I32 = 0;
+    }
+
     export func runHeap() -> void {
-        test("lang.heap.defaultHeapAndRefAreNone", func() -> void {
-            var h: Heap<I64>;
+        test("lang.heap.defaultRefIsNone", func() -> void {
             var r: Ref<I64>;
-            expect(h.valid()).toBe(false);
             expect(r.valid()).toBe(false);
         });
 
@@ -14,23 +16,23 @@ module eokas.utests.lang.heap {
             val h = make<I64>(3);
             expect(h.valid()).toBe(true);
             expect(h.count() == 3).toBe(true);
-            expect(h.get(0) == 0).toBe(true);
-            expect(h.get(1) == 0).toBe(true);
-            expect(h.get(2) == 0).toBe(true);
+            expect(h.at(0).get() == 0).toBe(true);
+            expect(h.at(1).get() == 0).toBe(true);
+            expect(h.at(2).get() == 0).toBe(true);
             drop(h);
         });
 
         test("lang.heap.setGetAndSetViaAt", func() -> void {
             val h = make<I64>(2);
-            h.set(0, 10);
-            h.set(1, 20);
+            h.at(0).set(10);
+            h.at(1).set(20);
             expect(h.count() == 2).toBe(true);
-            expect(h.get(0) == 10).toBe(true);
-            expect(h.get(1) == 20).toBe(true);
+            expect(h.at(0).get() == 10).toBe(true);
+            expect(h.at(1).get() == 20).toBe(true);
             var r: Ref<I64> = h.at(0);
             expect(r.valid()).toBe(true);
             r.set(r.get() + 1);
-            expect(h.get(0) == 11).toBe(true);
+            expect(h.at(0).get() == 11).toBe(true);
             expect(h.count() == 2).toBe(true);
             drop(h);
         });
@@ -38,17 +40,17 @@ module eokas.utests.lang.heap {
         test("lang.heap.setKeepsExistingRef", func() -> void {
             val h = make<I64>(3);
             var r1: Ref<I64> = h.at(1);
-            h.set(1, 9);
+            h.at(1).set(9);
             expect(r1.valid()).toBe(true);
             expect(r1.get() == 9).toBe(true);
-            expect(h.get(1) == 9).toBe(true);
+            expect(h.at(1).get() == 9).toBe(true);
             expect(h.count() == 3).toBe(true);
             drop(h);
         });
 
         test("lang.heap.dropMakesRemainingRefsNone", func() -> void {
             val h = make<I64>(1);
-            var alias: Heap<I64> = h;
+            var alias: Ref<I64> = h;
             var ref: Ref<I64> = h.at(0);
             ref.set(7);
             val r: Ref<I64> = h.at(0);
@@ -68,7 +70,7 @@ module eokas.utests.lang.heap {
             var r: Ref<I64> = h.at(0);
             r.reset();
             expect(r.valid()).toBe(false);
-            expect(h.get(0) == 5).toBe(true);
+            expect(h.at(0).get() == 5).toBe(true);
             drop(h);
         });
 
@@ -80,13 +82,65 @@ module eokas.utests.lang.heap {
             expect(h.valid()).toBe(false);
         });
 
-        test("lang.heap.makeHeapElementsAreNone", func() -> void {
-            val outer = make<Heap<I64>>(2);
+        test("lang.heap.makeRefElementsAreNone", func() -> void {
+            val outer = make<Ref<I64>>(2);
             expect(outer.valid()).toBe(true);
-            expect(outer.get(0).valid()).toBe(false);
-            expect(outer.get(1).valid()).toBe(false);
+            expect(outer.at(0).get().valid()).toBe(false);
+            expect(outer.at(1).get().valid()).toBe(false);
             drop(outer);
             expect(outer.valid()).toBe(false);
+        });
+
+        test("lang.heap.bindLocalPlaceToRef", func() -> void {
+            val x = 0;
+            val ref: Ref<I32> = x;
+            expect(ref.valid()).toBe(true);
+            expect(ref.get() == 0).toBe(true);
+            expect(ref.count() == 1).toBe(true);
+            ref.set(1);
+            expect(x == 1).toBe(true);
+            expect(ref.get() == 1).toBe(true);
+        });
+
+        test("lang.heap.bindVarAndFieldPlaceToRef", func() -> void {
+            var n: I32 = 3;
+            val rn: Ref<I32> = n;
+            rn.set(4);
+            expect(n == 4).toBe(true);
+
+            var cell = BindCell { n = 5 };
+            val rf: Ref<I32> = cell.n;
+            rf.set(6);
+            expect(cell.n == 6).toBe(true);
+        });
+
+        test("lang.heap.dropKeepsAliasObservableAsNone", func() -> void {
+            val h = make<I64>(1);
+            var alias: Ref<I64> = h;
+            var elem: Ref<I64> = h.at(0);
+            drop(h);
+            expect(alias.valid()).toBe(false);
+            expect(elem.valid()).toBe(false);
+        });
+
+        test("lang.heap.dropReleasesStringElements", func() -> void {
+            val h = make<String>(2);
+            h.at(0).set("ab");
+            h.at(1).set("cd");
+            var alias: Ref<String> = h;
+            drop(h);
+            expect(alias.valid()).toBe(false);
+        });
+
+        test("lang.heap.resetDoesNotDropRegion", func() -> void {
+            val h = make<I64>(1);
+            var alias: Ref<I64> = h;
+            alias.reset();
+            expect(alias.valid()).toBe(false);
+            expect(h.valid()).toBe(true);
+            expect(h.count() == 1).toBe(true);
+            drop(h);
+            expect(h.valid()).toBe(false);
         });
     }
 };

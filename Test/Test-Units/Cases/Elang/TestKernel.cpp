@@ -11,7 +11,7 @@ EOKAS_TEST_CASE(specKernelMakeDrop) {
         "  func f() -> I32 {\n"
         "    val h = make<I64>(3);\n"
         "    val rb: Ref<I64> = h.at(1);\n"
-        "    h.set(0, 9);\n"
+        "    h.at(0).set(9);\n"
         "    val live: Bool = h.valid();\n"
         "    drop(h);\n"
         "    return 0;\n"
@@ -20,15 +20,19 @@ EOKAS_TEST_CASE(specKernelMakeDrop) {
     WithKernel run;
     EOKAS_EXPECT(run.compileDemo(demo));
     String source = run.codegen();
-    EOKAS_EXPECT(source.contains("eokas_heap<"));
     EOKAS_EXPECT(source.contains("eokas_ref<"));
-    EOKAS_EXPECT(source.contains("eokas_heap_make<"));
-    EOKAS_EXPECT(source.contains("eokas_heap_at("));
-    EOKAS_EXPECT(source.contains("eokas_heap_set("));
-    EOKAS_EXPECT(source.contains("eokas_heap_drop("));
+    EOKAS_EXPECT(source.contains("eokas_ref_make<"));
+    EOKAS_EXPECT(source.contains(".at("));
+    EOKAS_EXPECT(source.contains(".set("));
+    EOKAS_EXPECT(source.contains("eokas_ref_drop("));
     EOKAS_EXPECT(source.contains(".valid()"));
-    EOKAS_EXPECT(source.contains("!heap->alive"));
-    EOKAS_EXPECT(!source.contains("&h.ctrl->slots"));
+    EOKAS_EXPECT(source.contains("!region->alive"));
+    EOKAS_EXPECT(source.contains("delete[] data"));
+    EOKAS_EXPECT(source.contains("observers"));
+    EOKAS_EXPECT(source.contains("region->retain()"));
+    EOKAS_EXPECT(!source.contains("slots.clear()"));
+    EOKAS_EXPECT(!source.contains("std::vector<Elem> slots"));
+    EOKAS_EXPECT(!source.contains("eokas_heap<"));
     return 0;
 }
 
@@ -41,16 +45,52 @@ EOKAS_TEST_CASE(specKernelMakeRequiresTypeArg) {
     return 0;
 }
 
-EOKAS_TEST_CASE(specKernelMakeHeapElementsNone) {
+EOKAS_TEST_CASE(specKernelMakeRefElementsNone) {
     WithKernel run;
     EOKAS_EXPECT(run.compileDemo(
         "module demo {\n"
         "  import eokas.kernel;\n"
         "  func f() -> I32 {\n"
-        "    val h = make<Heap<I32>>(1);\n"
-        "    val inner: Heap<I32> = h.get(0);\n"
+        "    val h = make<Ref<I32>>(1);\n"
+        "    val inner: Ref<I32> = h.get();\n"
         "    if (inner.valid()) { drop(h); return 1; }\n"
         "    drop(h);\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n"));
+    return 0;
+}
+
+EOKAS_TEST_CASE(specKernelBindPlaceToRef) {
+    WithKernel run;
+    EOKAS_EXPECT(run.compileDemo(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    val x = 0;\n"
+        "    val ref: Ref<I32> = x;\n"
+        "    ref.set(1);\n"
+        "    if (x != 1) { return 1; }\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n"));
+    String source = run.codegen();
+    EOKAS_EXPECT(source.contains("from_place"));
+    return 0;
+}
+
+EOKAS_TEST_CASE(specKernelBindRejectsTemporaryAndWiden) {
+    EOKAS_EXPECT(WithKernel().demoHasError(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    val ref: Ref<I32> = 0;\n"
+        "    return 0;\n"
+        "  }\n"
+        "};\n"));
+    EOKAS_EXPECT(WithKernel().demoHasError(
+        "module demo {\n"
+        "  func f() -> I32 {\n"
+        "    val x: I16 = 1;\n"
+        "    val ref: Ref<I32> = x;\n"
         "    return 0;\n"
         "  }\n"
         "};\n"));

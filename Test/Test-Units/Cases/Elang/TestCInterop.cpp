@@ -147,7 +147,7 @@ EOKAS_TEST_CASE(specCInteropCallCodegen) {
     AstNodeModule* ast = p.parse(
         "module app.main {\n"
         "  import stdio;\n"
-        "  func main(val args: Heap<String>) -> I32 {\n"
+        "  func main(val args: Ref<String>) -> I32 {\n"
         "    printf(\"Hello\\n\");\n"
         "    return 0;\n"
         "  }\n"
@@ -188,7 +188,7 @@ EOKAS_TEST_CASE(specCInteropStringOrigins) {
     AstNodeModule* ast = p.parse(
         "module app.main {\n"
         "  import cxx.str;\n"
-        "  func main(val args: Heap<String>) -> I32 {\n"
+        "  func main(val args: Ref<String>) -> I32 {\n"
         "    take_cstr(\"a\");\n"
         "    take_ref(\"b\");\n"
         "    var x: String = cstr_ret();\n"
@@ -241,7 +241,7 @@ EOKAS_TEST_CASE(specCInteropCPtr) {
     AstNodeModule* ast = p.parse(
         "module app.main {\n"
         "  import c.ptr;\n"
-        "  func main(val args: Heap<String>) -> I32 {\n"
+        "  func main(val args: Ref<String>) -> I32 {\n"
         "    val r: Ref<I32> = get_i32p();\n"
         "    take_i32p(r);\n"
         "    val v: Ref<U8> = get_voidp();\n"

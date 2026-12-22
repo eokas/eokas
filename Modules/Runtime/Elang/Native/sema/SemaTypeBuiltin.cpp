@@ -159,8 +159,6 @@ namespace eokas
             return nullptr;
         switch (kind)
         {
-            case SemaTypeKind::HEAP:
-                return module->newType<SemaTypeHeap>(element);
             case SemaTypeKind::REF:
                 return module->newType<SemaTypeRef>(element);
             default:
@@ -590,13 +588,13 @@ namespace eokas
     SemaType* SemaTypeString::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
     {
         if (name == "count")
-            return ctx.makeFuncType(ctx.registry->typeI32(), {});
+            return ctx.makeFuncType(ctx.registry->typeU64(), {});
         if (name == "at")
-            return ctx.makeFuncType(ctx.registry->typeChar(), {ctx.registry->typeU32()});
+            return ctx.makeFuncType(ctx.registry->typeChar(), {ctx.registry->typeU64()});
         if (name == "concat")
             return ctx.makeFuncType(ctx.registry->typeString(), {ctx.registry->typeString()});
         if (name == "slice")
-            return ctx.makeFuncType(ctx.registry->typeString(), {ctx.registry->typeI32(), ctx.registry->typeI32()});
+            return ctx.makeFuncType(ctx.registry->typeString(), {ctx.registry->typeU64(), ctx.registry->typeU64()});
         if (name == "replace")
             return ctx.makeFuncType(ctx.registry->typeString(), {ctx.registry->typeString(), ctx.registry->typeString()});
         if (name == "startsWith")
@@ -636,29 +634,13 @@ namespace eokas
 
     /*
     ============================================================================
-    ==== Heap / Ref
+    ==== Ref
     ============================================================================
     */
-    SemaType* SemaTypeHeap::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
-    {
-        SemaType* elem = element;
-        SemaType* refT = ctx.makeHandle(SemaTypeKind::REF, elem);
-        if (name == "count")
-            return ctx.makeFuncType(ctx.registry->typeU64(), {});
-        if (name == "at")
-            return ctx.makeFuncType(refT, {ctx.registry->typeU64()});
-        if (name == "get")
-            return ctx.makeFuncType(elem, {ctx.registry->typeU64()});
-        if (name == "set")
-            return ctx.makeFuncType(ctx.registry->typeVoid(), {ctx.registry->typeU64(), elem});
-        if (name == "valid")
-            return ctx.makeFuncType(ctx.registry->typeBool(), {});
-        return nullptr;
-    }
-
     SemaType* SemaTypeRef::lookupMember(const String& name, SemaTypeOpsContext& ctx) const
     {
         SemaType* elem = element;
+        SemaType* refT = ctx.makeHandle(SemaTypeKind::REF, elem);
         if (name == "get")
             return ctx.makeFuncType(elem, {});
         if (name == "set")
@@ -667,6 +649,10 @@ namespace eokas
             return ctx.makeFuncType(ctx.registry->typeBool(), {});
         if (name == "reset")
             return ctx.makeFuncType(ctx.registry->typeVoid(), {});
+        if (name == "count")
+            return ctx.makeFuncType(ctx.registry->typeU64(), {});
+        if (name == "at")
+            return ctx.makeFuncType(refT, {ctx.registry->typeU64()});
         return nullptr;
     }
 }

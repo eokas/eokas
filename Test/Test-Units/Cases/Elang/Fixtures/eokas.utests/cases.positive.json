@@ -14,7 +14,7 @@
     },
     {
       "suite": "generics",
-      "name": "infer type argument through Heap",
+      "name": "infer type argument through Ref",
       "file": "generics/infer-heap.eokas",
       "phase": "sema"
     },

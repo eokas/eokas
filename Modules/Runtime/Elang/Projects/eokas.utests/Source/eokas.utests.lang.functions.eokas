@@ -54,6 +54,7 @@ module eokas.utests.lang.functions {
         test("lang.functions.varParamsCanBeAssignedInTheCallee", func() -> void {
             var n = 1;
             expect(bump(n)).toBe(2);
+            expect(n).toBe(2);
             expect(take(9)).toBe(9);
         });
 

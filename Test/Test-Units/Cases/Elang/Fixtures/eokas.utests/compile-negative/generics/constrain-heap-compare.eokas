@@ -6,7 +6,7 @@ module demo {
     func f() -> I32 {
         return 0;
     }
-    func g(val h: Heap<I32>) -> Heap<I32> {
-        return maxOf<Heap<I32>>(h, h);
+    func g(val h: Ref<I32>) -> Ref<I32> {
+        return maxOf<Ref<I32>>(h, h);
     }
 };

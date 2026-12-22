@@ -111,6 +111,7 @@ namespace eokas
         bool satisfiesToStar(SemaType* from, SemaType* to) const;
         static bool isIntLiteral(SemaExpr* expr);
         static bool isFloatLiteral(SemaExpr* expr);
+        static bool isPlaceExpr(SemaExpr* expr);
 
         // == / ordering: mutuallyCastable on static types, or literal adapt to peer.
         bool operandsMutuallyCastable(SemaExpr* left, SemaExpr* right);

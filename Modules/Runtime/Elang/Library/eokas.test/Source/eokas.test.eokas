@@ -43,11 +43,11 @@ module eokas.test {
             return true;
         }
         val fcount = filter.count();
-        val n = full.count() - fcount;
-        if (n < 0) {
+        if (full.count() < fcount) {
             return false;
         }
-        var i: I32 = 0;
+        val n = full.count() - fcount;
+        var i: U64 = 0;
         while (i <= n) {
             if (full.slice(i, fcount) == filter) {
                 return true;
@@ -62,11 +62,11 @@ module eokas.test {
             return false;
         }
         val scount = sub.count();
-        val n = name.count() - scount;
-        if (n < 0) {
+        if (name.count() < scount) {
             return false;
         }
-        var i: I32 = 0;
+        val n = name.count() - scount;
+        var i: U64 = 0;
         while (i <= n) {
             if (name.slice(i, scount) == sub) {
                 return true;
@@ -204,8 +204,8 @@ module eokas.test {
                 writeLine(join3("  ", name, " ... ok"));
             }
         }
-        var i: I32 = 0;
-        while (i < gMessages.count().toI32()) {
+        var i: U32 = 0;
+        while (i.toU64() < gMessages.count()) {
             writeLine(join2("    ", gMessages.get(i)));
             i = i + 1;
         }

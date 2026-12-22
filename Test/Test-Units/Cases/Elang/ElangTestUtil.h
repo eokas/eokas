@@ -13,7 +13,7 @@
 namespace eokas {
 namespace elang_test {
 
-// Minimal kernel surface used by Heap / operator-schema tests.
+// Minimal kernel surface used by Ref / operator-schema tests.
 inline const char* KERNEL_SRC =
     "module eokas.kernel {\n"
     "  export schema Add<T> { func add(val rhs: T) -> T; }\n"

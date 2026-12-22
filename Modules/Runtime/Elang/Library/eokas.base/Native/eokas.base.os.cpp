@@ -982,7 +982,7 @@ const char* osGetEndianness()
 {
     return intern(queryEndianness());
 }
-uint32_t osGetCpuCount()
+uint64_t osGetCpuCount()
 {
     return queryCpuCount();
 }
@@ -1056,10 +1056,10 @@ int64_t osCpuListOpen()
     gCpus[id] = queryCpus();
     return id;
 }
-int32_t osCpuListCount(int64_t list)
+uint64_t osCpuListCount(int64_t list)
 {
     auto it = gCpus.find(list);
-    return it == gCpus.end() ? 0 : (int32_t)it->second.size();
+    return it == gCpus.end() ? 0 : (uint64_t)it->second.size();
 }
 const char* osCpuListModel(int64_t list, int32_t i)
 {
@@ -1107,10 +1107,10 @@ int64_t osEnvListOpen()
     gEnvs[id] = queryEnvs();
     return id;
 }
-int32_t osEnvListCount(int64_t list)
+uint64_t osEnvListCount(int64_t list)
 {
     auto it = gEnvs.find(list);
-    return it == gEnvs.end() ? 0 : (int32_t)it->second.size();
+    return it == gEnvs.end() ? 0 : (uint64_t)it->second.size();
 }
 const char* osEnvListKey(int64_t list, int32_t i)
 {
@@ -1133,10 +1133,10 @@ int64_t osNicListOpen()
     gNics[id] = queryNics();
     return id;
 }
-int32_t osNicListCount(int64_t list)
+uint64_t osNicListCount(int64_t list)
 {
     auto it = gNics.find(list);
-    return it == gNics.end() ? 0 : (int32_t)it->second.size();
+    return it == gNics.end() ? 0 : (uint64_t)it->second.size();
 }
 const char* osNicListName(int64_t list, int32_t i)
 {

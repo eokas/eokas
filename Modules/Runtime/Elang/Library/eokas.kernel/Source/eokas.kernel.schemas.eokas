@@ -55,7 +55,7 @@ module eokas.kernel {
     }
 
     export schema Enumerable<T, C> {
-        func count() -> I32;
+        func count() -> U64;
     }
 
     export schema ToI8 {

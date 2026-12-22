@@ -107,7 +107,7 @@
     },
     {
       "suite": "generics",
-      "name": "Heap does not satisfy Compare",
+      "name": "Ref does not satisfy Compare",
       "file": "generics/constrain-heap-compare.eokas",
       "phase": "sema",
       "errorContains": "does not satisfy"

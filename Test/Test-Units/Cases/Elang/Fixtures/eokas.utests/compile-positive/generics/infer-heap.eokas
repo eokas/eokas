@@ -1,9 +1,9 @@
 module demo {
-    func idHeap<T>(val xs: Heap<T>) -> Heap<T> {
+    func idRef<T>(val xs: Ref<T>) -> Ref<T> {
         return xs;
     }
 
-    func use(val xs: Heap<I32>) -> Heap<I32> {
-        return idHeap(xs);
+    func use(val xs: Ref<I32>) -> Ref<I32> {
+        return idRef(xs);
     }
 };

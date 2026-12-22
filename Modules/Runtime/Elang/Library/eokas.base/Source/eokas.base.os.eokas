@@ -95,7 +95,7 @@ module eokas.base.os {
         return osGetEndianness();
     }
 
-    export func getCpuCount() -> U32 {
+    export func getCpuCount() -> U64 {
         return osGetCpuCount();
     }
 
@@ -111,7 +111,7 @@ module eokas.base.os {
             out.resize(n);
         }
         var i: I32 = 0;
-        while (i < n) {
+        while (i.toU64() < n) {
             out.set(i, CpuInfo {
                 model = osCpuListModel(list, i),
                 speed = osCpuListSpeed(list, i),
@@ -162,7 +162,7 @@ module eokas.base.os {
             out.resize(n);
         }
         var i: I32 = 0;
-        while (i < n) {
+        while (i.toU64() < n) {
             out.set(i, EnvEntry {
                 name = osEnvListKey(list, i),
                 value = osEnvListValue(list, i)
@@ -203,7 +203,7 @@ module eokas.base.os {
             out.resize(n);
         }
         var i: I32 = 0;
-        while (i < n) {
+        while (i.toU64() < n) {
             out.set(i, NetInterface {
                 name = osNicListName(list, i),
                 address = osNicListAddress(list, i),

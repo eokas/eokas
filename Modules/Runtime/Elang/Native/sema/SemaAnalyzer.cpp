@@ -285,7 +285,7 @@ namespace eokas
                 SemaMeta::Field mf;
                 mf.name = f.name;
                 mf.type = this->resolveType(f.type, module->getRoot());
-                if (mf.type != nullptr && (mf.type->isHeap() || mf.type->isRef()))
+                if (mf.type != nullptr && mf.type->isRef())
                     module->diagnostics().error(mf.name,
                         "meta field '%s' cannot have type '%s'.",
                         mf.name.cstr(), SemaTypeRegistry::describe(mf.type).cstr());
@@ -698,7 +698,7 @@ namespace eokas
             return false;
 
         const SemaFunc::Param& param = func->params[0];
-        if (param.name != "args" || param.variable || param.type == nullptr || !param.type->isHeap())
+        if (param.name != "args" || param.variable || param.type == nullptr || !param.type->isRef())
             return false;
 
         auto* handle = static_cast<SemaTypeHandle*>(param.type);
@@ -726,6 +726,6 @@ namespace eokas
         }
 
         module->diagnostics().error(func->name,
-            "entry function must be 'func main(val args: Heap<String>) -> I32'.");
+            "entry function must be 'func main(val args: Ref<String>) -> I32'.");
     }
 }

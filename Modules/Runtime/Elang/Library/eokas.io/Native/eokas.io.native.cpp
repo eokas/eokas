@@ -272,34 +272,46 @@ int32_t ioFileEos(int64_t h) {
     return feof(f) != 0 ? 1 : 0;
 }
 
-int64_t ioFilePos(int64_t h) {
+uint64_t ioFilePos(int64_t h) {
     FILE* f = asFile(h);
     if (f == nullptr)
         return 0;
-    return (int64_t)ftell(f);
+#ifdef _WIN32
+    __int64 pos = _ftelli64(f);
+#else
+    off_t pos = ftello(f);
+#endif
+    return pos < 0 ? 0 : (uint64_t)pos;
 }
 
-int64_t ioFileSize(int64_t h) {
+uint64_t ioFileSize(int64_t h) {
     FILE* f = asFile(h);
     if (f == nullptr)
         return 0;
-    long pos = ftell(f);
-    fseek(f, 0, SEEK_END);
-    long len = ftell(f);
-    fseek(f, pos, SEEK_SET);
-    return (int64_t)len;
+#ifdef _WIN32
+    __int64 pos = _ftelli64(f);
+    _fseeki64(f, 0, SEEK_END);
+    __int64 len = _ftelli64(f);
+    _fseeki64(f, pos, SEEK_SET);
+#else
+    off_t pos = ftello(f);
+    fseeko(f, 0, SEEK_END);
+    off_t len = ftello(f);
+    fseeko(f, pos, SEEK_SET);
+#endif
+    return len < 0 ? 0 : (uint64_t)len;
 }
 
-int32_t ioFileReadToBuf(int64_t h, int32_t size) {
+uint64_t ioFileReadToBuf(int64_t h, uint64_t size) {
     FILE* f = asFile(h);
-    if (f == nullptr || size <= 0) {
+    if (f == nullptr || size == 0) {
         gBuf.clear();
         return 0;
     }
     gBuf.resize((size_t)size);
     size_t n = fread(gBuf.data(), 1, (size_t)size, f);
     gBuf.resize(n);
-    return (int32_t)n;
+    return (uint64_t)n;
 }
 
 uint8_t ioFileBufAt(int32_t i) {
@@ -316,24 +328,28 @@ void ioFileBufSet(int32_t i, uint8_t b) {
     gBuf[(size_t)i] = b;
 }
 
-int32_t ioFileWriteBuf(int64_t h, int32_t count) {
+uint64_t ioFileWriteBuf(int64_t h, uint64_t count) {
     FILE* f = asFile(h);
-    if (f == nullptr || count <= 0)
+    if (f == nullptr || count == 0)
         return 0;
     size_t n = (size_t)count;
     if (n > gBuf.size())
         n = gBuf.size();
-    return (int32_t)fwrite(gBuf.data(), 1, n, f);
+    return (uint64_t)fwrite(gBuf.data(), 1, n, f);
 }
 
-int32_t ioFileSeek(int64_t h, int32_t offset, int32_t origin) {
+int32_t ioFileSeek(int64_t h, int64_t offset, int32_t origin) {
     FILE* f = asFile(h);
     if (f == nullptr)
         return 0;
     int whence = SEEK_CUR;
     if (origin == 0) whence = SEEK_SET;
     else if (origin == 2) whence = SEEK_END;
-    return fseek(f, offset, whence) == 0 ? 1 : 0;
+#ifdef _WIN32
+    return _fseeki64(f, offset, whence) == 0 ? 1 : 0;
+#else
+    return fseeko(f, (off_t)offset, whence) == 0 ? 1 : 0;
+#endif
 }
 
 void ioFileFlush(int64_t h) {
@@ -467,11 +483,11 @@ int64_t ioInfoListOpen(const char* path) {
     return id;
 }
 
-int32_t ioInfoListCount(int64_t list) {
+uint64_t ioInfoListCount(int64_t list) {
     auto it = gInfos.find(list);
     if (it == gInfos.end())
         return 0;
-    return (int32_t)it->second.size();
+    return (uint64_t)it->second.size();
 }
 
 const char* ioInfoListName(int64_t list, int32_t i) {
@@ -593,11 +609,11 @@ int64_t ioFolderListOpen(const char* path) {
     return storeNames(std::move(list));
 }
 
-int32_t ioNameListCount(int64_t list) {
+uint64_t ioNameListCount(int64_t list) {
     auto it = gNames.find(list);
     if (it == gNames.end())
         return 0;
-    return (int32_t)it->second.size();
+    return (uint64_t)it->second.size();
 }
 
 const char* ioNameListAt(int64_t list, int32_t i) {

@@ -250,8 +250,8 @@ EOKAS_TEST_CASE(specUserSchema) {
         EOKAS_EXPECT(SemaSatisfaction::satisfies(kreg.typeF32(),
             kernel.program.builtins().closedSchema("Compare", kreg.typeF32())));
 
-        SemaTypeHeap heapI32(reg.typeI32());
-        EOKAS_EXPECT(!SemaSatisfaction::satisfies(&heapI32, &indexOp));
+        SemaTypeRef refI32(reg.typeI32());
+        EOKAS_EXPECT(!SemaSatisfaction::satisfies(&refI32, &indexOp));
     }
     return 0;
 }

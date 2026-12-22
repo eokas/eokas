@@ -8,7 +8,7 @@ module eokas.utests.serials.arrays {
             xs.at(0).set(10);
             xs.at(1).set(11);
             xs.at(2).set(12);
-            expect(xs.get(0)).toBe(10);
+            expect(xs.at(0).get()).toBe(10);
             expect(xs.count() == 3).toBe(true);
             drop(xs);
         });

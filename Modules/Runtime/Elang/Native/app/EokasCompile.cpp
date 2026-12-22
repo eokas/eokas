@@ -267,7 +267,7 @@ namespace eokas
             if (!hasEntry)
             {
                 error = String::format(
-                    "entry module '%s' must define 'func main(val args: Heap<String>) -> I32'.",
+                    "entry module '%s' must define 'func main(val args: Ref<String>) -> I32'.",
                     entryName.cstr());
                 return false;
             }
