@@ -3,6 +3,7 @@
 #include "Base/Main.h"
 
 #include <cstdio>
+#include <string>
 
 namespace eokas {
 namespace unit {
@@ -16,21 +17,21 @@ public:
         return suite;
     }
 
-    void add(const String& name, CaseFunc func) {
-        cases.insert(std::make_pair(name, func));
+    void add(const char* name, CaseFunc func) {
+        cases.emplace(name, std::move(func));
     }
 
     int execAll() {
         int failed = 0;
         printf("eokas unit tests: %zu cases\n", cases.size());
         for (auto& item : cases) {
-            printf("case: %s\n", item.first.cstr());
+            printf("case: %s\n", item.first.c_str());
             int ret = item.second();
             if (ret == 0) {
-                printf("case: %s [ok]\n", item.first.cstr());
+                printf("case: %s [ok]\n", item.first.c_str());
             }
             else {
-                printf("case: %s [failed] %d\n", item.first.cstr(), ret);
+                printf("case: %s [failed] %d\n", item.first.c_str(), ret);
                 failed += 1;
             }
             fflush(stdout);
@@ -44,7 +45,7 @@ public:
             printf("unknown unit case: (empty)\n");
             return 2;
         }
-        auto iter = cases.find(String(name));
+        auto iter = cases.find(name);
         if (iter == cases.end()) {
             printf("unknown unit case: %s\n", name);
             return 2;
@@ -65,7 +66,7 @@ public:
 private:
     Suite() = default;
 
-    std::map<String, CaseFunc> cases;
+    std::map<std::string, CaseFunc> cases;
 };
 
 struct Registrar {
