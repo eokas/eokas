@@ -6,9 +6,9 @@ module eokas.utests.crypto.hash {
 
     func bytesChunk(val byteVal: U8, val count: I32) -> List<U8> {
         var block = List<U8> { };
-        var i: I32 = 0;
+        var i: U64 = 0;
         block.resize(count);
-        while (i < count) {
+        while (i < count.toU64()) {
             block.set(i, byteVal);
             i = i + 1;
         }

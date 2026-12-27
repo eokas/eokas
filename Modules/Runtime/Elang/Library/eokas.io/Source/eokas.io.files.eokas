@@ -52,9 +52,9 @@ module eokas.io.files {
         func read(val size: U64) -> List<U8> {
             var out = List<U8> { };
             val n = ioFileReadToBuf(this.handle, size);
-            var i: I32 = 0;
-            while (i.toU64() < n) {
-                out.push(ioFileBufAt(i));
+            var i: U64 = 0;
+            while (i < n) {
+                out.push(ioFileBufAt(i.toI32()));
                 i = i + 1;
             }
             return out;
@@ -62,9 +62,9 @@ module eokas.io.files {
         func write(val data: List<U8>) -> U64 {
             var bytes = data;
             val n = bytes.count();
-            var i: I32 = 0;
-            while (i.toU64() < n) {
-                ioFileBufSet(i, bytes.get(i));
+            var i: U64 = 0;
+            while (i < n) {
+                ioFileBufSet(i.toI32(), bytes.get(i));
                 i = i + 1;
             }
             return ioFileWriteBuf(this.handle, n);
@@ -108,9 +108,9 @@ module eokas.io.files {
     func bytesToString(val bytes: List<U8>) -> String {
         var data = bytes;
         var s = "";
-        var i: U32 = 0;
+        var i: U64 = 0;
         val n = data.count();
-        while (i.toU64() < n) {
+        while (i < n) {
             s = s.concat(data.get(i).toChar());
             i = i + 1;
         }
@@ -128,19 +128,19 @@ module eokas.io.files {
         return bytes;
     }
 
-    export func fileReadText(val path: String, var content: String) -> Bool {
+    export func fileReadText(val path: String, val content: Ref<String>) -> Bool {
         var stream = FileStream { path = path, mode = "r" };
         if (!stream.open()) {
             return false;
         }
         var bytes = stream.read(stream.size());
         stream.close();
-        content = bytesToString(bytes);
+        content.set(bytesToString(bytes));
         bytes.drop();
         return true;
     }
 
-    export func fileReadData(val path: String, var data: List<U8>, val size: U64) -> Bool {
+    export func fileReadData(val path: String, val data: Ref<List<U8>>, val size: U64) -> Bool {
         var stream = FileStream { path = path, mode = "rb" };
         if (!stream.open()) {
             return false;
@@ -150,13 +150,13 @@ module eokas.io.files {
         if (n > sz) {
             n = sz;
         }
-        data.drop();
-        data = stream.read(n);
+        data.get().drop();
+        data.set(stream.read(n));
         stream.close();
         return true;
     }
 
-    export func fileWriteText(val path: String, var content: String) -> Bool {
+    export func fileWriteText(val path: String, val content: String) -> Bool {
         var stream = FileStream { path = path, mode = "w" };
         if (!stream.open()) {
             return false;
@@ -168,7 +168,7 @@ module eokas.io.files {
         return true;
     }
 
-    export func fileWriteData(val path: String, var data: List<U8>, val size: U64) -> Bool {
+    export func fileWriteData(val path: String, val data: List<U8>, val size: U64) -> Bool {
         var stream = FileStream { path = path, mode = "wb" };
         if (!stream.open()) {
             return false;
@@ -179,8 +179,8 @@ module eokas.io.files {
             n = have;
         }
         var slice = List<U8> { };
-        var i: U32 = 0;
-        while (i.toU64() < n) {
+        var i: U64 = 0;
+        while (i < n) {
             slice.push(data.get(i));
             i = i + 1;
         }
@@ -217,16 +217,16 @@ module eokas.io.files {
         var out = List<FileInfo> { };
         val list = ioInfoListOpen(path);
         val n = ioInfoListCount(list);
-        var i: I32 = 0;
-        while (i.toU64() < n) {
+        var i: U64 = 0;
+        while (i < n) {
             var info = FileInfo {
-                name = ioInfoListName(list, i),
-                size = ioInfoListSize(list, i),
-                isFile = ioInfoListIsFile(list, i) != 0,
-                isHidden = ioInfoListIsHidden(list, i) != 0,
-                atime = ioInfoListAtime(list, i),
-                mtime = ioInfoListMtime(list, i),
-                ctime = ioInfoListCtime(list, i)
+                name = ioInfoListName(list, i.toI32()),
+                size = ioInfoListSize(list, i.toI32()),
+                isFile = ioInfoListIsFile(list, i.toI32()) != 0,
+                isHidden = ioInfoListIsHidden(list, i.toI32()) != 0,
+                atime = ioInfoListAtime(list, i.toI32()),
+                mtime = ioInfoListMtime(list, i.toI32()),
+                ctime = ioInfoListCtime(list, i.toI32())
             };
             if (pred(info)) {
                 out.push(info);
@@ -244,9 +244,9 @@ module eokas.io.files {
     func collectNames(val list: I64, val pred: FileNamePredicate) -> List<String> {
         var out = List<String> { };
         val n = ioNameListCount(list);
-        var i: I32 = 0;
-        while (i.toU64() < n) {
-            val name = ioNameListAt(list, i);
+        var i: U64 = 0;
+        while (i < n) {
+            val name = ioNameListAt(list, i.toI32());
             if (pred(name)) {
                 out.push(name);
             }
@@ -333,16 +333,16 @@ module eokas.io.files {
         var out = List<FileInfo> { };
         val list = ioInfoListOpen(path);
         val n = ioInfoListCount(list);
-        var i: I32 = 0;
-        while (i.toU64() < n) {
+        var i: U64 = 0;
+        while (i < n) {
             var info = FileInfo {
-                name = ioInfoListName(list, i),
-                size = ioInfoListSize(list, i),
-                isFile = ioInfoListIsFile(list, i) != 0,
-                isHidden = ioInfoListIsHidden(list, i) != 0,
-                atime = ioInfoListAtime(list, i),
-                mtime = ioInfoListMtime(list, i),
-                ctime = ioInfoListCtime(list, i)
+                name = ioInfoListName(list, i.toI32()),
+                size = ioInfoListSize(list, i.toI32()),
+                isFile = ioInfoListIsFile(list, i.toI32()) != 0,
+                isHidden = ioInfoListIsHidden(list, i.toI32()) != 0,
+                atime = ioInfoListAtime(list, i.toI32()),
+                mtime = ioInfoListMtime(list, i.toI32()),
+                ctime = ioInfoListCtime(list, i.toI32())
             };
             if (globMatchAt(info.name, 0, pattern, 0)) {
                 out.push(info);

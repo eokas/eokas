@@ -50,9 +50,9 @@ module eokas.io.process {
         }
         var cmd = processQuote(file);
         var list = args;
-        var i: U32 = 0;
         val n = list.count();
-        while (i.toU64() < n) {
+        var i: U64 = 0;
+        while (i < n) {
             cmd = cmd.concat(" ").concat(processQuote(list.get(i)));
             i = i + 1;
         }

@@ -25,8 +25,8 @@ module eokas.crypto.hash {
     func digestToHex(val digest: List<U8>, val n: U64) -> String {
         var bytes = digest;
         var out = "";
-        var i: U32 = 0;
-        while (i.toU64() < n) {
+        var i: U64 = 0;
+        while (i < n) {
             out = out.concat(hexByte(bytes.get(i)));
             i = i + 1;
         }
@@ -50,7 +50,7 @@ module eokas.crypto.hash {
         var srcBytes = src;
         var i: I32 = 0;
         while (i.toU64() < len) {
-            out.set(dstOff + i, srcBytes.get(srcOff + i));
+            out.set((dstOff + i).toU64(), srcBytes.get((srcOff + i).toU64()));
             i = i + 1;
         }
         return out;
@@ -60,7 +60,7 @@ module eokas.crypto.hash {
         var out = arr;
         var i: I32 = 0;
         while (i.toU64() < len) {
-            out.set(off + i, 0);
+            out.set((off + i).toU64(), 0);
             i = i + 1;
         }
         return out;
@@ -70,7 +70,7 @@ module eokas.crypto.hash {
         var out = arr;
         var i: I32 = 0;
         while (i.toU64() < len) {
-            out.set(off + i, 0);
+            out.set((off + i).toU64(), 0);
             i = i + 1;
         }
         return out;
@@ -123,11 +123,11 @@ module eokas.crypto.hash {
         var i: I32 = 0;
         var j: I32 = 0;
         while (j.toU64() < len) {
-            val v = words.get(inOff + i);
-            out.set(outOff + j, (v & 0xff).toU8());
-            out.set(outOff + j + 1, ((v |> 8) & 0xff).toU8());
-            out.set(outOff + j + 2, ((v |> 16) & 0xff).toU8());
-            out.set(outOff + j + 3, ((v |> 24) & 0xff).toU8());
+            val v = words.get((inOff + i).toU64());
+            out.set((outOff + j).toU64(), (v & 0xff).toU8());
+            out.set((outOff + j + 1).toU64(), ((v |> 8) & 0xff).toU8());
+            out.set((outOff + j + 2).toU64(), ((v |> 16) & 0xff).toU8());
+            out.set((outOff + j + 3).toU64(), ((v |> 24) & 0xff).toU8());
             i = i + 1;
             j = j + 4;
         }
@@ -140,11 +140,11 @@ module eokas.crypto.hash {
         var i: I32 = 0;
         var j: I32 = 0;
         while (j.toU64() < len) {
-            val a: U32 = bytes.get(inOff + j).toU32();
-            val b: U32 = bytes.get(inOff + j + 1).toU32() |< 8;
-            val c: U32 = bytes.get(inOff + j + 2).toU32() |< 16;
-            val d: U32 = bytes.get(inOff + j + 3).toU32() |< 24;
-            out.set(outOff + i, a | b | c | d);
+            val a: U32 = bytes.get((inOff + j).toU64()).toU32();
+            val b: U32 = bytes.get((inOff + j + 1).toU64()).toU32() |< 8;
+            val c: U32 = bytes.get((inOff + j + 2).toU64()).toU32() |< 16;
+            val d: U32 = bytes.get((inOff + j + 3).toU64()).toU32() |< 24;
+            out.set((outOff + i).toU64(), a | b | c | d);
             i = i + 1;
             j = j + 4;
         }
@@ -278,19 +278,19 @@ module eokas.crypto.hash {
 
     func sha256Pack32(val str: List<U8>, val off: I32) -> U32 {
         var bytes = str;
-        val b0: U32 = bytes.get(off + 0).toU32() |< 24;
-        val b1: U32 = bytes.get(off + 1).toU32() |< 16;
-        val b2: U32 = bytes.get(off + 2).toU32() |< 8;
-        val b3: U32 = bytes.get(off + 3).toU32();
+        val b0: U32 = bytes.get((off + 0).toU64()).toU32() |< 24;
+        val b1: U32 = bytes.get((off + 1).toU64()).toU32() |< 16;
+        val b2: U32 = bytes.get((off + 2).toU64()).toU32() |< 8;
+        val b3: U32 = bytes.get((off + 3).toU64()).toU32();
         return b0 | b1 | b2 | b3;
     }
 
     func sha256Unpack32(val x: U32, val str: List<U8>, val off: I32) -> List<U8> {
         var out = str;
-        out.set(off + 3, (x & 0xff).toU8());
-        out.set(off + 2, ((x |> 8) & 0xff).toU8());
-        out.set(off + 1, ((x |> 16) & 0xff).toU8());
-        out.set(off + 0, ((x |> 24) & 0xff).toU8());
+        out.set((off + 3).toU64(), (x & 0xff).toU8());
+        out.set((off + 2).toU64(), ((x |> 8) & 0xff).toU8());
+        out.set((off + 1).toU64(), ((x |> 16) & 0xff).toU8());
+        out.set((off + 0).toU64(), ((x |> 24) & 0xff).toU8());
         return out;
     }
 
@@ -497,21 +497,21 @@ module eokas.crypto.hash {
             var wi: I32 = 0;
             var j: I32 = 0;
             while (j < 16) {
-                w.set(j, sha256Pack32(message, subOff + (j.toU32() |< 2).toI32()));
+                w.set(j.toU64(), sha256Pack32(message, subOff + (j.toU32() |< 2).toI32()));
                 j = j + 1;
             }
             while (j < 64) {
-                w.set(j, sha256F4(w.get(j - 2)) + w.get(j - 7) + sha256F3(w.get(j - 15)) + w.get(j - 16));
+                w.set(j.toU64(), sha256F4(w.get((j - 2).toU64())) + w.get((j - 7).toU64()) + sha256F3(w.get((j - 15).toU64())) + w.get((j - 16).toU64()));
                 j = j + 1;
             }
             wi = 0;
             while (wi < 8) {
-                wv.set(wi, mh.get(wi));
+                wv.set(wi.toU64(), mh.get(wi.toU64()));
                 wi = wi + 1;
             }
             j = 0;
             while (j < 64) {
-                val t1: U32 = wv.get(7) + sha256F2(wv.get(4)) + sha256Ch(wv.get(4), wv.get(5), wv.get(6)) + sha256KAt(j) + w.get(j);
+                val t1: U32 = wv.get(7) + sha256F2(wv.get(4)) + sha256Ch(wv.get(4), wv.get(5), wv.get(6)) + sha256KAt(j) + w.get(j.toU64());
                 val t2: U32 = sha256F1(wv.get(0)) + sha256Maj(wv.get(0), wv.get(1), wv.get(2));
                 wv.set(7, wv.get(6));
                 wv.set(6, wv.get(5));
@@ -525,7 +525,7 @@ module eokas.crypto.hash {
             }
             wi = 0;
             while (wi < 8) {
-                mh.set(wi, mh.get(wi) + wv.get(wi));
+                mh.set(wi.toU64(), mh.get(wi.toU64()) + wv.get(wi.toU64()));
                 wi = wi + 1;
             }
             bi = bi + 1;
@@ -607,13 +607,13 @@ module eokas.crypto.hash {
             var blk = this.m_block;
             var mh = this.m_h;
             blk = fillZeroU8(blk, this.m_len.toI32(), (pm_len - this.m_len.toI32()).toU64());
-            blk.set(this.m_len.toI32(), 0x80);
+            blk.set(this.m_len.toU64(), 0x80);
             blk = sha256Unpack32(u64HighU32(len_b), blk, pm_len - 8);
             blk = sha256Unpack32(u64LowU32(len_b), blk, pm_len - 4);
             mh = sha256TransformBlock(mh, blk, 0, block_nb.toI32());
             var i: I32 = 0;
             while (i < 8) {
-                digest = sha256Unpack32(mh.get(i), digest, (i.toU32() |< 2).toI32());
+                digest = sha256Unpack32(mh.get(i.toU64()), digest, (i.toU32() |< 2).toI32());
                 i = i + 1;
             }
             this.m_block = blk;

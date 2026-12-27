@@ -1,4 +1,5 @@
 module eokas.math.geometry {
+    import eokas.kernel;
     import eokas.math;
     import eokas.math.vector;
 
@@ -273,18 +274,19 @@ module eokas.math.geometry {
         }
     }
 
-    export func intersectsRayPlaneHit(var t: F32, val ray: Ray, val plane: Plane) -> Bool {
+    export func intersectsRayPlaneHit(val t: Ref<F32>, val ray: Ray, val plane: Plane) -> Bool {
         val a = vector3Dot(plane.normal, ray.direction);
         if (abs(a) <= EPSILON_6) {
             return false;
         }
         val b = vector3Dot(plane.normal, plane.normal.scale(plane.distance));
         val c = vector3Dot(plane.normal, ray.origin);
-        t = (b - c) / a;
-        return t >= 0.0f;
+        val hit = (b - c) / a;
+        t.set(hit);
+        return hit >= 0.0f;
     }
 
-    export func intersectsRaySphereHit(var t: F32, val ray: Ray, val sphere: Sphere) -> Bool {
+    export func intersectsRaySphereHit(val t: Ref<F32>, val ray: Ray, val sphere: Sphere) -> Bool {
         var d = sphere.origin.sub(ray.origin);
         if (d.sqrmagnitude() < sphere.radius * sphere.radius) {
             return false;
@@ -296,11 +298,12 @@ module eokas.math.geometry {
         if (el < 0.0f) {
             return false;
         }
-        t = hv - el;
-        return t >= 0.0f;
+        val hit = hv - el;
+        t.set(hit);
+        return hit >= 0.0f;
     }
 
-    export func intersectsRayBounds3Hit(var t: F32, val ray: Ray, val bounds: Bounds3) -> Bool {
+    export func intersectsRayBounds3Hit(val t: Ref<F32>, val ray: Ray, val bounds: Bounds3) -> Bool {
         val bmin = bounds.min;
         val bmax = bounds.max;
         if ((ray.origin.x > bmin.x || ray.origin.y > bmin.y || ray.origin.z > bmin.z) && (ray.origin.x < bmax.x || ray.origin.y < bmax.y || ray.origin.z < bmax.z)) {
@@ -337,12 +340,18 @@ module eokas.math.geometry {
         var t3: F32 = 0.0f;
         var t4: F32 = 0.0f;
         var t5: F32 = 0.0f;
-        intersectsRayPlaneHit(t0, ray, p0);
-        intersectsRayPlaneHit(t1, ray, p1);
-        intersectsRayPlaneHit(t2, ray, p2);
-        intersectsRayPlaneHit(t3, ray, p3);
-        intersectsRayPlaneHit(t4, ray, p4);
-        intersectsRayPlaneHit(t5, ray, p5);
+        val t0Ref: Ref<F32> = t0;
+        intersectsRayPlaneHit(t0Ref, ray, p0);
+        val t1Ref: Ref<F32> = t1;
+        intersectsRayPlaneHit(t1Ref, ray, p1);
+        val t2Ref: Ref<F32> = t2;
+        intersectsRayPlaneHit(t2Ref, ray, p2);
+        val t3Ref: Ref<F32> = t3;
+        intersectsRayPlaneHit(t3Ref, ray, p3);
+        val t4Ref: Ref<F32> = t4;
+        intersectsRayPlaneHit(t4Ref, ray, p4);
+        val t5Ref: Ref<F32> = t5;
+        intersectsRayPlaneHit(t5Ref, ray, p5);
         var minT = t0;
         if (t1 < minT) {
             minT = t1;
@@ -359,12 +368,12 @@ module eokas.math.geometry {
         if (t5 < minT) {
             minT = t5;
         }
-        t = minT;
-        return t >= 0.0f;
+        t.set(minT);
+        return minT >= 0.0f;
     }
 
-    export func intersectsRayTriangle(var t: F32, val ray: Ray, val v0: Vector3, val v1: Vector3, val v2: Vector3) -> Bool {
-        t = 0.0f;
+    export func intersectsRayTriangle(val t: Ref<F32>, val ray: Ray, val v0: Vector3, val v1: Vector3, val v2: Vector3) -> Bool {
+        t.set(0.0f);
         var e1 = v1.sub(v0);
         var e2 = v2.sub(v0);
         val p = vector3Cross(ray.direction, e2);
@@ -388,24 +397,26 @@ module eokas.math.geometry {
         if (v < 0.0f || u + v > det) {
             return false;
         }
-        t = vector3Dot(e2, Q);
         val invdet = 1.0f / det;
-        t = t * invdet;
+        t.set(vector3Dot(e2, Q) * invdet);
         return true;
     }
 
     export func intersectsRayPlane(val ray: Ray, val plane: Plane) -> Bool {
         var t: F32 = FLOAT32_MAX;
-        return intersectsRayPlaneHit(t, ray, plane);
+        val tRef: Ref<F32> = t;
+        return intersectsRayPlaneHit(tRef, ray, plane);
     }
 
     export func intersectsRaySphere(val ray: Ray, val sphere: Sphere) -> Bool {
         var t: F32 = FLOAT32_MAX;
-        return intersectsRaySphereHit(t, ray, sphere);
+        val tRef: Ref<F32> = t;
+        return intersectsRaySphereHit(tRef, ray, sphere);
     }
 
     export func intersectsRayBounds3(val ray: Ray, val bounds: Bounds3) -> Bool {
         var t: F32 = FLOAT32_MAX;
-        return intersectsRayBounds3Hit(t, ray, bounds);
+        val tRef: Ref<F32> = t;
+        return intersectsRayBounds3Hit(tRef, ray, bounds);
     }
 };

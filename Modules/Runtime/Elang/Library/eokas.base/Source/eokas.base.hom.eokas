@@ -62,22 +62,22 @@ module eokas.base.hom {
             if (this.kind != HomType.Array) {
                 return HomNode { };
             }
-            if (index < 0 || index.toU32() >= this.items.count()) {
+            if (index < 0 || index.toU64() >= this.items.count()) {
                 return HomNode { };
             }
-            return this.items.get(index);
+            return this.items.get(index.toU64());
         }
 
         func setAt(val index: I32, val item: HomNode) -> void {
             if (this.kind != HomType.Array) {
                 return;
             }
-            if (index < 0 || index.toU32() >= this.items.count()) {
+            if (index < 0 || index.toU64() >= this.items.count()) {
                 return;
             }
-            var old = this.items.get(index);
+            var old = this.items.get(index.toU64());
             old.drop();
-            this.items.set(index, item);
+            this.items.set(index.toU64(), item);
         }
 
         func add(val item: HomNode) -> void {
@@ -91,8 +91,8 @@ module eokas.base.hom {
             if (this.kind != HomType.Object) {
                 return HomNode { };
             }
-            var i: I32 = 0;
-            val n = this.memberKeys.count().toI32();
+            var i: U64 = 0;
+            val n = this.memberKeys.count();
             while (i < n) {
                 if (this.memberKeys.get(i) == key) {
                     return this.memberValues.get(i);
@@ -106,8 +106,8 @@ module eokas.base.hom {
             if (this.kind != HomType.Object) {
                 return;
             }
-            var i: I32 = 0;
-            val n = this.memberKeys.count().toI32();
+            var i: U64 = 0;
+            val n = this.memberKeys.count();
             while (i < n) {
                 if (this.memberKeys.get(i) == key) {
                     var old = this.memberValues.get(i);
@@ -122,15 +122,15 @@ module eokas.base.hom {
         }
 
         func drop() -> void {
-            var i: I32 = 0;
-            val nItems = this.items.count().toI32();
+            var i: U64 = 0;
+            val nItems = this.items.count();
             while (i < nItems) {
                 var child = this.items.get(i);
                 child.drop();
                 i = i + 1;
             }
             i = 0;
-            val nVals = this.memberValues.count().toI32();
+            val nVals = this.memberValues.count();
             while (i < nVals) {
                 var child = this.memberValues.get(i);
                 child.drop();

@@ -23,7 +23,7 @@ EOKAS_TEST_CASE(specValMutability) {
         "  struct S { var b: I32 = 0; }\n"
         "  func f() -> void { val s = S { }; s.b = 1; }\n"
         "};"));
-    EOKAS_EXPECT(semaFail(
+    EOKAS_EXPECT(semaOk(
         "module demo {\n"
         "  func f() -> I32 { val lo: Char = '0'; var hi: Char = '9'; var five: Char = '5';"
         " return five.isInRange(lo, hi) ? 1 : 0; }\n"

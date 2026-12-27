@@ -34,9 +34,9 @@ module eokas.base.collections {
                 nextCap = nextCap * 2;
             }
             var next = make<T>(nextCap);
-            var i: U32 = 0;
+            var i: U64 = 0;
             while (i < this.used) {
-                next.at(i.toU64()).set(this.items.at(i.toU64()).get());
+                next.at(i).set(this.items.at(i).get());
                 i = i + 1;
             }
             if (this.items.valid()) {
@@ -51,9 +51,9 @@ module eokas.base.collections {
                 var fresh = make<T>(1);
                 val fill = fresh.get();
                 drop(fresh);
-                var i: U32 = this.used;
+                var i: U64 = this.used;
                 while (i < count) {
-                    this.items.at(i.toU64()).set(fill);
+                    this.items.at(i).set(fill);
                     i = i + 1;
                 }
             }
@@ -67,54 +67,54 @@ module eokas.base.collections {
             return d;
         }
 
-        func get(val index: U32) -> T {
+        func get(val index: U64) -> T {
             if (index >= this.used || !this.items.valid()) {
                 return this.emptyValue();
             }
-            return this.items.at(index.toU64()).get();
+            return this.items.at(index).get();
         }
 
-        func set(val index: U32, val item: T) -> void {
+        func set(val index: U64, val item: T) -> void {
             if (index >= this.used || !this.items.valid()) {
                 return;
             }
-            this.items.at(index.toU64()).set(item);
+            this.items.at(index).set(item);
         }
 
-        func insert(val index: U32, val item: T) -> void {
+        func insert(val index: U64, val item: T) -> void {
             if (index > this.used) {
                 return;
             }
             this.ensure(this.used + 1);
-            var i: U32 = this.used;
+            var i: U64 = this.used;
             while (i > index) {
-                this.items.at(i.toU64()).set(this.items.at((i - 1).toU64()).get());
+                this.items.at(i).set(this.items.at(i - 1).get());
                 i = i - 1;
             }
-            this.items.at(index.toU64()).set(item);
+            this.items.at(index).set(item);
             this.used = this.used + 1;
         }
 
-        func remove(val index: U32) -> void {
+        func remove(val index: U64) -> void {
             if (index >= this.used) {
                 return;
             }
-            var i: U32 = index;
+            var i: U64 = index;
             while (i + 1 < this.used) {
-                this.items.at(i.toU64()).set(this.items.at((i + 1).toU64()).get());
+                this.items.at(i).set(this.items.at(i + 1).get());
                 i = i + 1;
             }
             this.used = this.used - 1;
         }
 
         func removeAll(val cond: ElementPredicate<T>) -> U64 {
-            var write: U32 = 0;
-            var i: U32 = 0;
+            var write: U64 = 0;
+            var i: U64 = 0;
             while (i < this.used) {
-                val item = this.items.at(i.toU64()).get();
+                val item = this.items.at(i).get();
                 if (!cond(item)) {
                     if (write != i) {
-                        this.items.at(write.toU64()).set(item);
+                        this.items.at(write).set(item);
                     }
                     write = write + 1;
                 }
@@ -127,7 +127,7 @@ module eokas.base.collections {
 
         func push(val item: T) -> void {
             this.ensure(this.used + 1);
-            this.items.at(this.used.toU64()).set(item);
+            this.items.at(this.used).set(item);
             this.used = this.used + 1;
         }
 
@@ -136,7 +136,7 @@ module eokas.base.collections {
                 return this.emptyValue();
             }
             this.used = this.used - 1;
-            return this.items.at(this.used.toU64()).get();
+            return this.items.at(this.used).get();
         }
 
         func drop() -> void {
@@ -148,10 +148,10 @@ module eokas.base.collections {
     }
 
     export struct MapLink {
-        var left: U32 = 0;
-        var right: U32 = 0;
-        var parent: U32 = 0;
-        var freeNext: U32 = 0;
+        var left: U64 = 0;
+        var right: U64 = 0;
+        var parent: U64 = 0;
+        var freeNext: U64 = 0;
         var color: U8 = 1;
     }
 
@@ -159,21 +159,21 @@ module eokas.base.collections {
         var keys: Ref<K>;
         var vals: Ref<V>;
         var links: Ref<MapLink>;
-        var root: U32 = 0;
+        var root: U64 = 0;
         var used: U64 = 0;
         var cap: U64 = 0;
-        var freeHead: U32 = 0;
-        var nextSlot: U32 = 1;
+        var freeHead: U64 = 0;
+        var nextSlot: U64 = 1;
 
-        func linkAt(val node: U32) -> MapLink {
-            return this.links.at(node.toU64()).get();
+        func linkAt(val node: U64) -> MapLink {
+            return this.links.at(node).get();
         }
 
-        func writeLink(val node: U32, val link: MapLink) -> void {
-            this.links.at(node.toU64()).set(link);
+        func writeLink(val node: U64, val link: MapLink) -> void {
+            this.links.at(node).set(link);
         }
 
-        func isRed(val node: U32) -> Bool {
+        func isRed(val node: U64) -> Bool {
             if (node == 0) {
                 return false;
             }
@@ -183,7 +183,7 @@ module eokas.base.collections {
             return this.linkAt(node).color == 0;
         }
 
-        func setColor(val node: U32, val c: U8) -> void {
+        func setColor(val node: U64, val c: U8) -> void {
             if (node == 0) {
                 return;
             }
@@ -192,8 +192,8 @@ module eokas.base.collections {
             this.writeLink(node, link);
         }
 
-        func keyAt(val node: U32) -> K {
-            return this.keys.at(node.toU64()).get();
+        func keyAt(val node: U64) -> K {
+            return this.keys.at(node).get();
         }
 
         func ensure(val need: U64) -> void {
@@ -237,7 +237,7 @@ module eokas.base.collections {
             this.cap = nextCap;
         }
 
-        func allocSlot() -> U32 {
+        func allocSlot() -> U64 {
             if (this.freeHead != 0) {
                 val slot = this.freeHead;
                 this.freeHead = this.linkAt(slot).freeNext;
@@ -248,15 +248,15 @@ module eokas.base.collections {
             return slot;
         }
 
-        func recycleSlot(val slot: U32) -> void {
-            this.keys.at(slot.toU64()).set(this.keys.get());
-            this.vals.at(slot.toU64()).set(this.vals.get());
+        func recycleSlot(val slot: U64) -> void {
+            this.keys.at(slot).set(this.keys.get());
+            this.vals.at(slot).set(this.vals.get());
             this.writeLink(slot, MapLink { freeNext = this.freeHead });
             this.freeHead = slot;
         }
 
-        func find(val key: K) -> U32 {
-            var x: U32 = this.root;
+        func find(val key: K) -> U64 {
+            var x: U64 = this.root;
             while (x != 0) {
                 val cmp = key.compare(this.keyAt(x));
                 if (cmp == 0) {
@@ -281,7 +281,7 @@ module eokas.base.collections {
             return this.vals.get();
         }
 
-        func rotateLeft(val x: U32) -> void {
+        func rotateLeft(val x: U64) -> void {
             var xLink = this.linkAt(x);
             val y = xLink.right;
             var yLink = this.linkAt(y);
@@ -311,7 +311,7 @@ module eokas.base.collections {
             this.writeLink(x, xLink);
         }
 
-        func rotateRight(val x: U32) -> void {
+        func rotateRight(val x: U64) -> void {
             var xLink = this.linkAt(x);
             val y = xLink.left;
             var yLink = this.linkAt(y);
@@ -341,8 +341,8 @@ module eokas.base.collections {
             this.writeLink(x, xLink);
         }
 
-        func insertFixup(val node: U32) -> void {
-            var z: U32 = node;
+        func insertFixup(val node: U64) -> void {
+            var z: U64 = node;
             while (z != this.root && this.isRed(this.linkAt(z).parent)) {
                 val p = this.linkAt(z).parent;
                 val g = this.linkAt(p).parent;
@@ -388,16 +388,16 @@ module eokas.base.collections {
         func set(val key: K, val value: V) -> void {
             val found = this.find(key);
             if (found != 0) {
-                this.vals.at(found.toU64()).set(value);
+                this.vals.at(found).set(value);
                 return;
             }
             this.ensure(this.used + 1);
             val z = this.allocSlot();
-            this.keys.at(z.toU64()).set(key);
-            this.vals.at(z.toU64()).set(value);
+            this.keys.at(z).set(key);
+            this.vals.at(z).set(value);
             var zLink = MapLink { color = 0 };
-            var y: U32 = 0;
-            var x: U32 = this.root;
+            var y: U64 = 0;
+            var x: U64 = this.root;
             while (x != 0) {
                 y = x;
                 if (key.compare(this.keyAt(x)) < 0) {
@@ -423,7 +423,7 @@ module eokas.base.collections {
             this.used = this.used + 1;
         }
 
-        func transplant(val u: U32, val v: U32) -> void {
+        func transplant(val u: U64, val v: U64) -> void {
             val uParent = this.linkAt(u).parent;
             if (uParent == 0) {
                 this.root = v;
@@ -441,20 +441,20 @@ module eokas.base.collections {
             this.writeLink(v, vLink);
         }
 
-        func minimum(val node: U32) -> U32 {
-            var x: U32 = node;
+        func minimum(val node: U64) -> U64 {
+            var x: U64 = node;
             while (this.linkAt(x).left != 0) {
                 x = this.linkAt(x).left;
             }
             return x;
         }
 
-        func deleteFixup(val node: U32) -> void {
-            var x: U32 = node;
+        func deleteFixup(val node: U64) -> void {
+            var x: U64 = node;
             while (x != this.root && !this.isRed(x)) {
                 val xp = this.linkAt(x).parent;
                 if (x == this.linkAt(xp).left) {
-                    var w: U32 = this.linkAt(xp).right;
+                    var w: U64 = this.linkAt(xp).right;
                     if (this.isRed(w)) {
                         this.setColor(w, 1);
                         this.setColor(xp, 0);
@@ -479,7 +479,7 @@ module eokas.base.collections {
                         x = this.root;
                     }
                 } else {
-                    var w: U32 = this.linkAt(xp).left;
+                    var w: U64 = this.linkAt(xp).left;
                     if (this.isRed(w)) {
                         this.setColor(w, 1);
                         this.setColor(xp, 0);
@@ -517,23 +517,23 @@ module eokas.base.collections {
             if (node == 0) {
                 return this.defaultValue();
             }
-            return this.vals.at(node.toU64()).get();
+            return this.vals.at(node).get();
         }
 
         func remove(val key: K) -> void {
-            var z: U32 = this.find(key);
+            var z: U64 = this.find(key);
             if (z == 0) {
                 return;
             }
             if (this.linkAt(z).left != 0 && this.linkAt(z).right != 0) {
                 val succ = this.minimum(this.linkAt(z).right);
-                this.keys.at(z.toU64()).set(this.keyAt(succ));
-                this.vals.at(z.toU64()).set(this.vals.at(succ.toU64()).get());
+                this.keys.at(z).set(this.keyAt(succ));
+                this.vals.at(z).set(this.vals.at(succ).get());
                 z = succ;
             }
             val y = z;
             val yBlack = !this.isRed(y);
-            var x: U32 = 0;
+            var x: U64 = 0;
             if (this.linkAt(z).left == 0) {
                 x = this.linkAt(z).right;
             } else {

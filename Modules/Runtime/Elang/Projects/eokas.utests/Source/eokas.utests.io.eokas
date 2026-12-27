@@ -9,8 +9,8 @@ module eokas.utests.io {
 
     func hasName(val names: List<String>, val want: String) -> Bool {
         var list = names;
-        var i: I32 = 0;
-        while (i < list.count().toI32()) {
+        var i: U64 = 0;
+        while (i < list.count()) {
             if (list.get(i) == want) {
                 return true;
             }
@@ -21,8 +21,8 @@ module eokas.utests.io {
 
     func hasInfoName(val infos: List<FileInfo>, val want: String) -> Bool {
         var list = infos;
-        var i: I32 = 0;
-        while (i < list.count().toI32()) {
+        var i: U64 = 0;
+        while (i < list.count()) {
             if (list.get(i).name == want) {
                 return true;
             }
@@ -34,8 +34,8 @@ module eokas.utests.io {
     func bytesText(val bytes: List<U8>) -> String {
         var data = bytes;
         var s = "";
-        var i: I32 = 0;
-        while (i < data.count().toI32()) {
+        var i: U64 = 0;
+        while (i < data.count()) {
             s = s.concat(data.get(i).toChar());
             i = i + 1;
         }
@@ -95,8 +95,9 @@ module eokas.utests.io {
             expect(fileIsFolder(textPath)).toBe(false);
             expect(readPathText(textPath)).toBe("hello");
             var loaded = "";
-            expect(fileReadText(textPath, loaded)).toBe(true);
-            expect(fileReadText(fileCombinePath(root, "missing.txt"), loaded)).toBe(false);
+            val loadedRef: Ref<String> = loaded;
+            expect(fileReadText(textPath, loadedRef)).toBe(true);
+            expect(fileReadText(fileCombinePath(root, "missing.txt"), loadedRef)).toBe(false);
 
             var bytes = List<U8> { };
             bytes.resize(4);
@@ -112,8 +113,9 @@ module eokas.utests.io {
             expect(got.count()).toBe(4);
             expect(got.count() > 0 && got.get(0) == 1).toBe(true);
             var out = List<U8> { };
-            expect(fileReadData(binPath, out, 100)).toBe(true);
-            expect(fileReadData(fileCombinePath(root, "no.bin"), out, 1)).toBe(false);
+            val outRef: Ref<List<U8>> = out;
+            expect(fileReadData(binPath, outRef, 100)).toBe(true);
+            expect(fileReadData(fileCombinePath(root, "no.bin"), outRef, 1)).toBe(false);
             expect(fileWriteData(fileCombinePath(root, "slice.bin"), bytes, 2)).toBe(true);
             var sliced = fileOpen(fileCombinePath(root, "slice.bin"), "rb");
             var sliceGot = sliced.read(10);
@@ -256,33 +258,46 @@ module eokas.utests.io {
             var inb = binaryStreamOf(reader);
             expect(inb.readable()).toBe(true);
             var u8v: U8 = 0;
+            val u8Ref: Ref<U8> = u8v;
             val p0 = inb.pos();
-            expect(inb.readU8(u8v)).toBe(true);
+            expect(inb.readU8(u8Ref)).toBe(true);
             expect(inb.pos() > p0).toBe(true);
             var i8v: I8 = 0;
-            expect(inb.readI8(i8v)).toBe(true);
+            val i8Ref: Ref<I8> = i8v;
+            expect(inb.readI8(i8Ref)).toBe(true);
             var u16v: U16 = 0;
-            expect(inb.readU16(u16v)).toBe(true);
+            val u16Ref: Ref<U16> = u16v;
+            expect(inb.readU16(u16Ref)).toBe(true);
             var i16v: I16 = 0;
-            expect(inb.readI16(i16v)).toBe(true);
+            val i16Ref: Ref<I16> = i16v;
+            expect(inb.readI16(i16Ref)).toBe(true);
             var u32v: U32 = 0;
-            expect(inb.readU32(u32v)).toBe(true);
+            val u32Ref: Ref<U32> = u32v;
+            expect(inb.readU32(u32Ref)).toBe(true);
             var i32v: I32 = 0;
-            expect(inb.readI32(i32v)).toBe(true);
+            val i32Ref: Ref<I32> = i32v;
+            expect(inb.readI32(i32Ref)).toBe(true);
             var u64v: U64 = 0;
-            expect(inb.readU64(u64v)).toBe(true);
+            val u64Ref: Ref<U64> = u64v;
+            expect(inb.readU64(u64Ref)).toBe(true);
             var i64v: I64 = 0;
-            expect(inb.readI64(i64v)).toBe(true);
+            val i64Ref: Ref<I64> = i64v;
+            expect(inb.readI64(i64Ref)).toBe(true);
             var f32v: F32 = 0.0f;
-            expect(inb.readF32(f32v)).toBe(true);
+            val f32Ref: Ref<F32> = f32v;
+            expect(inb.readF32(f32Ref)).toBe(true);
             var f64v: F64 = 0.0;
-            expect(inb.readF64(f64v)).toBe(true);
+            val f64Ref: Ref<F64> = f64v;
+            expect(inb.readF64(f64Ref)).toBe(true);
             var btrue: Bool = false;
-            expect(inb.readBool(btrue)).toBe(true);
+            val btrueRef: Ref<Bool> = btrue;
+            expect(inb.readBool(btrueRef)).toBe(true);
             var bfalse: Bool = true;
-            expect(inb.readBool(bfalse)).toBe(true);
+            val bfalseRef: Ref<Bool> = bfalse;
+            expect(inb.readBool(bfalseRef)).toBe(true);
             var s = "";
-            expect(inb.readLenString(s)).toBe(true);
+            val sRef: Ref<String> = s;
+            expect(inb.readLenString(sRef)).toBe(true);
             expect(inb.pos() == inb.size() || inb.pos() > 0).toBe(true);
             inb.close();
 
@@ -298,14 +313,17 @@ module eokas.utests.io {
             var tr = fileOpen(textPath, "r");
             var tin = textStreamOf(tr);
             var c: U8 = 0;
+            val cRef: Ref<U8> = c;
             val tp0 = tin.pos();
-            expect(tin.readChar(c)).toBe(true);
+            expect(tin.readChar(cRef)).toBe(true);
             expect(tin.pos() > tp0).toBe(true);
             var line = "";
-            expect(tin.readLine(line)).toBe(true);
+            val lineRef: Ref<String> = line;
+            expect(tin.readLine(lineRef)).toBe(true);
             var cstr = "";
+            val cstrRef: Ref<String> = cstr;
             tin.seek(0, SeekOrigin.Beg);
-            expect(tin.readCString(cstr)).toBe(true);
+            expect(tin.readCString(cstrRef)).toBe(true);
             expect(tin.target().isOpen()).toBe(true);
             tin.close();
 

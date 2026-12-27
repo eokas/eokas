@@ -139,13 +139,6 @@
       "file": "variables/immutable-primary-field-assign.eokas",
       "phase": "sema",
       "errorContains": "immutable expression"
-    },
-    {
-      "suite": "variables",
-      "name": "var parameter needs mutable place",
-      "file": "variables/var-param-val-binding.eokas",
-      "phase": "sema",
-      "errorContains": "mutable place"
     }
   ]
 }

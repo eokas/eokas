@@ -110,17 +110,17 @@ module eokas.base.os {
         if (n > 0) {
             out.resize(n);
         }
-        var i: I32 = 0;
-        while (i.toU64() < n) {
+        var i: U64 = 0;
+        while (i < n) {
             out.set(i, CpuInfo {
-                model = osCpuListModel(list, i),
-                speed = osCpuListSpeed(list, i),
+                model = osCpuListModel(list, i.toI32()),
+                speed = osCpuListSpeed(list, i.toI32()),
                 times = CpuTimes {
-                    user = osCpuListUser(list, i),
-                    nice = osCpuListNice(list, i),
-                    sys = osCpuListSys(list, i),
-                    idle = osCpuListIdle(list, i),
-                    irq = osCpuListIrq(list, i)
+                    user = osCpuListUser(list, i.toI32()),
+                    nice = osCpuListNice(list, i.toI32()),
+                    sys = osCpuListSys(list, i.toI32()),
+                    idle = osCpuListIdle(list, i.toI32()),
+                    irq = osCpuListIrq(list, i.toI32())
                 }
             });
             i = i + 1;
@@ -161,11 +161,11 @@ module eokas.base.os {
         if (n > 0) {
             out.resize(n);
         }
-        var i: I32 = 0;
-        while (i.toU64() < n) {
+        var i: U64 = 0;
+        while (i < n) {
             out.set(i, EnvEntry {
-                name = osEnvListKey(list, i),
-                value = osEnvListValue(list, i)
+                name = osEnvListKey(list, i.toI32()),
+                value = osEnvListValue(list, i.toI32())
             });
             i = i + 1;
         }
@@ -202,15 +202,15 @@ module eokas.base.os {
         if (n > 0) {
             out.resize(n);
         }
-        var i: I32 = 0;
-        while (i.toU64() < n) {
+        var i: U64 = 0;
+        while (i < n) {
             out.set(i, NetInterface {
-                name = osNicListName(list, i),
-                address = osNicListAddress(list, i),
-                netmask = osNicListNetmask(list, i),
-                family = osNicListFamily(list, i),
-                mac = osNicListMac(list, i),
-                internal = osNicListInternal(list, i) != 0
+                name = osNicListName(list, i.toI32()),
+                address = osNicListAddress(list, i.toI32()),
+                netmask = osNicListNetmask(list, i.toI32()),
+                family = osNicListFamily(list, i.toI32()),
+                mac = osNicListMac(list, i.toI32()),
+                internal = osNicListInternal(list, i.toI32()) != 0
             });
             i = i + 1;
         }

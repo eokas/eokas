@@ -586,8 +586,8 @@ module eokas.base.json {
                 {
                     var str = "[";
                     var first = true;
-                    var i: I32 = 0;
-                    val n = node.items.count().toI32();
+                    var i: U64 = 0;
+                    val n = node.items.count();
                     while (i < n) {
                         if (!first) {
                             str = str.concat(", ");
@@ -602,8 +602,8 @@ module eokas.base.json {
                 {
                     var str = "{";
                     var first = true;
-                    var i: I32 = 0;
-                    val n = node.memberKeys.count().toI32();
+                    var i: U64 = 0;
+                    val n = node.memberKeys.count();
                     while (i < n) {
                         if (!first) {
                             str = str.concat(", ");

@@ -1,4 +1,5 @@
 module eokas.utests.math.geometry {
+    import eokas.kernel;
     import eokas.test;
     import eokas.math;
     import eokas.math.vector;
@@ -120,7 +121,8 @@ module eokas.utests.math.geometry {
             var plane = Plane { normal = VECTOR3_FORWARD, distance = 0.0f };
             expect(intersectsRayPlane(ray, plane)).toBe(true);
             var t: F32 = 0.0f;
-            expect(intersectsRayPlaneHit(t, ray, plane)).toBe(true);
+            val tRef: Ref<F32> = t;
+            expect(intersectsRayPlaneHit(tRef, ray, plane)).toBe(true);
             expect(t >= 0.0f).toBe(true);
             var missRay = Ray { origin = Vector3 { z = 5.0f }, direction = VECTOR3_FORWARD };
             expect(intersectsRayPlane(missRay, plane)).toBe(false);
@@ -135,19 +137,21 @@ module eokas.utests.math.geometry {
             var away = Ray { origin = Vector3 { z = -5.0f }, direction = VECTOR3_BACK };
             expect(intersectsRaySphere(away, sph)).toBe(false);
             var ts: F32 = 0.0f;
-            expect(intersectsRaySphereHit(ts, hitRay, sph)).toBe(true);
+            val tsRef: Ref<F32> = ts;
+            expect(intersectsRaySphereHit(tsRef, hitRay, sph)).toBe(true);
 
             var box = Bounds3 { min = Vector3 { x = -1.0f, y = -1.0f, z = -1.0f }, max = Vector3 { x = 1.0f, y = 1.0f, z = 1.0f } };
             var bray = Ray { origin = Vector3 { x = 0.0f, y = 0.0f, z = -5.0f }, direction = VECTOR3_FORWARD };
             expect(intersectsRayBounds3(bray, box)).toBe(false);
             var tb: F32 = 0.0f;
-            expect(intersectsRayBounds3Hit(tb, bray, box)).toBe(false);
+            val tbRef: Ref<F32> = tb;
+            expect(intersectsRayBounds3Hit(tbRef, bray, box)).toBe(false);
             var cornerRay = Ray {
                 origin = Vector3 { x = -5.0f, y = -5.0f, z = -5.0f },
                 direction = Vector3 { x = 1.0f, y = 1.0f, z = 1.0f }
             };
             expect(intersectsRayBounds3(cornerRay, box)).toBe(true);
-            expect(intersectsRayBounds3Hit(tb, cornerRay, box)).toBe(true);
+            expect(intersectsRayBounds3Hit(tbRef, cornerRay, box)).toBe(true);
             var backRay = Ray { origin = Vector3 { x = 0.0f, y = 0.0f, z = -5.0f }, direction = VECTOR3_BACK };
             expect(intersectsRayBounds3(backRay, box)).toBe(false);
             var leftRay = Ray { origin = Vector3 { x = -5.0f, y = 0.0f, z = 0.0f }, direction = VECTOR3_LEFT };
@@ -162,17 +166,18 @@ module eokas.utests.math.geometry {
             expect(intersectsRayBounds3(insideBox, box)).toBe(false);
 
             var tt: F32 = 0.0f;
+            val ttRef: Ref<F32> = tt;
             var v0 = VECTOR3_ZERO;
             var v1 = VECTOR3_RIGHT;
             var v2 = VECTOR3_UP;
             var tray = Ray { origin = Vector3 { x = 0.1f, y = 0.1f, z = -1.0f }, direction = VECTOR3_FORWARD };
-            expect(intersectsRayTriangle(tt, tray, v0, v1, v2)).toBe(true);
+            expect(intersectsRayTriangle(ttRef, tray, v0, v1, v2)).toBe(true);
             var missT = Ray { origin = Vector3 { x = 5.0f, y = 5.0f, z = -1.0f }, direction = VECTOR3_FORWARD };
-            expect(intersectsRayTriangle(tt, missT, v0, v1, v2)).toBe(false);
+            expect(intersectsRayTriangle(ttRef, missT, v0, v1, v2)).toBe(false);
             var flat = Ray { origin = VECTOR3_ZERO, direction = VECTOR3_RIGHT };
-            expect(intersectsRayTriangle(tt, flat, v0, v1, v2)).toBe(false);
+            expect(intersectsRayTriangle(ttRef, flat, v0, v1, v2)).toBe(false);
             var backFace = Ray { origin = Vector3 { x = 0.1f, y = 0.1f, z = 1.0f }, direction = VECTOR3_BACK };
-            expect(intersectsRayTriangle(tt, backFace, v0, v1, v2)).toBe(true);
+            expect(intersectsRayTriangle(ttRef, backFace, v0, v1, v2)).toBe(true);
         });
     }
 };

@@ -347,7 +347,7 @@ module eokas.base.color {
                     val dstStart = (i * w * bpp).toI32();
                     var b: I32 = 0;
                     while (b < row) {
-                        out.data.set(dstStart + b, this.data.get(srcStart + b));
+                        out.data.set((dstStart + b).toU64(), this.data.get((srcStart + b).toU64()));
                         b = b + 1;
                     }
                     i = i + 1;
@@ -371,7 +371,7 @@ module eokas.base.color {
                 val srcStart = (i * from.width * bpp).toI32();
                 var b: I32 = 0;
                 while (b < row) {
-                    this.data.set(dstStart + b, from.data.get(srcStart + b));
+                    this.data.set((dstStart + b).toU64(), this.data.get((srcStart + b).toU64()));
                     b = b + 1;
                 }
                 i = i + 1;
@@ -401,8 +401,8 @@ module eokas.base.color {
         var out = colorMapFromFormat(width, height, format);
         val n = out.data.count();
         val m = src.count() < n ? src.count() : n;
-        var i: I32 = 0;
-        while (i.toU32() < m) {
+        var i: U64 = 0;
+        while (i < m) {
             out.data.set(i, src.get(i));
             i = i + 1;
         }

@@ -204,8 +204,8 @@ module eokas.test {
                 writeLine(join3("  ", name, " ... ok"));
             }
         }
-        var i: U32 = 0;
-        while (i.toU64() < gMessages.count()) {
+        var i: U64 = 0;
+        while (i < gMessages.count()) {
             writeLine(join2("    ", gMessages.get(i)));
             i = i + 1;
         }

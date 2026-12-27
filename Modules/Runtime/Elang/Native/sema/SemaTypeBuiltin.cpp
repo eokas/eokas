@@ -553,11 +553,8 @@ namespace eokas
             return ctx.makeFuncType(ctx.registry->typeU64(), {});
         if (name == "isInRange")
         {
-            auto* ft = ctx.makeFuncType(ctx.registry->typeBool(),
+            return ctx.makeFuncType(ctx.registry->typeBool(),
                 {ctx.registry->typeChar(), ctx.registry->typeChar()});
-            ft->paramVariable.push_back(true);
-            ft->paramVariable.push_back(true);
-            return ft;
         }
         if (name == "isAscii" || name == "isControl" || name == "isSpace"
             || name == "isNumber" || name == "isUpper" || name == "isLower"

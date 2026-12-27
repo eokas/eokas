@@ -961,8 +961,6 @@ namespace eokas
                 {
                     if (i > 0) params += ", ";
                     params += this->genType(f->params[i]);
-                    if (i < f->paramVariable.size() && f->paramVariable[i])
-                        params += "&";
                 }
                 return String::format("std::function<%s(%s)>", ret.cstr(), params.cstr());
             }
@@ -1178,8 +1176,6 @@ namespace eokas
         {
             if (i > 0) params += ", ";
             params += this->genType(func->params[i].type);
-            if (func->params[i].variable)
-                params += "&";
             params += " ";
             params += func->params[i].name;
         }
@@ -1570,8 +1566,6 @@ namespace eokas
         {
             if (i > 0) params += ", ";
             params += this->genType(func->params[i].type);
-            if (func->params[i].variable)
-                params += "&";
             params += " ";
             params += func->params[i].name;
         }
@@ -1784,25 +1778,6 @@ namespace eokas
         }
 
         std::vector<String> argExprs;
-        bool anyVar = false;
-        if (calleeFunc != nullptr)
-        {
-            for (const auto& p : calleeFunc->params)
-            {
-                if (p.variable)
-                    anyVar = true;
-            }
-        }
-        else if (expr->callee != nullptr && expr->callee->type != nullptr && expr->callee->type->isFunc())
-        {
-            auto* ft = static_cast<SemaTypeFunc*>(expr->callee->type);
-            for (bool variable : ft->paramVariable)
-            {
-                if (variable)
-                    anyVar = true;
-            }
-        }
-
         for (size_t i = 0; i < expr->args.size(); i++)
         {
             SemaType* expected = (i < expr->resolvedParams.size()) ? expr->resolvedParams[i] : nullptr;
@@ -1812,35 +1787,14 @@ namespace eokas
         }
 
         String args;
-        String bind;
-        if (anyVar)
+        for (size_t i = 0; i < argExprs.size(); i++)
         {
-            for (size_t i = 0; i < argExprs.size(); i++)
-            {
-                String name = String::format("_eokas_va%d", this->mTempSeq++);
-                bind += String::format("auto&& %s = %s; ", name.cstr(), argExprs[i].cstr());
-                if (i > 0) args += ", ";
-                args += name;
-            }
-        }
-        else
-        {
-            for (size_t i = 0; i < argExprs.size(); i++)
-            {
-                if (i > 0) args += ", ";
-                args += argExprs[i];
-            }
+            if (i > 0) args += ", ";
+            args += argExprs[i];
         }
 
         String call = String::format("%s%s(%s)", callee.cstr(), targs.cstr(), args.cstr());
-        String marshaled = this->marshalNativeCall(native, call);
-        if (!anyVar)
-            return marshaled;
-
-        String ret = this->genType(expr->type);
-        if (expr->type != nullptr && expr->type->isVoid())
-            return String::format("[&]() -> void { %s%s; }()", bind.cstr(), marshaled.cstr());
-        return String::format("[&]() -> %s { %sreturn %s; }()", ret.cstr(), bind.cstr(), marshaled.cstr());
+        return this->marshalNativeCall(native, call);
     }
 
     String CppBackend::genObjectValue(SemaExprObjectValue* expr)

@@ -306,13 +306,6 @@ namespace eokas
                     (int) i + 1,
                     SemaTypeRegistry::describe(out->args[i]->type).cstr(),
                     SemaTypeRegistry::describe(expected).cstr());
-            if (i < ft->paramVariable.size() && ft->paramVariable[i])
-            {
-                if (!this->isMutablePlace(out->args[i]))
-                    module->diagnostics().error("call",
-                        "argument %d is a 'var' parameter and must be a mutable place.",
-                        (int) i + 1);
-            }
         }
 
         out->type = binding.empty() ? ft->ret : this->substituteType(ft->ret, binding);

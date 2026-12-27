@@ -228,7 +228,13 @@ func log(val msg: String) -> void {
 ```
 
 - 不支持重载：同一模块内函数名唯一。
-- 形参 `val` 按值；`var` 按可变引用（类似按引用修改调用方对象）。
+- 形参 `val` / `var` 只表示函数体内能否对形参名再赋值；实参一律按形参类型的值语义传入。要对调用方写出，使用 `Ref<T>`，例如：
+
+```eokas
+var n: I32 = 0;
+val out: Ref<I32> = n;
+readInto(out);  // 签名示例：func readInto(val dst: Ref<I32>) -> Bool
+```
 
 ### 7.2 函数类型 `proc` 与函数值
 
@@ -370,7 +376,7 @@ module app.hello {
 | `eokas.base.color` | 颜色表示与转换 |
 | `eokas.base.json` | JSON 相关 |
 | `eokas.base.os` | 操作系统接口封装 |
-| `eokas.base.collections` | 变长线性表 `List<T>`（含 `set` / `resize`）与键值表 `Map<K, V>`，内部用 `Ref` 定长区。`count()` / `capacity()` 为 **`U64`**；`List` 的 `get` / `set` 下标仍为 `U32` |
+| `eokas.base.collections` | 变长线性表 `List<T>`（含 `set` / `resize`）与键值表 `Map<K, V>`，内部用 `Ref` 定长区。`List` 与 `Map` 的 **`count()` / `capacity()`** 及 **`List` 的 `get` / `set` / `insert` / `remove` 下标** 均为 **`U64`**，与 `Ref` / `String` 长度与下标一致 |
 | `eokas.base.hom` | HOM 相关数据结构。`jsonParse` / `homArray` / `homObject` 得到的根节点用完后调用 `drop()`；`get` / `getAt` 返回别名，不要单独 `drop` |
 
 ### 10.4 `eokas.crypto`
@@ -390,7 +396,7 @@ module app {
         return sha256(name);
     }
 
-    func incrementalSha(var partA: List<U8>, var partB: List<U8>) -> String {
+    func incrementalSha(val partA: List<U8>, val partB: List<U8>) -> String {
         var h = SHA256 { };
         h.reset();
         h.update(partA, 0, partA.count());

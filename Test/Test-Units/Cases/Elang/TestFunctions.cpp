@@ -40,6 +40,17 @@ EOKAS_TEST_CASE(specFunctionsParams) {
         "module demo {\n"
         "  func take(val x: I32) -> I32 { x = 1; return x; }\n"
         "};\n"));
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  import eokas.kernel;\n"
+        "  func writeBack(val x: Ref<I32>) -> void { x.set(2); }\n"
+        "  func f() -> I32 {\n"
+        "    var n: I32 = 1;\n"
+        "    val r: Ref<I32> = n;\n"
+        "    writeBack(r);\n"
+        "    return n;\n"
+        "  }\n"
+        "};\n"));
     return 0;
 }
 
