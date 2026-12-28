@@ -1724,13 +1724,15 @@ export func drop<T>(val ref: Ref<T>) -> void
 
 标准库模块 **`eokas.test`** 提供语言级单元测试表面，由 Library 包 `eokas.test` 实现（**不是**编译器 intrinsic）。使用方须在 `eokas.pkg` 中依赖该包，并显式 `import eokas.test;`；默认**不**隐式导入。本模块打印走 `eokas.io.console`（`writeLine`）。本版本**不**实现 `eokas test` CLI，也不扫描 `Tests/`。本模块**不提供**「期望编译失败」类断言；依赖 `parse`/`sema` 负例、`codegen` 输出检查或编译器内部 API 的回归须使用实现侧原生测试（本仓库中为 `Test/Test-Units`，含 `Cases/Elang/Fixtures/eokas.utests` 编译片段 catalog）；用户可见正向语义的可执行回归可置于依赖 `eokas.test` 的包中（本仓库参考实现为工程 `eokas.utests`），与上述原生测试**双轨**互补。
 
-失败模型：无 `throw` / `panic`。`expect` / `assert` 记录失败并继续当前 `test`（软断言），返回 `Bool`；须提前结束时由调用方 `if (!assert(...)) { return; }`。
+失败模型：无 `throw` / `panic`。`expect` / `assert` 记录失败并继续当前 `test`（软断言），返回 `Bool`；须提前结束时由调用方 `if (!assert(...)) { return; }`。`bench` 不参与失败计数与退出码。
 
 ```eokas
 export proc SuiteFn() -> void;
+export proc BenchFn(val n: U64) -> void;
 
 export func suite(val args: List<String>, val body: SuiteFn) -> I32;
 export func test(val name: String, val body: SuiteFn) -> void;
+export func bench(val name: String, val body: BenchFn) -> void;
 
 export struct Expect<T> {
     var actual: T;
@@ -1746,6 +1748,7 @@ export func skip(val msg: String) -> void;
 
 - `suite`：`args` 为 `eokas.base.collections` 导出的变长线性表 `List<String>`（包 `eokas.test` 已依赖 `eokas.base`）。若 `args.count() > 0`，保存 `args.get(0)` 为过滤子串（无参则跑全部），执行 `body`，打印摘要。`suite` **不**接管 `args` 的释放义务；调用方在 `suite` 返回后对 `args` 调用 `drop()`。进程入口 `main` 的形参为 `Ref<String>`，调用方须先将其元素拷入 `List<String>` 再传入 `suite`。退出码：全过 `0`，有失败 `1`，过滤无匹配 `2`。
 - `test`：立即执行单个用例。`name` 为**完整**用例名，须为 `ModulePath` 风格的点分标识符串（`Identifier ('.' Identifier)*`）；过滤与日志均用该全名。`test` 体（`SuiteFn` 回调）外调用 `expect` / `assert` / `fail` / `skip` 为错误。
+- `bench`：`name` 与过滤同 `test`。`body(n)` 须在内部按 `n` 次执行被测工作（典型 `while (i < n) { … }`）。实现自适应放大 `n` 并以墙钟报告 `ns/op`；`bench` 计入 `gMatched` 与摘要 `bench` 计数，不计入 `passed`/`failed`/`skipped`。耗时的准备须在 `bench(...)` 调用之前的 `suite` body 中完成，**不得**依赖基准体内的 setup 排除计时。
 - `expect(x).toBe(y)`：以 `==` 比较（遵循 `Equals` 的内置类型与用户 `struct` 均走该契约；`F32` / `F64` 仍按数值 `==`）。
 
 ## C 语言互操作

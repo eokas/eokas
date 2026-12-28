@@ -34,6 +34,7 @@
       "eokas.utests.base.os",
       "eokas.utests.crypto.hash",
       "eokas.utests.io",
+      "eokas.utests.test.bench",
       "eokas.utests.serials",
       "eokas.utests.serials.demo",
       "eokas.utests.serials.introduction",

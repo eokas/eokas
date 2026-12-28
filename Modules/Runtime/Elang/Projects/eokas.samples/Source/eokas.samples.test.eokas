@@ -15,6 +15,12 @@ module eokas.samples.test {
             test("math.add", func() -> void {
                 expect(1 + 1).toBe(2);
             });
+            bench("math.spin", func(val n: U64) -> void {
+                var i: U64 = 0;
+                while (i < n) {
+                    i = i + 1;
+                }
+            });
         });
     }
 };

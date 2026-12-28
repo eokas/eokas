@@ -28,6 +28,7 @@ module eokas.utests {
     import eokas.utests.base.os;
     import eokas.utests.crypto.hash;
     import eokas.utests.io;
+    import eokas.utests.test.bench;
     import eokas.utests.serials;
 
     func runTests(val args: List<String>) -> I32 {
@@ -59,6 +60,7 @@ module eokas.utests {
             runIo();
             runOs();
             runCryptoHash();
+            runTestBench();
         });
     }
 

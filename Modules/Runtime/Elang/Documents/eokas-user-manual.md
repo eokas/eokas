@@ -436,6 +436,12 @@ module my.tests {
                 expect(1 + 1).toBe(2);
                 assert(true, "must hold");
             });
+            bench("time.spin", func(val n: U64) -> void {
+                var i: U64 = 0;
+                while (i < n) {
+                    i = i + 1;
+                }
+            });
         });
         argv.drop();
         return rc;
@@ -446,6 +452,7 @@ module my.tests {
 - `suite` 返回进程退出码：全部通过 `0`，有失败 `1`，过滤无匹配 `2`。
 - `expect` / `assert` 失败时**不抛异常**；若须中止当前 `test`，使用 `if (!assert(cond, "msg")) { return; }`。
 - 用例名写作点分全名（如 `lang.variables.varCanBeReassigned`）；`expect` / `assert` / `fail` / `skip` 仅在 `test(..., func() { ... })` 回调体内使用。
+- `bench(name, func(n) { while (i < n) { … } })` 与 `test` 同 suite、同过滤；准备数据写在 `bench` 调用之前；`bench` 不影响退出码。
 
 完整样例：`eokas.samples.test`。
 

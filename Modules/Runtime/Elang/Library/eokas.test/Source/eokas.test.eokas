@@ -1,9 +1,11 @@
 module eokas.test {
     import eokas.kernel;
     import eokas.base.collections;
+    import eokas.base.timer;
     import eokas.io.console;
 
     export proc SuiteFn() -> void;
+    export proc BenchFn(val n: U64) -> void;
 
     struct CaseState {
         var name: String = "";
@@ -21,6 +23,10 @@ module eokas.test {
     var gPassed: I32 = 0;
     var gFailed: I32 = 0;
     var gSkipped: I32 = 0;
+    var gBenched: I32 = 0;
+
+    val BENCH_TARGET_WALL_US: I64 = 100000;
+    val BENCH_MAX_ITERATIONS: U64 = 1000000000;
 
     func appendMessage(val msg: String) -> void {
         gMessages.push(msg);
@@ -212,6 +218,44 @@ module eokas.test {
         clearMessages();
     }
 
+    export func bench(val name: String, val body: BenchFn) -> void {
+        if (caseNameLooksInvalid(name)) {
+            writeLine(join2("eokas.test: invalid case name: ", name));
+        }
+        if (!nameHasFilter(name, gFilter)) {
+            return;
+        }
+        gMatched = gMatched + 1;
+        var t = Timer { };
+        t.open();
+        var n: U64 = 1;
+        var elapsedUs: I64 = 0;
+        while (true) {
+            t.reset();
+            body(n);
+            elapsedUs = t.elapse(false);
+            if (elapsedUs >= BENCH_TARGET_WALL_US) {
+                break;
+            }
+            if (n >= BENCH_MAX_ITERATIONS) {
+                break;
+            }
+            n = n * 2;
+        }
+        t.close();
+        gBenched = gBenched + 1;
+        var ns: U64 = 0;
+        if (n > 0) {
+            var us = elapsedUs;
+            if (us < 0) {
+                us = 0;
+            }
+            ns = (us.toU64() * 1000) / n;
+        }
+        val tail = join2(n.toString(), join2("    ", ns.toString()));
+        writeLine(join3("  ", name, join2(" ... bench    ", join2(tail, " ns/op"))));
+    }
+
     export func suite(val args: List<String>, val body: SuiteFn) -> I32 {
         var argv = args;
         gFilter = "";
@@ -222,6 +266,7 @@ module eokas.test {
         gPassed = 0;
         gFailed = 0;
         gSkipped = 0;
+        gBenched = 0;
         gCurrent = CaseState { };
         clearMessages();
         writeLine("eokas.test");
@@ -235,7 +280,9 @@ module eokas.test {
         val summary3 = join2(summary2, gSkipped);
         val summary4 = join2(summary3, " skipped, ");
         val summary5 = join2(summary4, gPassed);
-        writeLine(join2(summary5, " passed"));
+        val summary6 = join2(summary5, " passed, ");
+        val summary7 = join2(summary6, gBenched);
+        writeLine(join2(summary7, " bench"));
         if (gFailed == 0) {
             return 0;
         }

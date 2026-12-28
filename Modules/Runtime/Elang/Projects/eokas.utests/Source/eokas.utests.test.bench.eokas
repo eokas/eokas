@@ -1,0 +1,16 @@
+module eokas.utests.test.bench {
+    import eokas.test;
+
+    export func runTestBench() -> void {
+        bench("test.bench.spin", func(val n: U64) -> void {
+            var i: U64 = 0;
+            while (i < n) {
+                var j: U64 = 0;
+                while (j < 32) {
+                    j = j + 1;
+                }
+                i = i + 1;
+            }
+        });
+    }
+};
