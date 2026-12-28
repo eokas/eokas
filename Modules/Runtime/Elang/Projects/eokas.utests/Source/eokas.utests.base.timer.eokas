@@ -1,0 +1,62 @@
+module eokas.utests.base.timer {
+    import eokas.test;
+    import eokas.base.timer;
+    import eokas.base.time;
+
+    func spin(val n: U64) -> void {
+        var i: U64 = 0;
+        while (i < n) {
+            i = i + 1;
+        }
+    }
+
+    export func runTimer() -> void {
+        test("base.timer.openCloseReset", func() -> void {
+            var t = Timer { };
+            t.open();
+            t.reset();
+            t.close();
+            expect(t.elapse(false) == 0).toBe(true);
+            t.open();
+            t.reset();
+            t.close();
+        });
+
+        test("base.timer.elapseMonotonicWithoutReset", func() -> void {
+            var t = Timer { };
+            t.open();
+            spin(50000);
+            val a = t.elapse(false);
+            spin(50000);
+            val b = t.elapse(false);
+            expect(b >= a).toBe(true);
+            expect(a >= 0).toBe(true);
+            t.close();
+        });
+
+        test("base.timer.elapseResetsAnchor", func() -> void {
+            var t = Timer { };
+            t.open();
+            spin(80000);
+            val total = t.elapse(false);
+            val afterResetRead = t.elapse(true);
+            spin(1000);
+            val peek = t.elapse(false);
+            expect(total > 0).toBe(true);
+            expect(afterResetRead > 0).toBe(true);
+            expect(peek < total).toBe(true);
+            t.close();
+        });
+
+        test("base.timer.microsecondsCompatibleWithTimeSpan", func() -> void {
+            var t = Timer { };
+            t.open();
+            spin(100000);
+            val us = t.elapse(true);
+            var span = timeSpanFromMicroseconds(us);
+            expect(span.usecs == us).toBe(true);
+            expect(us >= 0).toBe(true);
+            t.close();
+        });
+    }
+};

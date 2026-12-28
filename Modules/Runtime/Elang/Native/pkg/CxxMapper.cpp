@@ -284,6 +284,9 @@ namespace eokas
                 bool typeConst = false;
                 skipCv(typeConst);
 
+                if (matchIdent("struct"))
+                    skipCv(typeConst);
+
                 String base;
                 if (!parseIdent(base))
                 {
@@ -459,6 +462,20 @@ namespace eokas
             return false;
         }
 
+        SemaTypeStruct* ensureOpaqueStruct(SemaModule* module, const String& name)
+        {
+            if (SemaTypeSymbol* existing = module->getRoot()->getType(name, false))
+                return static_cast<SemaTypeStruct*>(existing->type);
+            auto* st = module->newType<SemaTypeStruct>(name);
+            auto* sym = module->newTypeSymbol();
+            sym->name = name;
+            sym->type = st;
+            sym->exported = true;
+            module->getRoot()->addType(sym);
+            module->exportedTypes[name] = sym;
+            return st;
+        }
+
         SemaType* mapCxxType(SemaProgram* program, SemaModule* module, const CxxType& type, SemaCxxOrigin& origin, String& error)
         {
             origin = SemaCxxOrigin::NONE;
@@ -478,7 +495,17 @@ namespace eokas
                 return nullptr;
 
             SemaType* mapped = mapScalar(reg, type.base);
-            if (mapped == nullptr && type.base != "void")
+            const bool opaqueStruct = mapped == nullptr && type.base != "void";
+
+            if (opaqueStruct && type.stars == 0 && !type.isRef)
+            {
+                error = String::format(
+                    "opaque C struct '%s' must be used as a pointer in the interop header.",
+                    type.base.cstr());
+                return nullptr;
+            }
+
+            if (!opaqueStruct && mapped == nullptr && type.base != "void")
             {
                 error = String::format("unsupported C++ type '%s' in interop header.", type.base.cstr());
                 return nullptr;
@@ -503,10 +530,11 @@ namespace eokas
                 origin = SemaCxxOrigin::VOID_PTR;
                 return SemaNewHandle(module, SemaTypeKind::REF, reg.typeU8());
             }
-            if (mapped == nullptr)
+            if (opaqueStruct)
             {
-                error = String::format("unsupported C++ type '%s' in interop header.", type.base.cstr());
-                return nullptr;
+                SemaTypeStruct* st = ensureOpaqueStruct(module, type.base);
+                origin = type.typeConst ? SemaCxxOrigin::C_CONST_PTR : SemaCxxOrigin::C_PTR;
+                return SemaNewHandle(module, SemaTypeKind::REF, st);
             }
             origin = type.typeConst ? SemaCxxOrigin::C_CONST_PTR : SemaCxxOrigin::C_PTR;
             return SemaNewHandle(module, SemaTypeKind::REF, mapped);

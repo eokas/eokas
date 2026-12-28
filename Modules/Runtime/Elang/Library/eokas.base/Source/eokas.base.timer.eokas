@@ -1,0 +1,35 @@
+module eokas.base.timer {
+    import eokas.base.native;
+
+    export struct Timer {
+        var state: Ref<TimerState>;
+
+        func open() -> void {
+            if (!this.state.valid()) {
+                this.state = timerOpen();
+            }
+        }
+
+        func close() -> void {
+            if (!this.state.valid()) {
+                return;
+            }
+            timerClose(this.state);
+            this.state.reset();
+        }
+
+        func reset() -> void {
+            if (!this.state.valid()) {
+                this.state = timerOpen();
+            }
+            timerReset(this.state);
+        }
+
+        func elapse(val resetAfterRead: Bool) -> I64 {
+            if (!this.state.valid()) {
+                return 0;
+            }
+            return timerElapse(this.state, resetAfterRead);
+        }
+    }
+};

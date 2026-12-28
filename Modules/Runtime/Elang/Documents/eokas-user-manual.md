@@ -373,6 +373,7 @@ module app.hello {
 | 模块 | 用途 |
 | ---- | ---- |
 | `eokas.base.time` | 时间点、时间戳、格式化字符串 |
+| `eokas.base.timer` | 高精度间隔计时（微秒）：`struct Timer`（`open` 取得 native `TimerState*`、`close` 释放、`reset`、`elapse(resetAfterRead)`） |
 | `eokas.base.color` | 颜色表示与转换 |
 | `eokas.base.json` | JSON 相关 |
 | `eokas.base.os` | 操作系统接口封装 |

@@ -26,6 +26,7 @@
       "eokas.utests.math.quat",
       "eokas.utests.math.geometry",
       "eokas.utests.base.time",
+      "eokas.utests.base.timer",
       "eokas.utests.base.color",
       "eokas.utests.base.collections",
       "eokas.utests.base.hom",

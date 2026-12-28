@@ -1,12 +1,13 @@
 {
   "name": "eokas.base",
   "version": "1.0.0",
-  "description": "Time, color, pixels, collections, HOM, JSON and OS",
+  "description": "Time, timer, color, pixels, collections, HOM, JSON and OS",
   "eokas": {
     "engine": "eokas@01",
     "source": "./Source/",
     "modules": [
       "eokas.base.time",
+      "eokas.base.timer",
       "eokas.base.color",
       "eokas.base.hom",
       "eokas.base.json",

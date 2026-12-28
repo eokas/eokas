@@ -20,6 +20,7 @@ module eokas.utests {
     import eokas.utests.math.quat;
     import eokas.utests.math.geometry;
     import eokas.utests.base.time;
+    import eokas.utests.base.timer;
     import eokas.utests.base.color;
     import eokas.utests.base.collections;
     import eokas.utests.base.json;
@@ -50,6 +51,7 @@ module eokas.utests {
             runQuat();
             runGeometry();
             runTime();
+            runTimer();
             runColor();
             runCollections();
             runJson();

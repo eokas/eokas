@@ -399,8 +399,8 @@ namespace eokas
         this->line("        }");
         this->line("        throw std::runtime_error(\"Ref access on invalid reference\");");
         this->line("    }");
-        this->line("    T get() { return *ptr(); }");
-        this->line("    void set(const T& v) { *ptr() = v; }");
+        this->line("    T get() const { return *const_cast<eokas_ref*>(this)->ptr(); }");
+        this->line("    void set(const T& v) const { *const_cast<eokas_ref*>(this)->ptr() = v; }");
         this->line("    void reset() {");
         this->line("        if (region != nullptr) region->release();");
         this->line("        kind = NONE;");
@@ -506,6 +506,33 @@ namespace eokas
     bool CppBackend::emitCPrototypes(const std::vector<SemaModule*>& modules)
     {
         bool any = false;
+        std::map<String, bool> opaqueFwd;
+        for (SemaModule* module : modules)
+        {
+            if (module == nullptr || !module->isC)
+                continue;
+            for (const auto& kv : module->exportedTypes)
+            {
+                if (kv.second == nullptr || kv.second->type == nullptr)
+                    continue;
+                if (kv.second->type->getKind() != SemaTypeKind::STRUCT)
+                    continue;
+                auto* st = static_cast<SemaTypeStruct*>(kv.second->type);
+                if (!st->fields.empty() || !st->methods.empty())
+                    continue;
+                opaqueFwd[st->getName()] = true;
+            }
+        }
+        if (!opaqueFwd.empty())
+        {
+            for (const auto& kv : opaqueFwd)
+            {
+                this->line(String::format(
+                    "struct %s { unsigned char _eokas_opaque; };",
+                    kv.first.cstr()));
+            }
+            this->line("");
+        }
         for (SemaModule* module : modules)
         {
             if (module == nullptr || !module->isC)
@@ -1824,9 +1851,16 @@ namespace eokas
                 args += this->coerceExpr(provided, st->fields[i].type);
             else if (st->fields[i].value != nullptr)
                 args += this->coerceExpr(st->fields[i].value, st->fields[i].type);
+            else if (st->fields[i].type != nullptr && st->fields[i].type->isRef())
+            {
+                auto* h = static_cast<SemaTypeHandle*>(st->fields[i].type);
+                args += String::format("%s()", this->genType(h).cstr());
+            }
             else
                 args += "{}";
         }
+        if (expr->members.empty() && args.isEmpty())
+            return String::format("%s()", typeName.cstr());
         return String::format("%s(%s)", typeName.cstr(), args.cstr());
     }
 

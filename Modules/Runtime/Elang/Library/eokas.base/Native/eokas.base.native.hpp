@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "eokas.base.timer.h"
 
 extern "C" {
 
@@ -58,5 +59,10 @@ const char* osNicListFamily(int64_t list, int32_t i);
 const char* osNicListMac(int64_t list, int32_t i);
 int32_t osNicListInternal(int64_t list, int32_t i);
 void osNicListClose(int64_t list);
+
+struct TimerState* timerOpen(void);
+void timerClose(struct TimerState* state);
+void timerReset(struct TimerState* state);
+int64_t timerElapse(struct TimerState* state, int32_t resetAfterRead);
 
 }
