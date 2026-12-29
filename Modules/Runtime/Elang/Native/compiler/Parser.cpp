@@ -538,6 +538,9 @@ namespace eokas {
 			case Token::FUNC:
 				right = this->parseFuncDef(p, true);
 			break;
+			case Token::MAKE:
+				right = this->parseMakeExpr(p);
+			break;
 			case Token::ID:
 			case Token::SELF:
 			case Token::THIS:
@@ -560,6 +563,7 @@ namespace eokas {
 			case Token::STRING:
 			case Token::TRUE:
 			case Token::FALSE:
+			case Token::MAKE:
 				return this->parseExprSuffixes(p, right);
 			default:
 				return right;
@@ -623,11 +627,11 @@ namespace eokas {
 
 			if(this->checkToken(Token::LCB, false, false)) {
 				if(typeName == "Array") {
-					this->error("Array<T> is removed; use Ref<T> with make from eokas.kernel.");
+					this->error("Array<T> is removed; use make Type[count] { } with Ref<T>.");
 					return nullptr;
 				}
 				if(typeName == "Heap") {
-					this->error("Heap is removed; use Ref<T> with make from eokas.kernel.");
+					this->error("Heap is removed; use make Type[count] { } with Ref<T>.");
 					return nullptr;
 				}
 				auto* typeNode = factory->create<AstNodeTypeRef>(p);
@@ -920,11 +924,11 @@ namespace eokas {
 		errorMsg = savedErr;
 
 		if(type->name == "Array") {
-			this->error("Array<T> is removed; use Ref<T> with make from eokas.kernel.");
+			this->error("Array<T> is removed; use make Type[count] { } with Ref<T>.");
 			return nullptr;
 		}
 		if(type->name == "Heap") {
-			this->error("Heap is removed; use Ref<T> with make from eokas.kernel.");
+			this->error("Heap is removed; use make Type[count] { } with Ref<T>.");
 			return nullptr;
 		}
 		if(isStruct || empty)
@@ -1111,6 +1115,10 @@ namespace eokas {
 			break;
 			case Token::LCB:
 				stmt = this->parseStmtBlock(p);
+			break;
+			case Token::DROP:
+				stmt = this->parseStmtDrop(p);
+			semicolon = true;
 			break;
 			default:
 				stmt = this->parseStmtAssignOrCall(p);
@@ -1601,6 +1609,60 @@ namespace eokas {
 			node->stmts.push_back(stmt);
 			this->checkToken(Token::SEMICOLON, false);
 		}
+
+		return node;
+	}
+
+	AstNodeExpr* Parser::parseMakeExpr(AstNode* p) {
+		if(!this->checkToken(Token::MAKE))
+			return nullptr;
+
+		auto* node = factory->create<AstNodeMakeExpr>(p);
+		node->elementType = this->parseType(node);
+		if(node->elementType == nullptr)
+			return nullptr;
+
+		if(!this->checkToken(Token::LSB))
+			return nullptr;
+
+		node->count = this->parseExpr(node);
+		if(node->count == nullptr)
+			return nullptr;
+
+		if(!this->checkToken(Token::RSB))
+			return nullptr;
+
+		if(!this->parseMakeInitList(node))
+			return nullptr;
+
+		return node;
+	}
+
+	bool Parser::parseMakeInitList(AstNodeMakeExpr* node) {
+		if(node == nullptr || !this->checkToken(Token::LCB))
+			return false;
+
+		while(!this->checkToken(Token::RCB, false)) {
+			if(!node->inits.empty() && !this->checkToken(Token::COMMA))
+				return false;
+
+			AstNodeExpr* elem = this->parseExpr(node);
+			if(elem == nullptr)
+				return false;
+			node->inits.push_back(elem);
+		}
+
+		return this->checkToken(Token::RCB);
+	}
+
+	AstNodeDropStmt* Parser::parseStmtDrop(AstNode* p) {
+		if(!this->checkToken(Token::DROP))
+			return nullptr;
+
+		auto* node = factory->create<AstNodeDropStmt>(p);
+		node->target = this->parseExprSuffixed(node);
+		if(node->target == nullptr)
+			return nullptr;
 
 		return node;
 	}

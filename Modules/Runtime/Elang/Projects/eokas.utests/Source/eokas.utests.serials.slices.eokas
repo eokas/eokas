@@ -1,17 +1,16 @@
 module eokas.utests.serials.slices {
     import eokas.test;
-    import eokas.kernel;
 
     export func runSerialsSlices() -> void {
         test("serials.slices.emptyAndLiteralSlice", func() -> void {
-            var empty = make<I32>(0);
+            var empty = make I32[0] { };
             expect(empty.count() == 0).toBe(true);
-            var words = make<String>(2);
+            var words = make String[2] { };
             words.at(0).set("Go");
             words.at(1).set("Slices");
             expect(words.count() == 2).toBe(true);
-            drop(empty);
-            drop(words);
+            drop empty;
+            drop words;
         });
     }
 };

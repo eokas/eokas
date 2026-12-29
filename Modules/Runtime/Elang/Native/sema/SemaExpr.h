@@ -138,6 +138,14 @@ namespace eokas
         SemaExprObjectRef() : SemaExpr(SemaExprKind::OBJECT_REF) {}
     };
 
+    struct SemaExprMake : public SemaExpr
+    {
+        SemaType* elementType = nullptr;
+        SemaExpr* count = nullptr;
+        std::vector<SemaExpr*> inits = {};
+        SemaExprMake() : SemaExpr(SemaExprKind::MAKE) {}
+    };
+
     struct SemaExprError : public SemaExpr
     {
         SemaExprError() : SemaExpr(SemaExprKind::ERROR_EXPR) {}
@@ -168,7 +176,7 @@ namespace eokas
         SemaScope* scope = nullptr;
         bool isMain = false;
         bool externC = false;
-        bool isIntrinsic = false; // eokas.kernel make / drop; body provided by backend
+        bool isIntrinsic = false; // reserved for compiler-provided func bodies
         AstNodeFuncDef* node = nullptr;
     };
 }

@@ -36,7 +36,7 @@ module app.main {
 };
 ```
 
-`args` 为运行时构造的 `Ref<String>` 定长区，**不要**在 `main` 内 `drop(args)`；返回后由运行时释放。`args` 仅包含传给程序的参数，不含 `eokas run` 的 flag，也不含可执行文件路径。
+`args` 为运行时构造的 `Ref<String>` 定长区，**不要**在 `main` 内写 `drop args;`；返回后由运行时释放。`args` 仅包含传给程序的参数，不含 `eokas run` 的 flag，也不含可执行文件路径。
 
 ### 2.1 最小 `eokas.pkg`（可执行）
 
@@ -106,7 +106,7 @@ module my.demo {
 | 动态序列 | `eokas.base.collections` 的 `List<T>`：`push` / `get` / `set`，用完后 `drop()` | 栈数组、`malloc` + `[]` |
 | 结构体构造 | `Point { x = 1, y = 2 }` | `struct Point p = {1,2}` |
 | 字符串拼接 | `a.concat(b)` | `+` — **不支持**对 `String` |
-| 堆内存 | `import eokas.kernel` 后 `make` / `at` / `get` / `set` / `drop` 管理定长 `Ref<T>` 区 | `malloc` / `free` 无直接对应 |
+| 堆内存 | 关键字 `make Type[count] { }` / `drop x;` 与 `at` / `get` / `set` 管理定长 `Ref<T>` 区 | `malloc` / `free` 无直接对应 |
 | `void` | 仅出现在函数返回类型 `-> void` | 不能用于变量类型 |
 
 命名约定：**类型名**大驼峰（`MyStruct`），**变量与函数**小驼峰（`myFunc`）。
@@ -115,7 +115,7 @@ module my.demo {
 
 ### 5.1 内置标量与常用类型
 
-整数：`I8` … `I64`、`U8` … `U64`；浮点：`F32`、`F64`；`Bool`、`Char`、`String`。长度与 `String` 的字节索引均为 **`U64`**：`String.count()` / `String.at(index)`、`Ref.count()` / `Ref.at(index)`、`make<T>(x)` 的 `x`。
+整数：`I8` … `I64`、`U8` … `U64`；浮点：`F32`、`F64`；`Bool`、`Char`、`String`。长度与 `String` 的字节索引均为 **`U64`**：`String.count()` / `String.at(index)`、`Ref.count()` / `Ref.at(index)`、`make Type[count]` 的 `count`。
 
 `var` 可重新赋值；`val` 初始化后不可再赋（初始化式可以是运行时表达式，例如 `val x = n`）。对 `struct` 实例，`val` 字段与不可变绑定上的 `var` 字段均不可在构造后再赋值。
 
@@ -138,25 +138,23 @@ var ch: Char = '中';
 - **表达式**里算术等只按同族升格，不会自动 `To*`；需要时显式 `.toI32()` 等。
 - 不能把整数字面量直接赋给浮点槽位，也不能把浮点字面量用于整数槽位。
 
-`ToI8` … `ToString` 契约名在模块根作用域可见，**无需** `import eokas.kernel`（与 `make`/`drop` 不同）。
+`ToI8` … `ToString` 契约名在模块根作用域可见，**无需** `import eokas.kernel`。
 
 `I8`…`U64`、`String`、`Bool`、`Char` 遵循 `Equals` 与 `Compare`；`F32`/`F64` 遵循 `Compare`。这些类型可作对应约束的类型实参，并可调用 `.equals()` / `.compare()`。细则以语言规范为准。
 
 ### 5.3 引用 `Ref<T>`
 
-`Ref<T>` 指向一个 `T`，也可以指向 `make<T>(x)` 一次分配的定长元素区。存活期内长度不变；make 区由 `drop` 释放，离开作用域**不会**自动释放。未初始化的 `Ref<T>` 值为 **None**。需要变长线性表时使用 `eokas.base.collections` 的 `List<T>`。
+`Ref<T>` 指向一个 `T`，也可以指向 `make Type[count] { }` 一次分配的定长元素区。存活期内长度不变；make 区由 `drop` 语句释放，离开作用域**不会**自动释放。未初始化的 `Ref<T>` 值为 **None**。需要变长线性表时使用 `eokas.base.collections` 的 `List<T>`。
 
 ```eokas
 module demo.ref {
-    import eokas.kernel;
-
     func useRef() -> void {
-        val h = make<I64>(3);
+        val h = make I64[3] { };
         h.at(0).set(42);
         val r: Ref<I64> = h.at(0);
         r.set(r.get() + 1);
         val v: I64 = h.at(0).get();
-        drop(h);
+        drop h;
 
         val x = 0;
         val local: Ref<I32> = x;
@@ -167,12 +165,12 @@ module demo.ref {
 
 要点：
 
-- **没有**花括号或 `[]` 字面量；定长区用 `count` / `at` 访问，长度与索引均为 **`U64`**。`make<T>(x)` 的 `x` 亦为 **`U64`**。按下标读写写成 `at(i).get()` / `at(i).set(v)`。`get()` / `set(v)` 读写当前所指的那一个元素。**没有** `push` / `pop`。
-- `drop` 必须对每个 make 区恰好调用一次（**进程 `main` 的 `args` 除外**，由运行时 `drop`）。不要对 `at` 得到的元素引用、局部绑定引用或 C 指针调用 `drop`。
+- 定长区用 `make Type[count] { init-list }` 创建、`drop x;` 释放；用 `count` / `at` 访问，长度与索引均为 **`U64`**。`count` 亦为 **`U64`** 相容表达式。按下标读写写成 `at(i).get()` / `at(i).set(v)`。`get()` / `set(v)` 读写当前所指的那一个元素。**没有** `push` / `pop`。
+- `drop` 语句必须对每个 make 区恰好使用一次（**进程 `main` 的 `args` 除外**，由运行时释放）。不要对 `at` 得到的元素引用、局部绑定引用或 C 指针写 `drop`。
 - `Ref<T>` 的 `valid()` 表示当前值是否**非 None**。
 - `drop` 之后，所有指向该区的 make 起源别名以及由该区 `at` 得到的元素 `Ref` 都变为 None，`valid()` 为 `false`。
 - 由 `at` 得到的 `Ref` 指向固定下标处的元素；元素不搬移，该引用在所属 make 区被 `drop` 前一直有效。
-- `make<Ref<U>>(n)` 合法，元素初始为 None。
+- `make Ref<U>[n] { }` 合法，元素初始为 None。
 - `val x = 0; val ref: Ref<I32> = x;` 使 `ref` 指向 `x`；`ref.set` 会写回 `x`。
 
 ## 6. 控制流
@@ -411,7 +409,7 @@ module app {
 
 ### 10.5 `eokas.kernel`
 
-- `import eokas.kernel;` 后使用 `make<T>`、`drop<T>` 管理 make 起源的 `Ref<T>` 定长区。
+- 使用关键字 `make Type[count] { init-list }` / `drop x;` 管理 make 起源的 `Ref<T>` 定长区（**无需** `import eokas.kernel`）。
 - 运算符与转换契约（`Add`、`ToString` 等）由内核注入，见语言规范「标准库模块 `eokas.kernel`」。
 
 ### 10.6 `eokas.test`
@@ -528,7 +526,7 @@ struct ApiPoint {
 | 模块未找到 | `import` 的 `ModulePath` 不在依赖包的 `eokas.modules` / `native.modules` 中 |
 | `eokas.modules` 校验失败 | 清单登记的模块与 `Source` 中 `module` 声明不一致 |
 | 多个 `main` | 可执行包只能有一个标准签名 `func main(val args: Ref<String>) -> I32` |
-| `Ref` / `make` 相关错误 | 未 `import eokas.kernel`、未 `drop`（`main` 的 `args` 除外）、对 None 调用 `count` / `get` / `set` / `at` / `drop`，使用了已删除的 `Heap` / `push` / `pop` / `[]` / `Array`，或把临时值写入 `Ref<T>` 槽；变长列表用 `eokas.base.collections` 的 `List<T>` |
+| `Ref` / `make` 相关错误 | 未 `drop` make 区（`main` 的 `args` 除外）、对 None 调用 `count` / `get` / `set` / `at` / `drop`，使用了已删除的 `Heap` / `push` / `pop` / `[]` / `Array`，或把临时值写入 `Ref<T>` 槽；变长列表用 `eokas.base.collections` 的 `List<T>` |
 | 契约方法不匹配 | 实例方法签名必须与 `schema` 声明**逐字相同**（参数类型为契约名本身） |
 
 ---

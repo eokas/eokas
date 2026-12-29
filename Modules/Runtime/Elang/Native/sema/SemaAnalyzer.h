@@ -39,6 +39,7 @@ namespace eokas
 
         // ---- type resolution ----
         SemaType* resolveType(AstNodeTypeRef* node, SemaScope* scope);
+        SemaType* resolveReturnType(AstNodeTypeRef* node, SemaScope* scope);
         SemaType* resolveHandleType(const String& name, SemaTypeKind kind, AstNodeTypeRef* node, SemaScope* scope);
         SemaTypeStruct* instantiateStruct(SemaTypeStruct* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
         SemaType* selfStructType(SemaTypeStruct* type, SemaScope* scope);
@@ -71,6 +72,7 @@ namespace eokas
         SemaStmt* analyzeWhile(AstNodeWhile* node, SemaScope* scope);
         SemaStmt* analyzeSwitch(AstNodeSwitch* node, SemaScope* scope);
         SemaStmt* analyzeInvoke(AstNodeInvoke* node, SemaScope* scope);
+        SemaStmt* analyzeDropStmt(AstNodeDropStmt* node, SemaScope* scope);
 
         // ---- expressions ----
         SemaExpr* analyzeExpr(AstNodeExpr* node, SemaScope* scope);
@@ -84,6 +86,7 @@ namespace eokas
         SemaExpr* analyzeArrayValue(AstNodeArrayValue* node, SemaScope* scope);
         SemaExpr* analyzeObjectValue(AstNodeObjectValue* node, SemaScope* scope);
         SemaExpr* analyzeObjectRef(AstNodeObjectRef* node, SemaScope* scope);
+        SemaExpr* analyzeMakeExpr(AstNodeMakeExpr* node, SemaScope* scope);
 
         // ---- compile-time constants (see SemaConstEval.cpp) ----
         bool isConstValSymbol(SemaValueSymbol* sym) const;

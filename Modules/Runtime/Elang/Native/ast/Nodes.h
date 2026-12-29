@@ -478,6 +478,26 @@ namespace eokas
 			: AstNodeStmt(AstCategory::INVOKE, parent)
 		{ }
 	};
+
+	struct AstNodeMakeExpr : public AstNodeExpr
+	{
+		AstNodeTypeRef* elementType = nullptr;
+		AstNodeExpr* count = nullptr;
+		std::vector<AstNodeExpr*> inits = {};
+
+		explicit AstNodeMakeExpr(AstNode* parent)
+			: AstNodeExpr(AstCategory::MAKE_EXPR, parent)
+		{}
+	};
+
+	struct AstNodeDropStmt : public AstNodeStmt
+	{
+		AstNodeExpr* target = nullptr;
+
+		explicit AstNodeDropStmt(AstNode* parent)
+			: AstNodeStmt(AstCategory::DROP_STMT, parent)
+		{}
+	};
 }
 
 #endif//_EOKAS_AST_NODES_H_

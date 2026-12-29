@@ -45,13 +45,14 @@ namespace eokas
         LITERAL_INT, LITERAL_FLOAT, LITERAL_BOOL, LITERAL_CHAR, LITERAL_STRING,
         SYMBOL_REF, FUNC_REF, FUNC_DEF,
         ARRAY_VALUE, ARRAY_REF, OBJECT_VALUE, OBJECT_REF,
+        MAKE,
         ERROR_EXPR,
     };
 
     enum class SemaStmtKind
     {
         BLOCK, SYMBOL_DEF, ASSIGN, RETURN,
-        IF, FOR, WHILE, SWITCH, BREAK, CONTINUE, INVOKE,
+        IF, FOR, WHILE, SWITCH, BREAK, CONTINUE, INVOKE, DROP,
     };
 
     enum class SemaDeclKind

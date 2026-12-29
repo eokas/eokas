@@ -32,7 +32,7 @@ Eokas 是一种更现代的 C 语言：在保留 C 语言核心语义与习惯�
 
 ### 保留字
 
-保留字为语言预留、不可用作普通标识符的记号。下列表格为本规范**当前版本**之完整保留字表（共 **28** 项）；今后新增保留字须在规范修订中显式增补并更新本表。
+保留字为语言预留、不可用作普通标识符的记号。下列表格为本规范**当前版本**之完整保留字表（共 **30** 项）；今后新增保留字须在规范修订中显式增补并更新本表。
 
 | 类别 | 关键字 |
 | ---- | ------ |
@@ -41,6 +41,7 @@ Eokas 是一种更现代的 C 语言：在保留 C 语言核心语义与习惯�
 | 可调用 | `func` |
 | 模块 | `module`、`import`、`export` |
 | 控制流 | `if`、`else`、`switch`、`case`、`default`、`break`、`continue`、`for`、`while`、`return` |
+| 引用区 | `make`、`drop` |
 | 签名专用 | `void` |
 | 字面量 / 隐式绑定 | `true`、`false`、`this`、`self` |
 
@@ -141,14 +142,14 @@ Eokas 提供下列内置类型，名称即类型名，在类型注解与上下�
 
 `Ref<T>` **不得**用 `Ref<T>{…}`、`[…]`、`new`、`Ref(...)` 或其它未定义记号构造。形如 `Ref(...)` 的调用为函数调用语义，**不是**引用构造。`Ref<T>` **无**字面量形式。进程入口 `main` 的 `args` 由运行时 `make` 与 `drop`，见「入口函数」。
 
-**默认初值**：未写初始化表达式且已给出类型注解 `Ref<T>` 时，值为 **None**。`valid()` 为 `false`。`make<Ref<U>>(…)` 合法，元素初始为 None。
+**默认初值**：未写初始化表达式且已给出类型注解 `Ref<T>` 时，值为 **None**。`valid()` 为 `false`。`make Ref<U>[…] { }` 合法，元素初始为 None。
 
 **引用、别名与可变性**
 
 - `var` / `val` 绑定持有的是引用。赋值、实参按值传递均**复制引用**，不复制所指对象或元素区；复制后多方别名同一对象或同一块区。
 - 通过 `val` 声明的 `Ref<T>` 绑定：**不得**对绑定名再赋值；**允许**调用下表全部内置 API（含 `set` 修改所指对象或元素值），**允许**经 `at` 得到的 `Ref<T>` 调用 `set`。元素个数不可改。
 - 通过 `var` 声明的 `Ref<T>` 绑定：另允许将绑定再赋为另一 `Ref<T>`。
-- 引用复制**不**转移释放义务。对同一块 make 区 `drop` 恰好一次是程序义务；未 `drop` 即不可达为资源泄漏（本版本不强制静态检查）。`drop` 之后，所有指向该区的 **make 起源**别名**自动变为 None**；由该区 `at` 得到的元素 `Ref` 亦自动变为 None。对 None 调用 `count` / `at` / `get` / `set` / `drop` 为运行期错误。例外：进程入口 `main` 的形参 `args` 由运行时 `make` 并在 `main` 返回后 `drop`，函数体内不承担这次 `drop`，且体内调用 `drop(args)` 为编译错误（见「入口函数」）。
+- 引用复制**不**转移释放义务。对同一块 make 区 `drop` 恰好一次是程序义务；未 `drop` 即不可达为资源泄漏（本版本不强制静态检查）。`drop` 之后，所有指向该区的 **make 起源**别名**自动变为 None**；由该区 `at` 得到的元素 `Ref` 亦自动变为 None。对 None 调用 `count` / `at` / `get` / `set` / `drop` 为运行期错误。例外：进程入口 `main` 的形参 `args` 由运行时 `make` 并在 `main` 返回后 `drop`，函数体内不承担这次 `drop`，且体内写 `drop args;` 为编译错误（见「入口函数」）。
 - 离开作用域**不**自动 `drop`。用户 `struct` 字段持有 `Ref<T>` 时，结构体实例结束**不**级联 `drop`。嵌套 `Ref<Ref<U>>` 的外层 `drop` **不**递归 `drop` 内层区。
 - `reset()` 只把**该** `Ref` 置为 None，**不** `drop` 所指区，**不**改元素值。
 
@@ -169,38 +170,36 @@ Eokas 提供下列内置类型，名称即类型名，在类型注解与上下�
 
 `at` 的越界由方法**内部**检查并报运行期错误（可判定的常量越界宜另在编译期报错，**不能**代替内部检查）。
 
-**创建与释放（`eokas.kernel`）**
+**创建与释放（关键字 `make` / `drop`）**
 
-make 定长区的创建与释放**仅**通过模块 `eokas.kernel` 导出的下列泛型顶层函数（使用方须 `import eokas.kernel;`，见「标准库模块 `eokas.kernel`」）：
+make 定长区的创建与释放为**语言关键字**，**无需** `import eokas.kernel`：
 
 ```eokas
-func make<T>(val x: U64) -> Ref<T>
-func drop<T>(val ref: Ref<T>) -> void
+val x = make ElementType[count] { init-list };
+drop x;
 ```
 
-- `make<T>(x)`：分配含 `x` 个元素的区；每个元素初始化为 `T` 的**默认初值**。返回指向该定长区的 **make 起源** `Ref<T>`。`T` 无默认初值 → **编译错误**。标量默认 `0` / `false`；`Char` 为 `'\x00'`；`String` 为 `""`；`Ref<U>` 为 None；用户 `struct` 须各字段均有字段默认值。`x == 0` 仍得到须 `drop` 的引用，该引用不是 None。分配失败（含元素区尺寸溢出）为运行期错误，**不**返回 None。调用处须写出类型实参（无法仅由 `x` 推断 `T`）。整数字面量可适配到 `U64` 槽。该起源的 `Ref`：`count()` 等于 `x`；`get` / `set` 作用于下标 `0`；`at(i)` 得到**元素起源**引用。
-- `drop<T>(ref)`：仅释放 **make 起源**定长区。先对仍存在的元素执行该类型的释放语义（`String` 释放其字符存储；标量无额外动作；元素类型为 `Ref<U>` 时**不**递归 `drop` 内层），再释放元素存储。与此同时，所有指向该区的 make 起源别名以及由该区 `at` 得到的**所有**元素 `Ref` **自动变为 None**。`T` 可由实参推断。对 None 调用为运行期错误。对**元素起源**、**绑定起源**、**C 起源**的 `Ref` 调用 `drop` 为运行期错误。
+- `make ElementType[count] { init-list }`：分配含 `count`（**`U64`** 相容）个元素的区。`{}` 表示全部元素为 `ElementType` 的**默认初值**；非空 `init-list` 按顺序初始化下标 `0 .. k-1`，其余下标仍用默认初值；`init-list` 元素个数**不得**大于 `count`（`count` 为编译期常量时可静态检查）。若存在须默认初值填充的下标，则 `ElementType` 须有默认初值，否则**编译错误**。标量默认 `0` / `false`；`Char` 为 `'\x00'`；`String` 为 `""`；`Ref<U>` 为 None；用户 `struct` 须各字段均有字段默认值。`count == 0` 仍得到须 `drop` 的引用，该引用不是 None。分配失败（含元素区尺寸溢出）为运行期错误，**不**返回 None。返回 **make 起源** `Ref<ElementType>`；该起源的 `count()` 等于创建时的 `count`；`get` / `set` 作用于下标 `0`；`at(i)` 得到**元素起源**引用。
+- `drop` **语句** `drop expr;`：仅释放 **make 起源**定长区。先对仍存在的元素执行该类型的释放语义（`String` 释放其字符存储；标量无额外动作；元素类型为 `Ref<U>` 时**不**递归 `drop` 内层），再释放元素存储。与此同时，所有指向该区的 make 起源别名以及由该区 `at` 得到的**所有**元素 `Ref` **自动变为 None**。对 None 调用为运行期错误。对**元素起源**、**绑定起源**、**C 起源**的 `Ref` 调用 `drop` 为运行期错误。
 
 ```eokas
 module app.demo {
-    import eokas.kernel;
-
     func demo() -> void {
-        val x = make<I64>(10);
+        val x = make I64[10] { };
         x.at(0).set(1);
         val r: Ref<I64> = x.at(0);
         r.set(r.get() + 1);
         val v: I64 = x.at(0).get();
-        drop(x);
+        drop x;
     }
 };
 ```
 
 **取得途径**分为四种起源，可观察语义不同：
 
-- **make 定长区**：`make<T>(x)` 的返回值，以及与之别名的 `Ref<T>`。指向该定长区；`count()` 为 `x`。所属区被 `drop` 后，该起源的所有别名 **自动变为 None**。
+- **make 定长区**：`make` 表达式的返回值，以及与之别名的 `Ref<T>`。指向该定长区；`count()` 为创建时的长度。所属区被 `drop` 后，该起源的所有别名 **自动变为 None**。
 - **`at` 元素**：`Ref<U>.at` 在 `U` 与 `T` 类型相同时返回 `Ref<T>`。该起源指向固定下标处的元素；元素不搬移。视为长度 1 的区。若所属 make 区被 `drop`，该 `Ref` **自动变为 None**。对绑定起源或 C 起源调用 `at(0)` 得到的引用，分别保持绑定起源或 C 起源。
-- **绑定位置**：目标槽类型为 `Ref<T>`，且右侧是类型**恰好为** `T` 的**位置**时，将该位置写入该槽，得到指向该位置存储的 `Ref<T>`（见「类型相容」）。合法位置为：`var` / `val` 局部绑定、`val` / `var` 形参、`struct` 字段路径（含 `this.field`、嵌套 `a.b.c`）。字面量、算术、调用返回值等临时值**不得**写入 `Ref<T>` 槽。不插入 `To*`，不做数值升格。无注解的 `val r = x` 仍由 `x` 推断为 `T`，**不会**变成 `Ref<T>`。该转换是语言槽位规则，**不**要求 `import eokas.kernel`。`val` 与 `var` 均可被引用；`val` 仍禁止对名字做赋值语句；经 `Ref.set` **可以**改写该绑定的值。绑定起源视为长度 1 的区。所指位置离开作用域或被销毁后，继续 `get` / `set` 是程序义务错误；本版本不做借用检查，也不在作用域结束时把该 `Ref` 置为 None。绑定起源**不**因某个 make 区的 `drop` 而自动变为 None。对绑定起源调用 `drop` 为运行期错误。
+- **绑定位置**：目标槽类型为 `Ref<T>`，且右侧是类型**恰好为** `T` 的**位置**时，将该位置写入该槽，得到指向该位置存储的 `Ref<T>`（见「类型相容」）。合法位置为：`var` / `val` 局部绑定、`val` / `var` 形参、`struct` 字段路径（含 `this.field`、嵌套 `a.b.c`）。字面量、算术、调用返回值等临时值**不得**写入 `Ref<T>` 槽。不插入 `To*`，不做数值升格。无注解的 `val r = x` 仍由 `x` 推断为 `T`，**不会**变成 `Ref<T>`。该转换是语言槽位规则。`val` 与 `var` 均可被引用；`val` 仍禁止对名字做赋值语句；经 `Ref.set` **可以**改写该绑定的值。绑定起源视为长度 1 的区。所指位置离开作用域或被销毁后，继续 `get` / `set` 是程序义务错误；本版本不做借用检查，也不在作用域结束时把该 `Ref` 置为 None。绑定起源**不**因某个 make 区的 `drop` 而自动变为 None。对绑定起源调用 `drop` 为运行期错误。
 - **C 语言互操作**：起源为 `T*` / `void*` 的映射（见「C 语言互操作」之「类型映射」）。该起源仍与 **C 语言指针** 在 ABI 层面对齐（可空、与 C 互操作传递）；规范不固定 `sizeof`，但要求实现按平台指针对齐。视为长度 1 的区。该起源**不**因某个 make 区的 `drop` 而自动变为 None。对 C 起源调用 `drop` 为运行期错误。
 
 None 由下列情况表示：默认初值；`reset()`；尚未指向对象的 C 映射（与 C 空指针对应）；所属 make 区已被 `drop`。`at` 的越界**不是**「得到 None」，而是方法内部检查后的运行期错误。
@@ -227,18 +226,16 @@ module app.refBind {
 
 ```eokas
 module app.refAt {
-    import eokas.kernel;
-
     func demo() -> void {
-        val h = make<I64>(3);
+        val h = make I64[3] { };
         val rb: Ref<I64> = h.at(1);
         h.at(1).set(9);
-        drop(h);
+        drop h;
     }
 };
 ```
 
-上例中：`rb` 在 `at(1).set(9)` 之后仍有效，`rb.get()` 为 `9`。`drop(h)` 使 `rb` **自动变为 None**。
+上例中：`rb` 在 `at(1).set(9)` 之后仍有效，`rb.get()` 为 `9`。`drop h` 使 `rb` **自动变为 None**。
 ### 内置字符 `Char`
 
 `Char` 为语言提供的内置**值类型**，宽度 **4 字节**，表示**一个** UTF-8 字符。值是该字符的 UTF-8 字节序列，按**小端**装入这 4 字节，未用的高位为 `0`。`'A'` 的值为 `0x41`；`'中'`（字节 `E4 B8 AD`）的值为 `0x00ADB8E4`。**不是** `U8`、**不是** `U32`、**不是** `I8`、**不是** `String`。与 C `char`、C `wchar_t` **没有**映射关系（见「C 语言互操作」之「类型映射」）。
@@ -1002,7 +999,7 @@ var m: I32 = u;          // 变量槽
 m = u;                   // 赋值槽
 f(u);                    // 形参槽
 return u;                // 返回槽，声明返回 I32 时
-val bytes = make<U8>(1); bytes.at(0).set(u); // 元素槽（示意）
+val bytes = make U8[1] { }; bytes.at(0).set(u); // 元素槽（示意）
 // var f: F64 = 1;       // 整数字面量先于 To*
 // var sum = n + u;      // 表达式定型只同族升格
 ```
@@ -1499,6 +1496,8 @@ switch (expr)
 
 **`for`**：初始化、条件、步进均为表达式或语句（初始化语义与 C 的 `for` 一致，细则后续补充）；循环体为 `stmt`。其中 **`cond` 须为 `Bool`**；非 `Bool` 为**编译错误**。禁止隐式真值与 `if` 相同。
 
+**`step` 解析**：第三部分为 `val` / `var` 声明，或赋值 / 调用式表达式语句；**不得**使用 `drop expr` 语句形式（`drop` 为关键字语句，仅见于普通语句位置）。旧式 `drop(ref)` 函数调用已移除。
+
 ```eokas
 for (init; cond; step) stmt
 ```
@@ -1709,16 +1708,9 @@ struct MyStruct {
 
 ## 标准库模块 `eokas.kernel`
 
-标准库模块 **`eokas.kernel`** 提供语言内核表面。本版本规定其与动态存储相关的导出函数如下；使用方须显式 `import eokas.kernel;`，默认**不**隐式导入。
+标准库模块 **`eokas.kernel`** 提供语言内核契约表面；`make` / `drop` 已为语言关键字（见「内置引用 `Ref<T>`」之「创建与释放」），**本模块不导出** heap 分配/释放函数。契约 schema 由 Library 包 `eokas.kernel` 源码导出。
 
-```eokas
-export func make<T>(val x: U64) -> Ref<T>
-export func drop<T>(val ref: Ref<T>) -> void
-```
-
-`make` / `drop` 的语义见「内置引用 `Ref<T>`」之「创建与释放」。二者由编译器作为 `eokas.kernel` 模块的 `export` 提供，**不**出现在 Library 的 `.eokas` 源码中；使用方仍须 `import eokas.kernel`。契约 schema 仍由该包源码导出。
-
-该模块导出运算符能力 `schema`（`Add`、`Equals`、`Compare`、`Predicate` 等）以及转换契约 `ToI8`…`ToString`（方法 `toI8()` … `toString()`）。内置类型对转换契约的 **Satisfies**、槽位插入与值语义见「类型相容」之「转换契约（To*）」；对 `Equals` / `Compare` 见「比较契约（Equals / Compare）」。契约名注入各模块根作用域，**无需** `import eokas.kernel`（与 `make` / `drop` 不同）。
+该模块导出运算符能力 `schema`（`Add`、`Equals`、`Compare`、`Predicate` 等）以及转换契约 `ToI8`…`ToString`（方法 `toI8()` … `toString()`）。内置类型对转换契约的 **Satisfies**、槽位插入与值语义见「类型相容」之「转换契约（To*）」；对 `Equals` / `Compare` 见「比较契约（Equals / Compare）」。契约名注入各模块根作用域，**无需** `import eokas.kernel`。
 
 ## 标准库模块 `eokas.test`
 
@@ -2356,7 +2348,7 @@ func main(val args: Ref<String>) -> I32 {
 - **形参**：恰好一个；形式必须为 `val args: Ref<String>`（形参名固定为 `args`，必须为 `val`，不得为 `var`）。
 - **返回类型**：必须为 `I32`。
 - **可见性**：`export` **不要求**。入口供进程启动使用，不供 `import` 使用。
-- **`args` 引用所有权**：运行时以 `make<String>(用户实参个数)` 构造 `args` 并填入各 `String` 元素后传入 `main`。**用户不得在 `main` 函数体内对 `args` 调用 `drop`**（编译错误）。`main` 返回后（含各 `return` 路径及体末隐式 `return 0`），**由运行时 `drop(args)`**。
+- **`args` 引用所有权**：运行时构造 `args` 定长区（长度为程序实参个数）并填入各 `String` 元素后传入 `main`。**用户不得在 `main` 函数体内写 `drop args;`**（编译错误）。`main` 返回后（含各 `return` 路径及体末隐式 `return 0`），**由运行时释放 `args`**。
 
 库包（`target.kind` 为 `static` 或 `dynamic`）不要求、也不把任何 `main` 当作进程入口。缺失入口函数、多于一个入口、或唯一名为 `main` 的顶层函数签名不符：对该含 **`eokas`** 的可执行包执行 `eokas build` 与 `eokas run` 均为**错误**。
 

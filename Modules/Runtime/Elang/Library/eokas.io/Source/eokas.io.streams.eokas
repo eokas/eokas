@@ -1,5 +1,4 @@
 module eokas.io.streams {
-    import eokas.kernel;
     import eokas.base.collections;
     export enum SeekOrigin { Beg, Cur, End }
 

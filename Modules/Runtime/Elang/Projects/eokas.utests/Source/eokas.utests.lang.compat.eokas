@@ -1,5 +1,4 @@
 module eokas.utests.lang.compat {
-    import eokas.kernel;
     import eokas.test;
 
     schema Named {
@@ -94,7 +93,7 @@ module eokas.utests.lang.compat {
             var text: String = n;
             var again: I32 = 0;
             again = asU;
-            var packed = make<U8>(1);
+            var packed = make U8[1] { };
             packed.at(0).set(n);
             expect(narrow == 65).toBe(true);
             expect(asU == 65).toBe(true);
@@ -103,7 +102,7 @@ module eokas.utests.lang.compat {
             expect(text).toBe("65");
             expect(again == 65).toBe(true);
             expect(packed.at(0).get() == 65).toBe(true);
-            drop(packed);
+            drop packed;
             expect(slotArg(n)).toBe("65");
             expect(slotRet(n) == 65).toBe(true);
 

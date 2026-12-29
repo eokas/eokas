@@ -62,8 +62,6 @@ namespace eokas
 
         auto* mod = new SemaModule(this, name);
         modules.insert(std::make_pair(name, mod));
-        if (name == "eokas.kernel")
-            blt->installKernelHeapExports(mod);
         return mod;
     }
 

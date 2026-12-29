@@ -1,5 +1,4 @@
 module eokas.io.files {
-    import eokas.kernel;
     import eokas.base.collections;
     import eokas.io.streams;
     import eokas.io.native;

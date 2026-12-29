@@ -26,12 +26,18 @@ EOKAS_TEST_CASE(specBuiltinScalars) {
         "};\n"));
     EOKAS_EXPECT(parseFail(
         "module demo { func f() -> I32 { var x: void = 0; return 0; } };"));
+    EOKAS_EXPECT(parseFail(
+        "module demo { struct S { var f: void; }; func f() -> I32 { return 0; } };"));
+    EOKAS_EXPECT(parseFail(
+        "module demo { func f(val x: void) -> I32 { return 0; } };"));
+    EOKAS_EXPECT(parseFail(
+        "module demo { func f() -> I32 { val r = make void[0] { }; return 0; } };"));
     EOKAS_EXPECT(semaFail(
         "module demo { func f() -> I32 { var s: string = \"x\"; return 0; } };"));
     return 0;
 }
 
-// Spec: Array<T> removed — sequences use Ref<T> with make/drop.
+// Spec: Array<T> removed — sequences use Ref<T> with make … / drop ….
 EOKAS_TEST_CASE(specBuiltinArrayRemoved) {
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
@@ -47,9 +53,8 @@ EOKAS_TEST_CASE(specBuiltinArrayRemoved) {
         "Array"));
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
-        "  import eokas.kernel;\n"
         "  func f() -> I32 {\n"
-        "    val xs = make<I32>(2);\n"
+        "    val xs = make I32[2] { };\n"
         "  return xs[0];\n"
         "  }\n"
         "};\n"));
@@ -65,9 +70,8 @@ EOKAS_TEST_CASE(specBuiltinArrayRemoved) {
         Parser p;
         AstNodeModule* ast = p.parse(
             "module app.main {\n"
-            "  import eokas.kernel;\n"
             "  func main(val args: Ref<String>) -> I32 {\n"
-            "    drop(args);\n"
+            "    drop args;\n"
             "    return 0;\n"
             "  }\n"
             "};\n");
@@ -98,25 +102,50 @@ EOKAS_TEST_CASE(specBuiltinHeap) {
         "module demo {\n"
         "  func f(val h: Heap<I32>) -> I32 { return h[0]; }\n"
         "};\n"));
+    EOKAS_EXPECT(WithKernel().compileDemo(
+        "module demo {\n"
+        "  func f() -> U64 { return make I64[1] { }.count(); }\n"
+        "};\n"));
+    EOKAS_EXPECT(WithKernel().compileDemo(
+        "module demo {\n"
+        "  func f() -> I32 { return make I64[1] { }.count().toI32(); }\n"
+        "};\n"));
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
-        "  func f() -> I32 { return make<I64>(1).count(); }\n"
+        "  func f() -> I32 { val x = make I32[-1] { }; return 0; }\n"
         "};\n"));
-    EOKAS_EXPECT(WithKernel().compileDemo(
+    EOKAS_EXPECT(semaErrorContains(
         "module demo {\n"
-        "  import eokas.kernel;\n"
-        "  func f() -> U64 { return make<I64>(1).count(); }\n"
-        "};\n"));
-    EOKAS_EXPECT(WithKernel().compileDemo(
+        "  func f() -> I32 { val x = make I32[-1] { }; return 0; }\n"
+        "};\n",
+        "must not be negative"));
+    EOKAS_EXPECT(semaFail(
         "module demo {\n"
-        "  import eokas.kernel;\n"
-        "  func f() -> I32 { return make<I64>(1).count().toI32(); }\n"
+        "  func f() -> I32 { val x = make I32[1] { \"x\" }; return 0; }\n"
         "};\n"));
+    EOKAS_EXPECT(semaErrorContains(
+        "module demo {\n"
+        "  func f() -> I32 { val x = make I32[1] { \"x\" }; return 0; }\n"
+        "};\n",
+        "init-list element is not compatible"));
+    EOKAS_EXPECT(semaFail(
+        "module demo {\n"
+        "  func f() -> I32 { val x = make I32[1] { 1, 2 }; return 0; }\n"
+        "};\n"));
+    EOKAS_EXPECT(semaErrorContains(
+        "module demo {\n"
+        "  func f() -> I32 { val x = make I32[1] { 1, 2 }; return 0; }\n"
+        "};\n",
+        "more elements than the region length"));
     return 0;
 }
 
 // Spec: 内置引用 Ref<T> — 显式类型；无 []；不作为 if 条件。
 EOKAS_TEST_CASE(specBuiltinRef) {
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  func f() -> void { return; }\n"
+        "};\n"));
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
         "  func f(val x: Ref<I32>) -> I32 { return 0; }\n"

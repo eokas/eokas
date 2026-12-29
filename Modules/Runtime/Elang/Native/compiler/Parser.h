@@ -38,6 +38,8 @@ namespace eokas
 		AstNodeExpr* parseExprSuffixes(AstNode* p, AstNodeExpr* primary);
 		AstNodeExpr* parseExprSuffixed(AstNode* p);
 		AstNodeExpr* parseExprPrimary(AstNode* p);
+		AstNodeExpr* parseMakeExpr(AstNode* p);
+		bool parseMakeInitList(AstNodeMakeExpr* node);
 		AstNodeExpr* parseLiteralInt(AstNode* p);
 		AstNodeExpr* parseLiteralFloat(AstNode* p);
 		AstNodeExpr* parseLiteralBool(AstNode* p);
@@ -75,6 +77,7 @@ namespace eokas
 		AstNodeSwitch* parseStmtSwitch(AstNode* p);
 		AstNodeBlock* parseStmtBlock(AstNode* p);
 		AstNodeStmt* parseStmtAssignOrCall(AstNode* p);
+		AstNodeDropStmt* parseStmtDrop(AstNode* p);
 		
 		AstNodeAnnotation* parseAnnotation(AstNode* p);
 		bool parseAnnotations(AstNode* p, std::vector<AstNodeAnnotation*>& out);

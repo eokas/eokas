@@ -74,11 +74,11 @@ EOKAS_TEST_CASE(specOperatorsMemberIndex) {
         "    var p = point.x;\n"
         "    point.x = 3;\n"
         "    var tag: Tag = Tag.Two;\n"
-        "    val arr = make<I32>(1);\n"
+        "    val arr = make I32[1] { };\n"
         "    arr.at(0.toU64()).set(1);\n"
         "    var item: I32 = arr.at(0.toU64()).get();\n"
         "    arr.at(0.toU64()).set(item + p);\n"
-        "    drop(arr);\n"
+        "    drop arr;\n"
         "    return item;\n"
         "  }\n"
         "};\n"));

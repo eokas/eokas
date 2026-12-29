@@ -22,12 +22,13 @@ namespace eokas
         ARRAY_VALUE,
         ARRAY_REF,
 		OBJECT_VALUE, OBJECT_REF,
+		MAKE_EXPR,
 
 		STRUCT_DEF, ENUM_DEF, SCHEMA_DEF, META_DEF,
 
 		ANNOTATION,
 
-        RETURN, IF, FOR, WHILE, SWITCH, BREAK, CONTINUE, BLOCK, ASSIGN, INVOKE,
+        RETURN, IF, FOR, WHILE, SWITCH, BREAK, CONTINUE, BLOCK, ASSIGN, INVOKE, DROP_STMT,
 	};
 	
 	enum class AstBinaryOper
@@ -98,6 +99,7 @@ namespace eokas
 	struct AstNodeArrayRef;
 	struct AstNodeObjectValue;
 	struct AstNodeObjectRef;
+	struct AstNodeMakeExpr;
 
 	struct AstNodeStructDef;
 	struct AstNodeEnumDef;
@@ -115,6 +117,7 @@ namespace eokas
 	struct AstNodeBlock;
 	struct AstNodeAssign;
 	struct AstNodeInvoke;
+	struct AstNodeDropStmt;
 
     struct AstFactory;
     struct AstScope;

@@ -3,17 +3,16 @@
 using namespace eokas;
 using namespace eokas::elang_test;
 
-// Spec: 标准库模块 eokas.kernel — make/drop 须显式 import；类型实参与默认初值。
+// Spec: make/drop 为语言关键字；类型写在 make Type[count] 语法中。
 EOKAS_TEST_CASE(specKernelMakeDrop) {
     const char* demo =
         "module demo {\n"
-        "  import eokas.kernel;\n"
         "  func f() -> I32 {\n"
-        "    val h = make<I64>(3);\n"
+        "    val h = make I64[3] { };\n"
         "    val rb: Ref<I64> = h.at(1);\n"
         "    h.at(0).set(9);\n"
         "    val live: Bool = h.valid();\n"
-        "    drop(h);\n"
+        "    drop h;\n"
         "    return 0;\n"
         "  }\n"
         "};\n";
@@ -39,8 +38,11 @@ EOKAS_TEST_CASE(specKernelMakeDrop) {
 EOKAS_TEST_CASE(specKernelMakeRequiresTypeArg) {
     EOKAS_EXPECT(WithKernel().demoHasError(
         "module demo {\n"
-        "  import eokas.kernel;\n"
-        "  func f() -> I32 { val h = make(3); drop(h); return 0; }\n"
+        "  func f() -> I32 { val h = make(3); drop h; return 0; }\n"
+        "};\n"));
+    EOKAS_EXPECT(WithKernel().demoHasError(
+        "module demo {\n"
+        "  func f() -> I32 { val h = make<I64>(3); return 0; }\n"
         "};\n"));
     return 0;
 }
@@ -49,12 +51,11 @@ EOKAS_TEST_CASE(specKernelMakeRefElementsNone) {
     WithKernel run;
     EOKAS_EXPECT(run.compileDemo(
         "module demo {\n"
-        "  import eokas.kernel;\n"
         "  func f() -> I32 {\n"
-        "    val h = make<Ref<I32>>(1);\n"
+        "    val h = make Ref<I32>[1] { };\n"
         "    val inner: Ref<I32> = h.get();\n"
-        "    if (inner.valid()) { drop(h); return 1; }\n"
-        "    drop(h);\n"
+        "    if (inner.valid()) { drop h; return 1; }\n"
+        "    drop h;\n"
         "    return 0;\n"
         "  }\n"
         "};\n"));
@@ -98,19 +99,19 @@ EOKAS_TEST_CASE(specKernelBindRejectsTemporaryAndWiden) {
 }
 
 EOKAS_TEST_CASE(specKernelNotImplicit) {
-    EOKAS_EXPECT(semaFail(
+    EOKAS_EXPECT(WithKernel().compileDemo(
         "module demo {\n"
-        "  func f() -> I32 { return make<I64>(1).count(); }\n"
+        "  func f() -> I32 { return make I64[1] { }.count(); }\n"
         "};\n"));
     return 0;
 }
 
-EOKAS_TEST_CASE(specKernelInjectsMakeDrop) {
+EOKAS_TEST_CASE(specKernelDoesNotExportMakeDrop) {
     WithKernel run;
     EOKAS_EXPECT(run.loadKernel());
     EOKAS_EXPECT(run.kernel != nullptr);
-    EOKAS_EXPECT(run.kernel->exportedValues.find("make") != run.kernel->exportedValues.end());
-    EOKAS_EXPECT(run.kernel->exportedValues.find("drop") != run.kernel->exportedValues.end());
+    EOKAS_EXPECT(run.kernel->exportedValues.find("make") == run.kernel->exportedValues.end());
+    EOKAS_EXPECT(run.kernel->exportedValues.find("drop") == run.kernel->exportedValues.end());
     return 0;
 }
 

@@ -44,6 +44,8 @@ namespace eokas
             }
             case AstCategory::INVOKE:
                 return this->analyzeInvoke(static_cast<AstNodeInvoke*>(node), scope);
+            case AstCategory::DROP_STMT:
+                return this->analyzeDropStmt(static_cast<AstNodeDropStmt*>(node), scope);
             default:
                 module->diagnostics().error("stmt", "unsupported statement (category=%d).", (int) node->category);
                 return nullptr;
@@ -301,6 +303,31 @@ namespace eokas
             out->expr = static_cast<SemaExprFuncRef*>(expr);
         else
             module->diagnostics().error("invoke", "invoked expression is not a function call.");
+        return out;
+    }
+
+    SemaStmt* SemaAnalyzer::analyzeDropStmt(AstNodeDropStmt* node, SemaScope* scope)
+    {
+        auto* out = module->newStmt<SemaStmtDrop>();
+        out->target = this->analyzeExpr(node->target, scope);
+        if (out->target == nullptr || out->target->type == nullptr || out->target->type->isError())
+            return out;
+        if (!out->target->type->isRef())
+        {
+            module->diagnostics().error("drop", "drop statement requires a Ref<T> operand.");
+            return out;
+        }
+        if (activeFunc != nullptr && activeFunc->isMain
+            && out->target->kind == SemaExprKind::SYMBOL_REF)
+        {
+            auto* argRef = static_cast<SemaExprSymbolRef*>(out->target);
+            if (argRef->name == "args"
+                || (argRef->symbol != nullptr && argRef->symbol->name == "args"))
+            {
+                module->diagnostics().error("drop",
+                    "must not drop entry function parameter 'args'; runtime releases it after main returns.");
+            }
+        }
         return out;
     }
 }

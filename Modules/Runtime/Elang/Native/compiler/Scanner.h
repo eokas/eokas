@@ -47,6 +47,8 @@ namespace eokas
             SWITCH,
             THIS,
             WHILE,
+            MAKE,
+            DROP,
             COMMA,
             SEMICOLON,
             COLON,
@@ -95,7 +97,7 @@ namespace eokas
         
         constexpr static const char* const NAMES[COUNT] = {
             "var", "val", "module", "import", "export", "proc", "func", "struct", "enum", "if", "else", "break", "continue", "return", "void", "true", "false",
-            "case", "default", "for", "meta", "schema", "self", "switch", "this", "while", ",", ";", ":", "?", "@", "+", "-", "*", "/", "%", "^", "~", "(", ")", "[", "]", "{", "}",
+            "case", "default", "for", "meta", "schema", "self", "switch", "this", "while", "make", "drop", ",", ";", ":", "?", "@", "+", "-", "*", "/", "%", "^", "~", "(", ")", "[", "]", "{", "}",
             "&", "&&", "|", "||", "=", "==", "!", "!=", ">", ">=", "<", "<=", "|<", "|>", "->", ".", "<b-int>", "<x-int>", "<d-int>", "<float>", "<char>", "<string>", "<identifier>", "<eos>"};
 
         static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == COUNT, "token NAMES[] must stay in lockstep with TokenType");

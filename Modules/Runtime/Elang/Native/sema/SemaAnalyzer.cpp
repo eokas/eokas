@@ -268,7 +268,7 @@ namespace eokas
                 ft->params.push_back(this->resolveType(arg->type, scope));
                 ft->paramVariable.push_back(arg->variable);
             }
-            ft->ret = pd->ret != nullptr ? this->resolveType(pd->ret, scope) : registry->typeVoid();
+            ft->ret = pd->ret != nullptr ? this->resolveReturnType(pd->ret, scope) : registry->typeVoid();
         }
         pendingProcs.clear();
 

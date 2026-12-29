@@ -104,6 +104,12 @@ namespace eokas
         SemaExprFuncRef* expr = nullptr;
         SemaStmtInvoke() : SemaStmt(SemaStmtKind::INVOKE) {}
     };
+
+    struct SemaStmtDrop : public SemaStmt
+    {
+        SemaExpr* target = nullptr;
+        SemaStmtDrop() : SemaStmt(SemaStmtKind::DROP) {}
+    };
 }
 
 #endif //_EOKAS_SEMA_STMT_H_

@@ -191,3 +191,12 @@ EOKAS_TEST_CASE(specControlSwitchEnumFallthrough) {
     EOKAS_EXPECT(!cpp.contains("case E::A: {"));
     return 0;
 }
+
+EOKAS_TEST_CASE(specForStepRejectsDropStmt) {
+    EOKAS_EXPECT(parseFail(
+        "module demo { func f() -> I32 {\n"
+        "  for (val i: I32 = 0; i < 1; drop i) { }\n"
+        "  return 0;\n"
+        "} };"));
+    return 0;
+}

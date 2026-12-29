@@ -1,5 +1,4 @@
 module eokas.utests.lang.builtins {
-    import eokas.kernel;
     import eokas.test;
 
     func endsWith(val s: String, val suf: String) -> Bool {
@@ -43,7 +42,7 @@ module eokas.utests.lang.builtins {
         });
 
         test("lang.builtins.arrayValueCountIndexReadAndWrite", func() -> void {
-            var xs: Ref<I32> = make<I32>(5);
+            var xs: Ref<I32> = make I32[5] { };
             var v1: I32 = 1;
             var v2: I32 = 2;
             var v3: I32 = 3;
@@ -58,22 +57,22 @@ module eokas.utests.lang.builtins {
             expect(xs.at(0).get()).toBe(1);
             xs.at(0).set(xs.at(0).get() + 1);
             expect(xs.at(0).get()).toBe(2);
-            var empty: Ref<I32> = make<I32>(0);
+            var empty: Ref<I32> = make I32[0] { };
             expect(empty.count() == 0).toBe(true);
-            var mixed: Ref<I32> = make<I32>(3);
+            var mixed: Ref<I32> = make I32[3] { };
             var z: I32 = 0;
             var sum: I32 = 1 + 2;
             mixed.at(0).set(z);
             mixed.at(1).set(sum);
             mixed.at(2).set(v3);
             expect(mixed.at(1).get()).toBe(3);
-            drop(xs);
-            drop(empty);
-            drop(mixed);
+            drop xs;
+            drop empty;
+            drop mixed;
         });
 
         test("lang.builtins.arrayPushPopInsertRemoveClear", func() -> void {
-            var xs: Ref<I32> = make<I32>(4);
+            var xs: Ref<I32> = make I32[4] { };
             var a: I32 = 1;
             var b: I32 = 2;
             var c: I32 = 3;
@@ -89,17 +88,17 @@ module eokas.utests.lang.builtins {
             expect(xs.at(0).get()).toBe(9);
             expect(xs.at(1).get()).toBe(2);
             expect(xs.count() == 4).toBe(true);
-            drop(xs);
+            drop xs;
         });
 
         test("lang.builtins.valArrayIsReadableButHoldsItsOwnObject", func() -> void {
-            val xs: Ref<I32> = make<I32>(3);
+            val xs: Ref<I32> = make I32[3] { };
             xs.at(0).set(1);
             xs.at(1).set(2);
             xs.at(2).set(3);
             expect(xs.count()).toBe(3);
             expect(xs.at(1).get()).toBe(2);
-            drop(xs);
+            drop xs;
         });
 
         test("lang.builtins.stringCountAtConcatSliceReplaceStartswith", func() -> void {

@@ -12,21 +12,25 @@ namespace eokas
     SemaType* SemaAnalyzer::resolveType(AstNodeTypeRef* node, SemaScope* scope)
     {
         if (node == nullptr)
-            return registry->typeVoid();
+            return registry->typeError();
 
         const String& name = node->name;
 
         if (name == "void")
-            return registry->typeVoid();
+        {
+            module->diagnostics().error("void",
+                "'void' is only allowed as a function return type.");
+            return registry->typeError();
+        }
 
         if (name == "Array")
         {
-            module->diagnostics().error(name, "unknown type 'Array'; use Ref<T> with make/drop from eokas.kernel.");
+            module->diagnostics().error(name, "unknown type 'Array'; use Ref<T> with make Type[count] { }.");
             return registry->typeError();
         }
         if (name == "Heap")
         {
-            module->diagnostics().error(name, "unknown type 'Heap'; use Ref<T> with make/drop from eokas.kernel.");
+            module->diagnostics().error(name, "unknown type 'Heap'; use Ref<T> with make Type[count] { }.");
             return registry->typeError();
         }
         if (name == "Slot")
@@ -124,6 +128,15 @@ namespace eokas
         return t; // enum / generic-param
     }
 
+    SemaType* SemaAnalyzer::resolveReturnType(AstNodeTypeRef* node, SemaScope* scope)
+    {
+        if (node == nullptr)
+            return registry->typeVoid();
+        if (node->name == "void")
+            return registry->typeVoid();
+        return this->resolveType(node, scope);
+    }
+
     SemaType* SemaAnalyzer::resolveHandleType(const String& name, SemaTypeKind kind, AstNodeTypeRef* node, SemaScope* scope)
     {
         if (node->typeArgs.size() != 1)
@@ -132,11 +145,8 @@ namespace eokas
             return registry->typeError();
         }
         SemaType* elem = this->resolveType(node->typeArgs[0], scope);
-        if (elem != nullptr && elem->isVoid())
-        {
-            module->diagnostics().error(name, "%s element type cannot be 'void'.", name.cstr());
+        if (elem == nullptr || elem->isError())
             return registry->typeError();
-        }
         return SemaNewHandle(module, kind, elem);
     }
 
@@ -618,7 +628,7 @@ namespace eokas
             vsym->isParameter = true;
         }
 
-        func->ret = node->funcRet != nullptr ? this->resolveType(node->funcRet, scope) : registry->typeVoid();
+        func->ret = node->funcRet != nullptr ? this->resolveReturnType(node->funcRet, scope) : registry->typeVoid();
         ft->ret = func->ret;
         func->type = ft;
 

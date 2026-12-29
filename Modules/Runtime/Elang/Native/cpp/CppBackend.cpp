@@ -1250,6 +1250,7 @@ namespace eokas
             case SemaStmtKind::BREAK: this->line("break;"); return true;
             case SemaStmtKind::CONTINUE: this->line("continue;"); return true;
             case SemaStmtKind::INVOKE: return this->genInvoke(static_cast<SemaStmtInvoke*>(stmt));
+            case SemaStmtKind::DROP: return this->genDrop(static_cast<SemaStmtDrop*>(stmt));
             default: return true;
         }
     }
@@ -1441,6 +1442,14 @@ namespace eokas
         return true;
     }
 
+    bool CppBackend::genDrop(SemaStmtDrop* stmt)
+    {
+        if (stmt == nullptr || stmt->target == nullptr)
+            return true;
+        this->line(String::format("eokas_ref_drop(%s);", this->genExpr(stmt->target).cstr()));
+        return true;
+    }
+
     String CppBackend::genStmtInline(SemaStmt* stmt)
     {
         if (stmt == nullptr)
@@ -1474,6 +1483,13 @@ namespace eokas
             {
                 auto* s = static_cast<SemaStmtInvoke*>(stmt);
                 return this->genFuncRef(s->expr);
+            }
+            case SemaStmtKind::DROP:
+            {
+                auto* s = static_cast<SemaStmtDrop*>(stmt);
+                if (s->target == nullptr)
+                    return "";
+                return String::format("eokas_ref_drop(%s)", this->genExpr(s->target).cstr());
             }
             default:
                 return "";
@@ -1568,6 +1584,8 @@ namespace eokas
                 return "/* removed Array/[] */";
             case SemaExprKind::OBJECT_VALUE:
                 return this->genObjectValue(static_cast<SemaExprObjectValue*>(expr));
+            case SemaExprKind::MAKE:
+                return this->genMakeExpr(static_cast<SemaExprMake*>(expr));
             case SemaExprKind::OBJECT_REF:
             {
                 auto* n = static_cast<SemaExprObjectRef*>(expr);
@@ -1789,20 +1807,7 @@ namespace eokas
 
         SemaFunc* native = nativeFuncOf(expr->callee);
         SemaFunc* calleeFunc = funcOf(expr->callee);
-        if (calleeFunc != nullptr && calleeFunc->isIntrinsic)
-        {
-            String args;
-            for (size_t i = 0; i < expr->args.size(); i++)
-            {
-                if (i > 0) args += ", ";
-                SemaType* expected = (i < expr->resolvedParams.size()) ? expr->resolvedParams[i] : nullptr;
-                args += this->genCoercedArg(expr->args[i], expected);
-            }
-            if (calleeFunc->name == "make")
-                return String::format("eokas_ref_make%s(%s)", targs.cstr(), args.cstr());
-            if (calleeFunc->name == "drop")
-                return String::format("eokas_ref_drop(%s)", args.cstr());
-        }
+        (void) calleeFunc;
 
         std::vector<String> argExprs;
         for (size_t i = 0; i < expr->args.size(); i++)
@@ -1862,6 +1867,27 @@ namespace eokas
         if (expr->members.empty() && args.isEmpty())
             return String::format("%s()", typeName.cstr());
         return String::format("%s(%s)", typeName.cstr(), args.cstr());
+    }
+
+    String CppBackend::genMakeExpr(SemaExprMake* expr)
+    {
+        if (expr == nullptr || expr->elementType == nullptr)
+            return "";
+
+        String t = this->genType(expr->elementType);
+        String count = this->genCoercedArg(expr->count, expr->count != nullptr ? expr->count->type : nullptr);
+        if (expr->inits.empty())
+            return String::format("eokas_ref_make<%s>(%s)", t.cstr(), count.cstr());
+
+        String body = String::format("auto _eokas_mk = eokas_ref_make<%s>(%s);", t.cstr(), count.cstr());
+        for (size_t i = 0; i < expr->inits.size(); ++i)
+        {
+            body += String::format("_eokas_mk.at(%lluULL).set(%s);",
+                (unsigned long long) i,
+                this->coerceExpr(expr->inits[i], expr->elementType).cstr());
+        }
+        body += "return _eokas_mk;";
+        return String::format("([&]() -> eokas_ref<%s> { %s })()", t.cstr(), body.cstr());
     }
 
     String CppBackend::genLiteralChar(u32_t raw)

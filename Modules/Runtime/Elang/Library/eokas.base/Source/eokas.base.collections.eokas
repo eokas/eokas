@@ -1,6 +1,4 @@
 module eokas.base.collections {
-    import eokas.kernel;
-
     export proc ElementPredicate<T>(val item: T) -> Bool;
 
     export struct List<T> {
@@ -33,14 +31,14 @@ module eokas.base.collections {
             while (nextCap < need) {
                 nextCap = nextCap * 2;
             }
-            var next = make<T>(nextCap);
+            var next = make T[nextCap] { };
             var i: U64 = 0;
             while (i < this.used) {
                 next.at(i).set(this.items.at(i).get());
                 i = i + 1;
             }
             if (this.items.valid()) {
-                drop(this.items);
+                drop this.items;
             }
             this.items = next;
         }
@@ -48,9 +46,9 @@ module eokas.base.collections {
         func resize(val count: U64) -> void {
             if (count > this.used) {
                 this.ensure(count);
-                var fresh = make<T>(1);
+                var fresh = make T[1] { };
                 val fill = fresh.get();
-                drop(fresh);
+                drop fresh;
                 var i: U64 = this.used;
                 while (i < count) {
                     this.items.at(i).set(fill);
@@ -61,9 +59,9 @@ module eokas.base.collections {
         }
 
         func emptyValue() -> T {
-            var tmp = make<T>(1);
+            var tmp = make T[1] { };
             val d = tmp.get();
-            drop(tmp);
+            drop tmp;
             return d;
         }
 
@@ -141,7 +139,7 @@ module eokas.base.collections {
 
         func drop() -> void {
             if (this.items.valid()) {
-                drop(this.items);
+                drop this.items;
             }
             this.used = 0;
         }
@@ -208,9 +206,9 @@ module eokas.base.collections {
                 nextCap = nextCap * 2;
             }
             val slots = nextCap + 1;
-            var nextKeys = make<K>(slots);
-            var nextVals = make<V>(slots);
-            var nextLinks = make<MapLink>(slots);
+            var nextKeys = make K[slots] { };
+            var nextVals = make V[slots] { };
+            var nextLinks = make MapLink[slots] { };
             var oldCount: U64 = 0;
             if (this.keys.valid()) {
                 oldCount = this.keys.count();
@@ -223,13 +221,13 @@ module eokas.base.collections {
                 i = i + 1;
             }
             if (this.keys.valid()) {
-                drop(this.keys);
+                drop this.keys;
             }
             if (this.vals.valid()) {
-                drop(this.vals);
+                drop this.vals;
             }
             if (this.links.valid()) {
-                drop(this.links);
+                drop this.links;
             }
             this.keys = nextKeys;
             this.vals = nextVals;
@@ -273,9 +271,9 @@ module eokas.base.collections {
 
         func defaultValue() -> V {
             if (!this.vals.valid() || this.vals.count() == 0) {
-                var tmp = make<V>(1);
+                var tmp = make V[1] { };
                 val d = tmp.get();
-                drop(tmp);
+                drop tmp;
                 return d;
             }
             return this.vals.get();
@@ -549,13 +547,13 @@ module eokas.base.collections {
 
         func drop() -> void {
             if (this.keys.valid()) {
-                drop(this.keys);
+                drop this.keys;
             }
             if (this.vals.valid()) {
-                drop(this.vals);
+                drop this.vals;
             }
             if (this.links.valid()) {
-                drop(this.links);
+                drop this.links;
             }
             this.root = 0;
             this.used = 0;

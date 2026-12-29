@@ -70,10 +70,12 @@ namespace eokas
         bool genWhile(SemaStmtWhile* stmt);
         bool genSwitch(SemaStmtSwitch* stmt);
         bool genInvoke(SemaStmtInvoke* stmt);
+        bool genDrop(SemaStmtDrop* stmt);
         String genStmtInline(SemaStmt* stmt);
 
         // ---- expressions ----
         String genExpr(SemaExpr* expr);
+        String genMakeExpr(SemaExprMake* expr);
         String genFuncLambda(SemaFunc* func);
         String genFuncRef(SemaExprFuncRef* expr);
         String genPrimitiveMemberCall(SemaExprObjectRef* callee, SemaExprFuncRef* expr);

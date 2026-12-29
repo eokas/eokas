@@ -1,5 +1,4 @@
 module eokas.utests.lang.operators {
-    import eokas.kernel;
     import eokas.test;
 
     struct OpsPoint {
@@ -92,7 +91,7 @@ module eokas.utests.lang.operators {
         });
 
         test("lang.operators.arraySubscript", func() -> void {
-            var arr = make<I32>(3);
+            var arr = make I32[3] { };
             arr.at(0).set(1);
             arr.at(1).set(2);
             arr.at(2).set(3);
@@ -100,7 +99,7 @@ module eokas.utests.lang.operators {
             arr.at(0).set(item + 1);
             expect(arr.at(0).get()).toBe(2);
             expect(arr.at((1 + 1).toU64()).get()).toBe(3);
-            drop(arr);
+            drop arr;
         });
     }
 };

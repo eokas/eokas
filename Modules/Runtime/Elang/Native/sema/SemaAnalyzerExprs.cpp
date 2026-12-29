@@ -71,6 +71,8 @@ namespace eokas
                 return this->analyzeObjectValue(static_cast<AstNodeObjectValue*>(node), scope);
             case AstCategory::OBJECT_REF:
                 return this->analyzeObjectRef(static_cast<AstNodeObjectRef*>(node), scope);
+            case AstCategory::MAKE_EXPR:
+                return this->analyzeMakeExpr(static_cast<AstNodeMakeExpr*>(node), scope);
             default:
                 module->diagnostics().error("expr", "unsupported expression (category=%d).", (int) node->category);
                 return this->errorExpr();
@@ -204,44 +206,6 @@ namespace eokas
                 }
             }
 
-            if (out->callee->kind == SemaExprKind::SYMBOL_REF)
-            {
-                auto* sr = static_cast<SemaExprSymbolRef*>(out->callee);
-                if (sr->symbol != nullptr && sr->symbol->func != nullptr
-                    && sr->symbol->func->isIntrinsic && sr->name == "make")
-                {
-                    auto it = binding.find("T");
-                    if (it != binding.end())
-                    {
-                        // A still-open type parameter is re-checked when the generic
-                        // body is instantiated with a closed type (see instantiateStruct).
-                        if (!it->second->isGenericParam() && !this->hasDefaultValue(it->second))
-                        {
-                            module->diagnostics().error("call",
-                                "make<%s> requires a type with a default value.",
-                                SemaTypeRegistry::describe(it->second).cstr());
-                            out->type = registry->typeError();
-                            return out;
-                        }
-                    }
-                }
-                if (sr->symbol != nullptr && sr->symbol->func != nullptr
-                    && sr->symbol->func->isIntrinsic && sr->name == "drop"
-                    && activeFunc != nullptr && activeFunc->isMain
-                    && !out->args.empty() && out->args[0]->kind == SemaExprKind::SYMBOL_REF)
-                {
-                    auto* argRef = static_cast<SemaExprSymbolRef*>(out->args[0]);
-                    if (argRef->name == "args"
-                        || (argRef->symbol != nullptr && argRef->symbol->name == "args"))
-                    {
-                        module->diagnostics().error("drop",
-                            "must not drop entry function parameter 'args'; runtime releases it after main returns.");
-                        out->type = registry->typeError();
-                        return out;
-                    }
-                }
-            }
-
             for (size_t i = 0; i < ft->typeParams.size(); i++)
             {
                 auto it = binding.find(ft->typeParams[i]);
@@ -341,7 +305,7 @@ namespace eokas
         auto* out = module->newExpr<SemaExprArrayValue>();
         if (node->type != nullptr)
             this->resolveType(node->type, scope);
-        module->diagnostics().error("array", "array value syntax is removed; use make with Ref<T>.");
+        module->diagnostics().error("array", "array value syntax is removed; use make Type[count] { } with Ref<T>.");
         out->type = registry->typeError();
 
         for (auto* e : node->elements)
@@ -678,5 +642,85 @@ namespace eokas
             return registry->typeError();
         }
         return t;
+    }
+
+    SemaExpr* SemaAnalyzer::analyzeMakeExpr(AstNodeMakeExpr* node, SemaScope* scope)
+    {
+        auto* out = module->newExpr<SemaExprMake>();
+        SemaType* elem = node->elementType != nullptr
+            ? this->resolveType(node->elementType, scope) : nullptr;
+        if (elem == nullptr || elem->isError())
+        {
+            out->type = registry->typeError();
+            return out;
+        }
+        out->elementType = elem;
+
+        out->count = this->analyzeExpr(node->count, scope);
+        SemaType* u64 = registry->typeU64();
+        if (out->count == nullptr || out->count->type == nullptr || out->count->type->isError())
+        {
+            out->type = registry->typeError();
+            return out;
+        }
+        bool makeOk = true;
+
+        if (!this->couldConvertTo(out->count, u64))
+        {
+            module->diagnostics().error("make", "make region length must be compatible with U64.");
+            makeOk = false;
+        }
+
+        for (auto* e : node->inits)
+            out->inits.push_back(this->analyzeExpr(e, scope));
+
+        for (auto* init : out->inits)
+        {
+            if (init == nullptr || init->type == nullptr || init->type->isError())
+                continue;
+            if (!this->couldConvertTo(init, elem))
+            {
+                module->diagnostics().error("make",
+                    "make init-list element is not compatible with '%s'.",
+                    SemaTypeRegistry::describe(elem).cstr());
+                makeOk = false;
+            }
+        }
+
+        bool needDefault = true;
+        if (out->count->kind == SemaExprKind::LITERAL_INT)
+        {
+            i64_t n = static_cast<SemaExprLiteralInt*>(out->count)->value;
+            if (n < 0)
+            {
+                module->diagnostics().error("make", "make region length must not be negative.");
+                makeOk = false;
+            }
+            const u64_t count = static_cast<u64_t>(n);
+            if (out->inits.size() > static_cast<size_t>(count))
+            {
+                module->diagnostics().error("make",
+                    "make init-list has more elements than the region length.");
+                makeOk = false;
+            }
+            needDefault = out->inits.size() < static_cast<size_t>(count);
+        }
+
+        if (needDefault && !this->hasDefaultValue(elem))
+        {
+            module->diagnostics().error("make",
+                "make %s[...] requires a type with a default value when the init-list does not cover every element.",
+                SemaTypeRegistry::describe(elem).cstr());
+            makeOk = false;
+        }
+
+        if (!makeOk)
+        {
+            out->type = registry->typeError();
+            return out;
+        }
+
+        out->type = module->newType<SemaTypeRef>(elem);
+        return out;
     }
 }
