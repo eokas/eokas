@@ -1,0 +1,5 @@
+module demo {
+    struct S {
+        func f() -> void { }
+    }
+};

@@ -25,12 +25,12 @@ namespace eokas
 
         if (name == "Array")
         {
-            module->diagnostics().error(name, "unknown type 'Array'; use Ref<T> with make Type[count] { }.");
+            module->diagnostics().error(name, "unknown type 'Array'; use Ref<T> with make Type { } or make Type[count] { }.");
             return registry->typeError();
         }
         if (name == "Heap")
         {
-            module->diagnostics().error(name, "unknown type 'Heap'; use Ref<T> with make Type[count] { }.");
+            module->diagnostics().error(name, "unknown type 'Heap'; use Ref<T> with make Type { } or make Type[count] { }.");
             return registry->typeError();
         }
         if (name == "Slot")
@@ -70,6 +70,30 @@ namespace eokas
                     module->diagnostics().error(name, "type '%s' expects %d type arguments, got %d.",
                         name.cstr(), (int) st->typeParams.size(), (int) args.size());
                 return this->instantiateStruct(st, args, scope);
+            }
+
+            if (!node->typeArgs.empty())
+                module->diagnostics().error(name, "type '%s' is not generic.", name.cstr());
+            return t;
+        }
+
+        if (t->isClass())
+        {
+            auto* st = static_cast<SemaTypeClass*>(t);
+            if (!st->typeParams.empty())
+            {
+                if (node->typeArgs.empty())
+                {
+                    module->diagnostics().error(name, "generic type '%s' requires type arguments.", name.cstr());
+                    return registry->typeError();
+                }
+                std::vector<SemaType*> args;
+                for (auto* a : node->typeArgs)
+                    args.push_back(this->resolveType(a, scope));
+                if (args.size() != st->typeParams.size())
+                    module->diagnostics().error(name, "type '%s' expects %d type arguments, got %d.",
+                        name.cstr(), (int) st->typeParams.size(), (int) args.size());
+                return this->instantiateClass(st, args, scope);
             }
 
             if (!node->typeArgs.empty())
@@ -153,11 +177,57 @@ namespace eokas
     SemaTypeStruct* SemaAnalyzer::instantiateStruct(SemaTypeStruct* tpl, const std::vector<SemaType*>& args, SemaScope* scope)
     {
         (void) scope;
+        String key = String("struct:") + this->mangleInstance(tpl->getName(), args);
+        if (auto* cached = module->findStructInstance(key))
+            return cached;
+
+        auto* inst = module->newType<SemaTypeStruct>(tpl->getName());
+        inst->typeArgs = args;
+        inst->node = tpl->node;
+        inst->origin = tpl;
+        module->cacheStructInstance(key, inst);
+
+        if (tpl->node == nullptr)
+            return inst;
+
+        SemaScope* paramScope = module->newScope(SemaScopeKind::CLASS, module->getRoot());
+        for (size_t i = 0; i < tpl->typeParams.size() && i < args.size(); i++)
+            this->addTypeSymbol(paramScope, tpl->typeParams[i], args[i], "type");
+
+        this->checkTypeArgConstrains(tpl->getName(), tpl->node->genericDefs, args, paramScope);
+
+        for (auto& m : tpl->node->members)
+        {
+            SemaTypeStruct::Field field;
+            field.name = m.name;
+            field.type = this->resolveType(m.type, paramScope);
+            field.isConst = m.isConst;
+            if (m.value != nullptr)
+            {
+                field.value = this->analyzeExpr(m.value, paramScope);
+                if (field.value != nullptr && field.type != nullptr
+                    && !this->couldConvertTo(field.value, field.type))
+                {
+                    module->diagnostics().error(field.name,
+                        "field '%s' expects type '%s' but got '%s'.",
+                        field.name.cstr(),
+                        SemaTypeRegistry::describe(field.type).cstr(),
+                        SemaTypeRegistry::describe(field.value->type).cstr());
+                }
+            }
+            inst->fields.push_back(field);
+        }
+        return inst;
+    }
+
+    SemaTypeClass* SemaAnalyzer::instantiateClass(SemaTypeClass* tpl, const std::vector<SemaType*>& args, SemaScope* scope)
+    {
+        (void) scope;
         String key = this->mangleInstance(tpl->getName(), args);
         if (auto* cached = module->findInstance(key))
             return cached;
 
-        auto* inst = module->newType<SemaTypeStruct>(tpl->getName());
+        auto* inst = module->newType<SemaTypeClass>(tpl->getName());
         inst->typeArgs = args;
         inst->node = tpl->node;
         inst->origin = tpl;
@@ -166,7 +236,7 @@ namespace eokas
         if (tpl->node == nullptr)
             return inst;
 
-        SemaScope* paramScope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
+        SemaScope* paramScope = module->newScope(SemaScopeKind::CLASS, module->getRoot());
         for (size_t i = 0; i < tpl->typeParams.size() && i < args.size(); i++)
         {
             auto* psym = this->addTypeSymbol(paramScope, tpl->typeParams[i], args[i], "type");
@@ -177,7 +247,7 @@ namespace eokas
 
         for (auto& m : tpl->node->members)
         {
-            SemaTypeStruct::Field field;
+            SemaTypeClass::Field field;
             field.name = m.name;
             field.type = this->resolveType(m.type, paramScope);
             field.isConst = m.isConst;
@@ -214,11 +284,11 @@ namespace eokas
             inst->methods.push_back(instFn);
         }
 
-        this->checkStructSatisfies(inst);
+        this->checkClassSatisfies(inst);
         return inst;
     }
 
-    SemaType* SemaAnalyzer::selfStructType(SemaTypeStruct* type, SemaScope* scope)
+    SemaType* SemaAnalyzer::selfClassType(SemaTypeClass* type, SemaScope* scope)
     {
         if (type == nullptr)
             return registry->typeError();
@@ -238,7 +308,7 @@ namespace eokas
             }
             args.push_back(sym->type);
         }
-        return this->instantiateStruct(type, args, scope);
+        return this->instantiateClass(type, args, scope);
     }
 
     SemaTypeFunc* SemaAnalyzer::instantiateFuncType(SemaTypeFunc* tpl, const std::vector<SemaType*>& args, SemaScope* scope)
@@ -280,7 +350,7 @@ namespace eokas
         inst->isKernel = tpl->isKernel;
         module->cacheSchemaInstance(key, inst);
 
-        SemaScope* paramScope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
+        SemaScope* paramScope = module->newScope(SemaScopeKind::CLASS, module->getRoot());
         for (size_t i = 0; i < tpl->typeParams.size() && i < args.size(); i++)
             this->addTypeSymbol(paramScope, tpl->typeParams[i], args[i], "type");
 
@@ -382,6 +452,29 @@ namespace eokas
                 if (tsym == nullptr || tsym->type == nullptr || !tsym->type->isStruct())
                     return t;
                 return this->instantiateStruct(static_cast<SemaTypeStruct*>(tsym->type), args, module->getRoot());
+            }
+            case SemaTypeKind::CLASS:
+            {
+                auto* st = static_cast<SemaTypeClass*>(t);
+                if (st->typeArgs.empty())
+                    return t;
+
+                std::vector<SemaType*> args;
+                bool changed = false;
+                for (auto* a : st->typeArgs)
+                {
+                    SemaType* sa = this->substituteType(a, binding);
+                    if (sa != a)
+                        changed = true;
+                    args.push_back(sa);
+                }
+                if (!changed)
+                    return t;
+
+                auto* tsym = module->getRoot()->getType(st->getName());
+                if (tsym == nullptr || tsym->type == nullptr || !tsym->type->isClass())
+                    return t;
+                return this->instantiateClass(static_cast<SemaTypeClass*>(tsym->type), args, module->getRoot());
             }
             case SemaTypeKind::SCHEMA:
             {
@@ -492,6 +585,47 @@ namespace eokas
                 }
             }
         }
+        if (paramType->isClass() && argType->isClass())
+        {
+            auto* ps = static_cast<SemaTypeClass*>(paramType);
+            auto* as = static_cast<SemaTypeClass*>(argType);
+            if (ps->getName() == as->getName() && !as->typeArgs.empty())
+            {
+                bool ok = true;
+                if (!ps->typeArgs.empty() && ps->typeArgs.size() == as->typeArgs.size())
+                {
+                    for (size_t i = 0; i < ps->typeArgs.size(); i++)
+                    {
+                        if (ps->typeArgs[i]->isGenericParam())
+                        {
+                            auto it = binding.find(ps->typeArgs[i]->getName());
+                            if (it == binding.end())
+                                binding[ps->typeArgs[i]->getName()] = as->typeArgs[i];
+                            else if (!SemaTypeRegistry::equals(it->second, as->typeArgs[i]))
+                                ok = false;
+                        }
+                        else if (!SemaTypeRegistry::equals(ps->typeArgs[i], as->typeArgs[i]))
+                            ok = false;
+                    }
+                    if (ok)
+                        return true;
+                }
+                else if (!ps->typeParams.empty() && ps->typeArgs.empty()
+                    && as->typeArgs.size() == ps->typeParams.size())
+                {
+                    for (size_t i = 0; i < ps->typeParams.size(); i++)
+                    {
+                        auto it = binding.find(ps->typeParams[i]);
+                        if (it == binding.end())
+                            binding[ps->typeParams[i]] = as->typeArgs[i];
+                        else if (!SemaTypeRegistry::equals(it->second, as->typeArgs[i]))
+                            ok = false;
+                    }
+                    if (ok)
+                        return true;
+                }
+            }
+        }
         if (paramType->isSchema() && argType->isSchema())
         {
             auto* ps = static_cast<SemaTypeSchema*>(paramType);
@@ -543,7 +677,28 @@ namespace eokas
         if (t->isStruct())
         {
             auto* st = static_cast<SemaTypeStruct*>(t);
-            // Function signatures are resolved before completeStruct, so a
+            if (st->fields.empty() && st->node != nullptr && st->origin == nullptr)
+            {
+                if (st->node->members.empty())
+                    return true;
+                for (const auto& m : st->node->members)
+                {
+                    if (m.value == nullptr)
+                        return false;
+                }
+                return true;
+            }
+            for (const auto& f : st->fields)
+            {
+                if (f.value == nullptr)
+                    return false;
+            }
+            return !st->fields.empty() || (st->node != nullptr && st->node->members.empty());
+        }
+        if (t->isClass())
+        {
+            auto* st = static_cast<SemaTypeClass*>(t);
+            // Function signatures are resolved before completeClass, so a
             // same-module struct can still have empty fields here. Fall back
             // to AST default expressions in that window (List<FileInfo>).
             if (st->fields.empty() && st->node != nullptr && st->origin == nullptr)
@@ -797,6 +952,13 @@ namespace eokas
         return static_cast<SemaTypeStruct*>(obj->type)->getField(key);
     }
 
+    static const SemaTypeClass::Field* classFieldForKey(SemaExpr* obj, const String& key)
+    {
+        if (obj == nullptr || obj->type == nullptr || !obj->type->isClass())
+            return nullptr;
+        return static_cast<SemaTypeClass*>(obj->type)->getField(key);
+    }
+
     bool SemaAnalyzer::isMutablePlace(SemaExpr* expr) const
     {
         if (expr == nullptr)
@@ -813,7 +975,14 @@ namespace eokas
                 return false;
             if (ref->obj->type->isSchema() || ref->obj->type->isEnum())
                 return false;
-            const SemaTypeStruct::Field* mid = structFieldForKey(ref->obj, ref->key);
+            const SemaTypeStruct::Field* sfield = structFieldForKey(ref->obj, ref->key);
+            if (sfield != nullptr)
+            {
+                if (sfield->isConst)
+                    return false;
+                return this->isMutablePlace(ref->obj);
+            }
+            const SemaTypeClass::Field* mid = classFieldForKey(ref->obj, ref->key);
             if (mid == nullptr || mid->isConst)
                 return false;
             return this->isMutablePlace(ref->obj);
@@ -827,10 +996,12 @@ namespace eokas
         if (left == nullptr || left->kind != SemaExprKind::OBJECT_REF)
             return;
         auto* ref = static_cast<SemaExprObjectRef*>(left);
-        const SemaTypeStruct::Field* target = structFieldForKey(ref->obj, ref->key);
-        if (target == nullptr)
+        const SemaTypeStruct::Field* starget = structFieldForKey(ref->obj, ref->key);
+        const SemaTypeClass::Field* target = classFieldForKey(ref->obj, ref->key);
+        if (starget == nullptr && target == nullptr)
             return;
-        if (target->isConst)
+        const bool fieldIsConst = starget != nullptr ? starget->isConst : target->isConst;
+        if (fieldIsConst)
         {
             module->diagnostics().error(ref->key,
                 "cannot assign to immutable 'val' field '%s'.", ref->key.cstr());

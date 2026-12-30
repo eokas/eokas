@@ -23,7 +23,8 @@ namespace eokas
     {
         PRIMITIVE,      // I8..U64, F32, F64, Bool, Char, void, String
         FUNC,           // function type
-        STRUCT,         // value-type aggregate
+        STRUCT,         // user struct (fields only, by-value)
+        CLASS,          // user class (methods + optional Satisfies)
         ENUM,           // nominal enumeration
         SCHEMA,         // 契约: value type whose payload Satisfies the schema
         REF,            // built-in Ref<T>
@@ -57,12 +58,12 @@ namespace eokas
 
     enum class SemaDeclKind
     {
-        STRUCT, ENUM, SCHEMA, META, FUNC, SYMBOL,
+        STRUCT, CLASS, ENUM, SCHEMA, META, FUNC, SYMBOL,
     };
 
     enum class SemaScopeKind
     {
-        MODULE, FUNCTION, BLOCK, STRUCT,
+        MODULE, FUNCTION, BLOCK, CLASS,
     };
 
     // C / C++ header origin of a native String parameter or return.
@@ -108,6 +109,7 @@ namespace eokas
     class SemaTypeF64;
     class SemaTypeFunc;
     class SemaTypeStruct;
+    class SemaTypeClass;
     class SemaTypeEnum;
     class SemaTypeSchema;
     class SemaTypeHandle;

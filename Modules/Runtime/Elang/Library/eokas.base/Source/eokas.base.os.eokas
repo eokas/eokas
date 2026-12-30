@@ -3,13 +3,13 @@ module eokas.base.os {
     import eokas.base.collections;
     import eokas.base.native;
 
-    export struct MemoryState {
+    export class MemoryState {
         var total: U64 = 0;
         var available: U64 = 0;
         var process: U64 = 0;
     }
 
-    export struct CpuTimes {
+    export class CpuTimes {
         var user: U64 = 0;
         var nice: U64 = 0;
         var sys: U64 = 0;
@@ -17,13 +17,13 @@ module eokas.base.os {
         var irq: U64 = 0;
     }
 
-    export struct CpuInfo {
+    export class CpuInfo {
         var model: String = "";
         var speed: U32 = 0;
         var times: CpuTimes = CpuTimes { };
     }
 
-    export struct UserInfo {
+    export class UserInfo {
         var name: String = "";
         var uid: I32 = 0 - 1;
         var gid: I32 = 0 - 1;
@@ -31,7 +31,7 @@ module eokas.base.os {
         var shell: String = "";
     }
 
-    export struct NetInterface {
+    export class NetInterface {
         var name: String = "";
         var address: String = "";
         var netmask: String = "";
@@ -40,7 +40,7 @@ module eokas.base.os {
         var internal: Bool = false;
     }
 
-    export struct EnvEntry {
+    export class EnvEntry {
         var name: String = "";
         var value: String = "";
     }

@@ -3,7 +3,7 @@ module eokas.utests.base.collections {
     import eokas.test;
     import eokas.base.collections;
 
-    struct MapKey : Compare<MapKey> {
+    class MapKey : Compare<MapKey> {
         var n: I32 = 0;
         func compare(val rhs: MapKey) -> I32 {
             return this.n.compare(rhs.n);
@@ -211,7 +211,7 @@ module eokas.utests.base.collections {
             map.drop();
         });
 
-        test("base.collections.mapStructKeys", func() -> void {
+        test("base.collections.mapClassKeys", func() -> void {
             var map = Map<MapKey, I32> { };
             map.set(MapKey { n = 2 }, 20);
             map.set(MapKey { n = 1 }, 10);

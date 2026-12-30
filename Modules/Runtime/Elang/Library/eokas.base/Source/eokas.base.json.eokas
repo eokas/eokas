@@ -14,7 +14,7 @@ module eokas.base.json {
         return 0 - 1;
     }
 
-    struct JsonParser {
+    class JsonParser {
         var source: String = "";
         var position: U64 = 0;
 
@@ -287,7 +287,7 @@ module eokas.base.json {
         }
     }
 
-    struct JsonChecker {
+    class JsonChecker {
         var source: String = "";
         var position: U64 = 0;
         var ok: Bool = true;

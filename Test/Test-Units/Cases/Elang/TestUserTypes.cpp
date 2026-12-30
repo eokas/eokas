@@ -4,11 +4,31 @@
 using namespace eokas;
 using namespace eokas::elang_test;
 
-// Spec: 用户定义类型 / 结构体 — 字段、结构体值、实例方法、this。
+// Spec: 用户定义类型 / 结构体 — 字段、结构体值（无方法）。
 EOKAS_TEST_CASE(specUserStruct) {
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
         "  struct Point {\n"
+        "    var x: I32 = 0;\n"
+        "    var y: I32 = 0;\n"
+        "  }\n"
+        "  func f() -> I32 {\n"
+        "    var pt = Point { x = 1, y = 2 };\n"
+        "    var p = pt.x;\n"
+        "    pt.x = 3;\n"
+        "    return p + pt.x;\n"
+        "  }\n"
+        "};\n"));
+    EOKAS_EXPECT(semaFail(
+        "module demo { struct S { func f() -> void { } } };"));
+    return 0;
+}
+
+// Spec: 用户定义类型 / 类 — 字段、结构体值、实例方法、this。
+EOKAS_TEST_CASE(specUserClass) {
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  class Point {\n"
         "    var x: I32 = 0;\n"
         "    var y: I32 = 0;\n"
         "    func getX() -> I32 { return this.x; }\n"
@@ -21,7 +41,7 @@ EOKAS_TEST_CASE(specUserStruct) {
         "  }\n"
         "};\n"));
     EOKAS_EXPECT(parseFail(
-        "module demo { func f() -> I32 { struct X { } return 0; } };"));
+        "module demo { func f() -> I32 { class X { } return 0; } };"));
     return 0;
 }
 
@@ -48,7 +68,7 @@ EOKAS_TEST_CASE(specUserProc) {
         "module demo {\n"
         "  import eokas.kernel;\n"
         "  proc Handler(val x: I32) -> void;\n"
-        "  struct Point { var x: I32 = 0; }\n"
+        "  class Point { var x: I32 = 0; }\n"
         "  func main() -> I32 {\n"
         "    val xs = make I32[0] { };\n"
         "    drop xs;\n"
@@ -75,22 +95,22 @@ EOKAS_TEST_CASE(specUserProc) {
     return 0;
 }
 
-// Spec: 用户定义类型 / 泛型 — struct/schema 类型形参与闭合形式。
+// Spec: 用户定义类型 / 泛型 — class/schema 类型形参与闭合形式。
 EOKAS_TEST_CASE(specUserGeneric) {
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
         "  schema Identifiable {\n"
         "    func id() -> I32;\n"
         "  }\n"
-        "  struct Point {\n"
+        "  class Point {\n"
         "    var x: I32 = 0;\n"
         "    func id() -> I32 { return this.x; }\n"
         "  }\n"
-        "  struct MyStruct<T> {\n"
+        "  class MyStruct<T> {\n"
         "    var v: T;\n"
         "    func id() -> T { return this.v; }\n"
         "  }\n"
-        "  struct Holder<T: Identifiable> {\n"
+        "  class Holder<T: Identifiable> {\n"
         "    var inner: T;\n"
         "  }\n"
         "  func f() -> I32 {\n"
@@ -113,7 +133,7 @@ EOKAS_TEST_CASE(specUserSchema) {
         EOKAS_EXPECT(run.load(
             "module demo {\n"
             "  schema S { func ping() -> I32; }\n"
-            "  struct A : S { func ping() -> I32 { return 0; } }\n"
+            "  class A : S { func ping() -> I32 { return 0; } }\n"
             "  func f() -> I32 { var x: S = A { }; return 0; }\n"
             "};\n"));
         EOKAS_EXPECT(run.ok());
@@ -128,7 +148,7 @@ EOKAS_TEST_CASE(specUserSchema) {
         EOKAS_EXPECT(run.load(
             "module demo {\n"
             "  schema S { func ping() -> I32; }\n"
-            "  struct A { func ping() -> I32 { return 0; } }\n"
+            "  class A { func ping() -> I32 { return 0; } }\n"
             "  func f() -> I32 { var x: S = A { }; return 0; }\n"
             "};\n"));
         EOKAS_EXPECT(run.ok());
@@ -142,7 +162,7 @@ EOKAS_TEST_CASE(specUserSchema) {
             "module demo {\n"
             "  schema Parent { func ping() -> I32; }\n"
             "  schema Child : Parent { func extra() -> I32; }\n"
-            "  struct A : Child {\n"
+            "  class A : Child {\n"
             "    func ping() -> I32 { return 0; }\n"
             "    func extra() -> I32 { return 1; }\n"
             "  }\n"
@@ -162,7 +182,7 @@ EOKAS_TEST_CASE(specUserSchema) {
         EOKAS_EXPECT(run.load(
             "module demo {\n"
             "  schema S { func ping() -> I32; }\n"
-            "  struct A : S { }\n"
+            "  class A : S { }\n"
             "  func f() -> I32 { var x: S = A { }; return 0; }\n"
             "};\n"));
         EOKAS_EXPECT(run.stored() != nullptr);
@@ -177,7 +197,7 @@ EOKAS_TEST_CASE(specUserSchema) {
         EOKAS_EXPECT(run.load(
             "module demo {\n"
             "  schema S { func add(val rhs: S) -> S; }\n"
-            "  struct A : S {\n"
+            "  class A : S {\n"
             "    func add(val rhs: A) -> A { return A { }; }\n"
             "  }\n"
             "};\n"));
@@ -195,7 +215,7 @@ EOKAS_TEST_CASE(specUserSchema) {
         EOKAS_EXPECT(run.load(
             "module demo {\n"
             "  schema S { func ping() -> I32; }\n"
-            "  struct A : S { func ping() -> I32 { return 0; } }\n"
+            "  class A : S { func ping() -> I32 { return 0; } }\n"
             "  func f() -> I32 {\n"
             "    var s: S = A { };\n"
             "    var a: A = s;\n"

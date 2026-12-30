@@ -1,5 +1,5 @@
 module demo {
-    struct Cell<T> {
+    class Cell<T> {
         var v: T;
         func copy() -> Cell<T> {
             return this;

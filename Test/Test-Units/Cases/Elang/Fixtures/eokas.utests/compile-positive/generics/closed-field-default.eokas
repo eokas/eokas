@@ -1,5 +1,5 @@
 module demo {
-    struct Wrap<T> {
+    class Wrap<T> {
         var tag: I32 = 7;
         var v: T;
     }

@@ -9,20 +9,20 @@ module eokas.utests.lang.types {
         func tally() -> I32;
     }
 
-    struct Dot : Ping {
+    class Dot : Ping {
         var n: I32 = 0;
         func ping() -> I32 {
             return this.n;
         }
     }
 
-    struct Dash : Ping {
+    class Dash : Ping {
         func ping() -> I32 {
             return 100;
         }
     }
 
-    struct CountDot : Countable {
+    class CountDot : Countable {
         var n: I32 = 0;
         func ping() -> I32 {
             return this.n;
@@ -32,11 +32,11 @@ module eokas.utests.lang.types {
         }
     }
 
-    struct Holder<T: Ping> {
+    class Holder<T: Ping> {
         var inner: T;
     }
 
-    struct OrderedBox<T: Equals<T> + Compare<T>> {
+    class OrderedBox<T: Equals<T> + Compare<T>> {
         var inner: T;
         func eq(val rhs: T) -> Bool {
             return this.inner.equals(rhs);
@@ -46,12 +46,12 @@ module eokas.utests.lang.types {
         }
     }
 
-    struct Dual : Ping + Countable {
+    class Dual : Ping + Countable {
         func ping() -> I32 { return 1; }
         func tally() -> I32 { return 2; }
     }
 
-    struct Point {
+    class Point {
         var x: I32 = 0;
         var y: I32 = 0;
         func getX() -> I32 {
@@ -63,14 +63,14 @@ module eokas.utests.lang.types {
         }
     }
 
-    struct Cell<T> {
+    class Cell<T> {
         var v: T;
         func get() -> T {
             return this.v;
         }
     }
 
-    struct Counter {
+    class Counter {
         var n: I32 = 0;
         func bump(val k: I32) -> void {
             if (k <= 0) {
@@ -86,7 +86,7 @@ module eokas.utests.lang.types {
     enum Status { Ok, Err, Pending }
 
     export func runTypes() -> void {
-        test("lang.types.structValueFieldsMethodsAndThis", func() -> void {
+        test("lang.types.classValueFieldsMethodsAndThis", func() -> void {
             var point = Point { x = 1, y = 2 };
             expect(point.x).toBe(1);
             expect(point.y).toBe(2);
@@ -143,24 +143,24 @@ module eokas.utests.lang.types {
             expect(p.ping()).toBe(8);
         });
 
-        test("lang.types.genericStructAndMethodTypeParams", func() -> void {
+        test("lang.types.genericClassAndMethodTypeParams", func() -> void {
             var cell: Cell<I32> = Cell<I32> { v = 42 };
             expect(cell.get()).toBe(42);
             expect(cell.v).toBe(42);
         });
 
-        test("lang.types.genericStructConstrainedBySchema", func() -> void {
+        test("lang.types.genericClassConstrainedBySchema", func() -> void {
             var h: Holder<Dot> = Holder<Dot> { inner = Dot { n = 9 } };
             expect(h.inner.ping()).toBe(9);
         });
 
-        test("lang.types.genericStructConstrainedByMultipleSchemas", func() -> void {
+        test("lang.types.genericClassConstrainedByMultipleSchemas", func() -> void {
             var box: OrderedBox<I32> = OrderedBox<I32> { inner = 3 };
             expect(box.eq(3)).toBe(true);
             expect(box.cmp(4) < 0).toBe(true);
         });
 
-        test("lang.types.structFollowsMultipleSchemas", func() -> void {
+        test("lang.types.classFollowsMultipleSchemas", func() -> void {
             var d: Dual = Dual { };
             expect(d.ping()).toBe(1);
             expect(d.tally()).toBe(2);

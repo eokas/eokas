@@ -3,7 +3,7 @@
 using namespace eokas;
 using namespace eokas::elang_test;
 
-// Spec: 类型相容 — 相同、整数/浮点位宽升格、struct→schema、禁止反向。
+// Spec: 类型相容 — 相同、整数/浮点位宽升格、class→schema、禁止反向。
 EOKAS_TEST_CASE(specTypeCompatSameAndWiden) {
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
@@ -35,12 +35,12 @@ EOKAS_TEST_CASE(specTypeCompatSameAndWiden) {
     return 0;
 }
 
-// Spec: 类型相容 / struct → schema；schema 不得赋给 struct。
-EOKAS_TEST_CASE(specTypeCompatStructSchema) {
+// Spec: 类型相容 / class → schema；schema 不得赋给 class。
+EOKAS_TEST_CASE(specTypeCompatClassSchema) {
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
         "  schema Number { func add(val rhs: Number) -> Number; }\n"
-        "  struct Vec2 : Number {\n"
+        "  class Vec2 : Number {\n"
         "    var x: I32 = 0;\n"
         "    var y: I32 = 0;\n"
         "    func add(val rhs: Number) -> Number { return Vec2 { }; }\n"
@@ -53,7 +53,7 @@ EOKAS_TEST_CASE(specTypeCompatStructSchema) {
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
         "  schema Number { func add(val rhs: Number) -> Number; }\n"
-        "  struct Vec2 : Number {\n"
+        "  class Vec2 : Number {\n"
         "    var x: I32 = 0;\n"
         "    func add(val rhs: Number) -> Number { return Vec2 { }; }\n"
         "  }\n"

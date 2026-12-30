@@ -2,7 +2,7 @@
   "cases": [
     {
       "suite": "generics",
-      "name": "closed struct field uses the type argument",
+      "name": "closed class field uses the type argument",
       "file": "generics/closed-field-access.eokas",
       "phase": "sema"
     },
@@ -26,13 +26,13 @@
     },
     {
       "suite": "generics",
-      "name": "constrained holder of a satisfying struct",
+      "name": "constrained holder of a satisfying class",
       "file": "generics/holder-satisfied.eokas",
       "phase": "sema"
     },
     {
       "suite": "generics",
-      "name": "constraint admits a satisfying struct at call site",
+      "name": "constraint admits a satisfying class at call site",
       "file": "generics/constrain-admission.eokas",
       "phase": "sema"
     },
@@ -56,13 +56,13 @@
     },
     {
       "suite": "generics",
-      "name": "closed struct method uses the type argument",
+      "name": "closed class method uses the type argument",
       "file": "generics/closed-method-return.eokas",
       "phase": "sema"
     },
     {
       "suite": "generics",
-      "name": "this has the closed struct type",
+      "name": "this has the closed class type",
       "file": "generics/this-closed-type.eokas",
       "phase": "sema"
     },
@@ -74,8 +74,8 @@
     },
     {
       "suite": "generics",
-      "name": "infer type argument through struct constructor",
-      "file": "generics/infer-struct-ctor.eokas",
+      "name": "infer type argument through class constructor",
+      "file": "generics/infer-class-ctor.eokas",
       "phase": "sema"
     },
     {
@@ -100,7 +100,7 @@
     },
     {
       "suite": "generics",
-      "name": "closed struct keeps field default after instantiation",
+      "name": "closed class keeps field default after instantiation",
       "file": "generics/closed-field-default.eokas",
       "phase": "codegen",
       "contains": "Wrap<std::int32_t>"
@@ -109,6 +109,18 @@
       "suite": "generics",
       "name": "builtin types satisfy Compare",
       "file": "generics/constrain-builtin-compare.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "types",
+      "name": "struct literal and field access",
+      "file": "types/struct-basic.eokas",
+      "phase": "sema"
+    },
+    {
+      "suite": "types",
+      "name": "struct passed by value to val parameter",
+      "file": "types/struct-copy-param.eokas",
       "phase": "sema"
     }
   ]

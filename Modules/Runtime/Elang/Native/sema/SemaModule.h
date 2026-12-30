@@ -33,7 +33,7 @@ namespace eokas
     struct SemaDecl
     {
         SemaDeclKind kind;
-        SemaType* type = nullptr;              // STRUCT / ENUM / SCHEMA
+        SemaType* type = nullptr;              // CLASS / ENUM / SCHEMA
         SemaFunc* func = nullptr;              // FUNC
         SemaStmtSymbolDef* symbol = nullptr; // SYMBOL (global)
         SemaMeta* meta = nullptr;              // META
@@ -135,15 +135,26 @@ namespace eokas
         }
 
         // generic instantiation cache (keyed by a mangled signature)
-        SemaTypeStruct* findInstance(const String& key) const
+        SemaTypeClass* findInstance(const String& key) const
         {
             auto iter = instances.find(key);
             return iter != instances.end() ? iter->second : nullptr;
         }
 
-        void cacheInstance(const String& key, SemaTypeStruct* inst)
+        void cacheInstance(const String& key, SemaTypeClass* inst)
         {
             instances.insert(std::make_pair(key, inst));
+        }
+
+        SemaTypeStruct* findStructInstance(const String& key) const
+        {
+            auto iter = structInstances.find(key);
+            return iter != structInstances.end() ? iter->second : nullptr;
+        }
+
+        void cacheStructInstance(const String& key, SemaTypeStruct* inst)
+        {
+            structInstances.insert(std::make_pair(key, inst));
         }
 
         SemaTypeSchema* findSchemaInstance(const String& key) const
@@ -187,7 +198,8 @@ namespace eokas
         std::vector<SemaExpr*> exprs = {};
         std::vector<SemaStmt*> stmts = {};
 
-        std::map<String, SemaTypeStruct*> instances = {};
+        std::map<String, SemaTypeClass*> instances = {};
+        std::map<String, SemaTypeStruct*> structInstances = {};
         std::map<String, SemaTypeSchema*> schemaInstances = {};
     };
 

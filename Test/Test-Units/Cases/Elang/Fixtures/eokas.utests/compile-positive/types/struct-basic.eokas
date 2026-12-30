@@ -1,0 +1,8 @@
+module demo {
+    struct A {
+        var name: String = "";
+    }
+    func main() -> void {
+        var x: A = A { name = "x" };
+    }
+};

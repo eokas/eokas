@@ -6,7 +6,7 @@ namespace eokas
 {
     namespace
     {
-        SemaTypeStruct* structOrigin(SemaTypeStruct* s)
+        SemaTypeClass* classOrigin(SemaTypeClass* s)
         {
             if (s == nullptr)
                 return nullptr;
@@ -78,10 +78,10 @@ namespace eokas
                     return equalsSubst(ha->element, hb->element, binding);
                 }
 
-                case SemaTypeKind::STRUCT:
+                case SemaTypeKind::CLASS:
                 {
-                    auto* sa = static_cast<SemaTypeStruct*>(from);
-                    auto* sb = static_cast<SemaTypeStruct*>(to);
+                    auto* sa = static_cast<SemaTypeClass*>(from);
+                    auto* sb = static_cast<SemaTypeClass*>(to);
                     if (sa->getName() != sb->getName())
                         return false;
                     if (sa->typeArgs.size() != sb->typeArgs.size())
@@ -134,7 +134,7 @@ namespace eokas
             return false;
         }
 
-        bool structListsSchema(const SemaTypeStruct* st, const String& schemaName)
+        bool classListsSchema(const SemaTypeClass* st, const String& schemaName)
         {
             if (st == nullptr)
                 return false;
@@ -173,7 +173,7 @@ namespace eokas
             return !root->typeParams.empty();
         }
 
-        bool structSatisfies(SemaTypeStruct* st, SemaTypeSchema* schema)
+        bool classSatisfies(SemaTypeClass* st, SemaTypeSchema* schema)
         {
             if (st == nullptr || schema == nullptr)
                 return false;
@@ -182,9 +182,9 @@ namespace eokas
             // (spec: builtin Satisfies unspecified). Do not require method-set
             // matching against the uninstantiated Add<T> template.
             if (isKernelOperatorSchema(schema) || schema->node == nullptr)
-                return structListsSchema(st, schema->getName());
+                return classListsSchema(st, schema->getName());
 
-            SemaTypeStruct* tpl = structOrigin(st);
+            SemaTypeClass* tpl = classOrigin(st);
             std::map<String, SemaType*> binding;
             if (tpl != nullptr && !st->typeArgs.empty() && tpl->typeParams.size() == st->typeArgs.size())
             {
@@ -194,7 +194,7 @@ namespace eokas
 
             auto findMethod = [&](const String& name) -> SemaFunc*
             {
-                SemaTypeStruct* owner = tpl != nullptr ? tpl : st;
+                SemaTypeClass* owner = tpl != nullptr ? tpl : st;
                 for (auto* m : owner->methods)
                 {
                     if (m != nullptr && m->name == name)
@@ -239,10 +239,12 @@ namespace eokas
     {
         if (type == nullptr || schema == nullptr)
             return false;
+        if (type->isStruct())
+            return false;
         if (type->isSchema())
             return schemaSatisfies(static_cast<SemaTypeSchema*>(type), schema);
-        if (type->isStruct())
-            return structSatisfies(static_cast<SemaTypeStruct*>(type), schema);
+        if (type->isClass())
+            return classSatisfies(static_cast<SemaTypeClass*>(type), schema);
         return type->satisfiesKernel(schema);
     }
 }

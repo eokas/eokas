@@ -1,14 +1,14 @@
-module eokas.utests.serials.structType {
+module eokas.utests.serials.classType {
     import eokas.test;
 
-    struct SerialPerson {
+    class SerialPerson {
         var name: String = "";
         var age: I32 = 0;
         var salary: I32 = 0;
     }
 
-    export func runSerialsStructType() -> void {
-        test("serials.structType.personFields", func() -> void {
+    export func runSerialsClassType() -> void {
+        test("serials.classType.personFields", func() -> void {
             var pers = SerialPerson { name = "Hege", age = 45, salary = 6000 };
             expect(pers.name).toBe("Hege");
             expect(pers.age).toBe(45);

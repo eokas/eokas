@@ -24,7 +24,7 @@ namespace eokas
 		OBJECT_VALUE, OBJECT_REF,
 		MAKE_EXPR,
 
-		STRUCT_DEF, ENUM_DEF, SCHEMA_DEF, META_DEF,
+		STRUCT_DEF, CLASS_DEF, ENUM_DEF, SCHEMA_DEF, META_DEF,
 
 		ANNOTATION,
 
@@ -102,6 +102,7 @@ namespace eokas
 	struct AstNodeMakeExpr;
 
 	struct AstNodeStructDef;
+	struct AstNodeClassDef;
 	struct AstNodeEnumDef;
 	struct AstNodeSchemaDef;
 	struct AstNodeMetaDef;

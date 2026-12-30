@@ -1,5 +1,6 @@
 #include "SemaAnalyzer.h"
 #include "SemaSatisfaction.h"
+#include "SemaTypeBuiltin.h"
 
 namespace eokas
 {
@@ -305,7 +306,7 @@ namespace eokas
         auto* out = module->newExpr<SemaExprArrayValue>();
         if (node->type != nullptr)
             this->resolveType(node->type, scope);
-        module->diagnostics().error("array", "array value syntax is removed; use make Type[count] { } with Ref<T>.");
+        module->diagnostics().error("array", "array value syntax is removed; use make Type { } or make Type[count] { } with Ref<T>.");
         out->type = registry->typeError();
 
         for (auto* e : node->elements)
@@ -321,45 +322,53 @@ namespace eokas
         if (type != nullptr && type->isSchema())
         {
             module->diagnostics().error("object",
-                "cannot construct schema '%s' as a struct value; assign a satisfying struct instead.",
+                "cannot construct schema '%s' as a class value; assign a satisfying class instead.",
                 SemaTypeRegistry::describe(type).cstr());
             out->type = type;
             return out;
         }
 
-        if (type == nullptr || !type->isStruct())
+        if (type == nullptr || (!type->isStruct() && !type->isClass()))
         {
             if (type == nullptr)
-                module->diagnostics().error("object", "object literal requires a struct type.");
+                module->diagnostics().error("object", "object literal requires a struct or class type.");
             else if (!type->isError())
-                module->diagnostics().error("object", "type '%s' is not a struct.",
+                module->diagnostics().error("object", "type '%s' is not a struct or class.",
                     SemaTypeRegistry::describe(type).cstr());
             out->type = type != nullptr ? type : registry->typeError();
             return out;
         }
 
-        auto* st = static_cast<SemaTypeStruct*>(type);
-        out->type = st;
+        out->type = type;
+        const String typeKind = type->isStruct() ? "struct" : "class";
 
-        for (auto& f : st->fields)
+        auto checkMembers = [&](auto* st)
         {
-            auto iter = node->members.find(f.name);
-            if (iter == node->members.end())
-                continue;
-            SemaExpr* value = this->analyzeExpr(iter->second, scope);
-            if (f.type != nullptr && !this->couldConvertTo(value, f.type))
-                module->diagnostics().error("object", "field '%s' expects type '%s' but got '%s'.",
-                    f.name.cstr(),
-                    SemaTypeRegistry::describe(f.type).cstr(),
-                    SemaTypeRegistry::describe(value->type).cstr());
-            out->members.emplace_back(f.name, value);
-        }
-        for (auto& m : node->members)
-        {
-            if (st->getField(m.first) == nullptr)
-                module->diagnostics().error("object", "struct '%s' has no field '%s'.",
-                    st->getName().cstr(), m.first.cstr());
-        }
+            for (auto& f : st->fields)
+            {
+                auto iter = node->members.find(f.name);
+                if (iter == node->members.end())
+                    continue;
+                SemaExpr* value = this->analyzeExpr(iter->second, scope);
+                if (f.type != nullptr && !this->couldConvertTo(value, f.type))
+                    module->diagnostics().error("object", "field '%s' expects type '%s' but got '%s'.",
+                        f.name.cstr(),
+                        SemaTypeRegistry::describe(f.type).cstr(),
+                        SemaTypeRegistry::describe(value->type).cstr());
+                out->members.emplace_back(f.name, value);
+            }
+            for (auto& m : node->members)
+            {
+                if (st->getField(m.first) == nullptr)
+                    module->diagnostics().error("object", "%s '%s' has no field '%s'.",
+                        typeKind.cstr(), st->getName().cstr(), m.first.cstr());
+            }
+        };
+
+        if (type->isStruct())
+            checkMembers(static_cast<SemaTypeStruct*>(type));
+        else
+            checkMembers(static_cast<SemaTypeClass*>(type));
 
         return out;
     }
@@ -466,6 +475,19 @@ namespace eokas
             auto* st = static_cast<SemaTypeStruct*>(objType);
             const auto* field = st->getField(node->key);
             if (field != nullptr)
+                out->type = field->type;
+            else
+            {
+                module->diagnostics().error(node->key, "struct '%s' has no field '%s'.",
+                    st->getName().cstr(), node->key.cstr());
+                out->type = registry->typeError();
+            }
+        }
+        else if (objType->isClass())
+        {
+            auto* st = static_cast<SemaTypeClass*>(objType);
+            const auto* field = st->getField(node->key);
+            if (field != nullptr)
             {
                 out->type = field->type;
             }
@@ -484,7 +506,7 @@ namespace eokas
                     out->type = method->type;
                 else
                 {
-                    module->diagnostics().error(node->key, "struct '%s' has no member '%s'.",
+                    module->diagnostics().error(node->key, "class '%s' has no member '%s'.",
                         st->getName().cstr(), node->key.cstr());
                     out->type = registry->typeError();
                 }
@@ -571,9 +593,9 @@ namespace eokas
         if (l->type == nullptr || r->type == nullptr || l->type->isError() || r->type->isError())
             return registry->typeError();
 
-        if (l->type->isStruct())
+        if (l->type->isClass())
         {
-            auto* st = static_cast<SemaTypeStruct*>(l->type);
+            auto* st = static_cast<SemaTypeClass*>(l->type);
             String schema = SemaBuiltins::binaryOpSchema(op);
             SemaTypeSchema* sc = schema.isEmpty() ? nullptr : builtins->getSchema(schema);
             if (sc != nullptr && SemaSatisfaction::satisfies(l->type, sc))
@@ -618,9 +640,9 @@ namespace eokas
         if (v->type == nullptr || v->type->isError())
             return registry->typeError();
 
-        if (v->type->isStruct())
+        if (v->type->isClass())
         {
-            auto* st = static_cast<SemaTypeStruct*>(v->type);
+            auto* st = static_cast<SemaTypeClass*>(v->type);
             String schema = SemaBuiltins::unaryOpSchema(op);
             SemaTypeSchema* sc = schema.isEmpty() ? nullptr : builtins->getSchema(schema);
             if (sc != nullptr && SemaSatisfaction::satisfies(v->type, sc))
@@ -656,9 +678,17 @@ namespace eokas
         }
         out->elementType = elem;
 
-        out->count = this->analyzeExpr(node->count, scope);
+        if (node->count != nullptr)
+            out->count = this->analyzeExpr(node->count, scope);
+        else
+        {
+            auto* one = module->newExpr<SemaExprLiteralInt>();
+            one->value = 1;
+            one->type = registry->typeI32();
+            out->count = one;
+        }
         SemaType* u64 = registry->typeU64();
-        if (out->count == nullptr || out->count->type == nullptr || out->count->type->isError())
+        if (out->count->type == nullptr || out->count->type->isError())
         {
             out->type = registry->typeError();
             return out;

@@ -5,7 +5,7 @@ module eokas.math.geometry {
 
     val FLOAT32_MAX: F32 = 3.40282347e+38f;
 
-    export struct Spherical {
+    export class Spherical {
         var radius: F32 = 0.0f;
         var phi: F32 = 0.0f;
         var theta: F32 = 0.0f;
@@ -32,7 +32,7 @@ module eokas.math.geometry {
         };
     }
 
-    export struct Ray {
+    export class Ray {
         var origin: Vector3 = Vector3 { };
         var direction: Vector3 = Vector3 { x = 0.0f, y = 1.0f, z = 0.0f };
 
@@ -41,7 +41,7 @@ module eokas.math.geometry {
         }
     }
 
-    export struct Plane {
+    export class Plane {
         var normal: Vector3 = Vector3 { x = 0.0f, y = 1.0f, z = 0.0f };
         var distance: F32 = 0.0f;
 
@@ -66,7 +66,7 @@ module eokas.math.geometry {
         return Plane { normal = n, distance = vector3Dot(n, p1) };
     }
 
-    export struct Sphere {
+    export class Sphere {
         var origin: Vector3 = Vector3 { };
         var radius: F32 = 1.0f;
 
@@ -92,7 +92,7 @@ module eokas.math.geometry {
         }
     }
 
-    export struct Rect {
+    export class Rect {
         var origin: Vector2 = Vector2 { };
         var size: Vector2 = Vector2 { };
 
@@ -102,7 +102,7 @@ module eokas.math.geometry {
         }
     }
 
-    export struct Bounds2 {
+    export class Bounds2 {
         var min: Vector2 = Vector2 { };
         var max: Vector2 = Vector2 { };
 
@@ -183,7 +183,7 @@ module eokas.math.geometry {
         }
     }
 
-    export struct Bounds3 {
+    export class Bounds3 {
         var min: Vector3 = Vector3 { };
         var max: Vector3 = Vector3 { };
 

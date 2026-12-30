@@ -85,6 +85,8 @@ namespace eokas {
 		switch(node->category) {
 			case AstCategory::STRUCT_DEF:
 				return dynamic_cast<AstNodeStructDef*>(node)->name;
+			case AstCategory::CLASS_DEF:
+				return dynamic_cast<AstNodeClassDef*>(node)->name;
 			case AstCategory::ENUM_DEF:
 				return dynamic_cast<AstNodeEnumDef*>(node)->name;
 			case AstCategory::SCHEMA_DEF:
@@ -376,6 +378,9 @@ namespace eokas {
 			case Token::STRUCT:
 				node = this->parseStmtStructDef(p);
 			break;
+			case Token::CLASS:
+				node = this->parseStmtClassDef(p);
+			break;
 			case Token::ENUM:
 				node = this->parseStmtEnumDef(p);
 			break;
@@ -627,11 +632,11 @@ namespace eokas {
 
 			if(this->checkToken(Token::LCB, false, false)) {
 				if(typeName == "Array") {
-					this->error("Array<T> is removed; use make Type[count] { } with Ref<T>.");
+					this->error("Array<T> is removed; use make Type { } or make Type[count] { } with Ref<T>.");
 					return nullptr;
 				}
 				if(typeName == "Heap") {
-					this->error("Heap is removed; use make Type[count] { } with Ref<T>.");
+					this->error("Heap is removed; use make Type { } or make Type[count] { } with Ref<T>.");
 					return nullptr;
 				}
 				auto* typeNode = factory->create<AstNodeTypeRef>(p);
@@ -917,23 +922,23 @@ namespace eokas {
 		String savedErr = errorMsg;
 		this->nextToken();
 		bool empty = this->token().type == Token::RCB;
-		bool isStruct = false;
+		bool isClassLiteral = false;
 		if(this->token().type == Token::ID)
-			isStruct = this->lookAheadToken().type == Token::ASSIGN;
+			isClassLiteral = this->lookAheadToken().type == Token::ASSIGN;
 		scanner->restore(cp);
 		errorMsg = savedErr;
 
 		if(type->name == "Array") {
-			this->error("Array<T> is removed; use make Type[count] { } with Ref<T>.");
+			this->error("Array<T> is removed; use make Type { } or make Type[count] { } with Ref<T>.");
 			return nullptr;
 		}
 		if(type->name == "Heap") {
-			this->error("Heap is removed; use make Type[count] { } with Ref<T>.");
+			this->error("Heap is removed; use make Type { } or make Type[count] { } with Ref<T>.");
 			return nullptr;
 		}
-		if(isStruct || empty)
+		if(isClassLiteral || empty)
 			return this->parseObjectValue(p, type);
-		this->error("brace initializer with expression list is not supported; use struct { field = expr } form.");
+		this->error("brace initializer with expression list is not supported; use class { field = expr } form.");
 		return nullptr;
 	}
 
@@ -1150,6 +1155,88 @@ namespace eokas {
 		if(!this->parseGenericDefs(p, node->genericDefs))
 			return nullptr;
 
+		if(this->checkToken(Token::COLON, false, false)) {
+			this->error("struct cannot declare a schema clause (':'); use 'class' for Satisfies.");
+			return nullptr;
+		}
+
+		if(!this->checkToken(Token::LCB))
+			return nullptr;
+
+		while(this->token().type != Token::RCB) {
+			if(this->token().type == Token::FUNC) {
+				this->error("struct cannot declare methods; use 'class'.");
+				return nullptr;
+			}
+			if(!this->parseStmtStructMember(node))
+				return nullptr;
+			if(!this->checkToken(Token::SEMICOLON))
+				return nullptr;
+		}
+
+		if(!this->checkToken(Token::RCB))
+			return nullptr;
+
+		return node;
+	}
+
+	bool Parser::parseStmtStructMember(AstNodeStructDef* p) {
+		bool isConst = false;
+		switch(this->token().type) {
+			case Token::VAL:
+				isConst = true;
+				this->nextToken();
+			break;
+			case Token::VAR:
+				isConst = false;
+				this->nextToken();
+			break;
+			default:
+				return false;
+		}
+
+		if(!this->checkToken(Token::ID, true, false))
+			return false;
+
+		const String& name = this->token().value;
+		auto* node = p->addMember(name);
+		if(node == nullptr) {
+			this->errorTokenUnexpected();
+			return false;
+		}
+		this->nextToken();
+
+		if(!this->checkToken(Token::COLON))
+			return false;
+
+		node->type = this->parseType(p);
+		if(node->type == nullptr)
+			return false;
+
+		node->isConst = isConst;
+
+		if(this->checkToken(Token::ASSIGN, false)) {
+			node->value = this->parseExpr(p);
+			if(node->value == nullptr)
+				return false;
+		}
+		return true;
+	}
+
+	AstNodeClassDef* Parser::parseStmtClassDef(AstNode* p) {
+		if(!this->checkToken(Token::CLASS))
+			return nullptr;
+
+		auto* node = factory->create<AstNodeClassDef>(p);
+
+		if(!this->checkToken(Token::ID, true, false))
+			return nullptr;
+		node->name = this->token().value;
+		this->nextToken();
+
+		if(!this->parseGenericDefs(p, node->genericDefs))
+			return nullptr;
+
 		if(!this->parseSchemaClause(p, node->schemas))
 			return nullptr;
 
@@ -1163,7 +1250,7 @@ namespace eokas {
 					return nullptr;
 				node->methods.push_back(dynamic_cast<AstNodeFuncDef*>(method));
 			} else {
-				if(!this->parseStmtStructMember(node))
+				if(!this->parseStmtClassMember(node))
 					return nullptr;
 				if(!this->checkToken(Token::SEMICOLON))
 					return nullptr;
@@ -1176,7 +1263,7 @@ namespace eokas {
 		return node;
 	}
 
-	bool Parser::parseStmtStructMember(AstNodeStructDef* p) {
+	bool Parser::parseStmtClassMember(AstNodeClassDef* p) {
 		bool isConst = false;
 		switch(this->token().type) {
 			case Token::VAL:
@@ -1622,15 +1709,13 @@ namespace eokas {
 		if(node->elementType == nullptr)
 			return nullptr;
 
-		if(!this->checkToken(Token::LSB))
-			return nullptr;
-
-		node->count = this->parseExpr(node);
-		if(node->count == nullptr)
-			return nullptr;
-
-		if(!this->checkToken(Token::RSB))
-			return nullptr;
+		if(this->checkToken(Token::LSB, false)) {
+			node->count = this->parseExpr(node);
+			if(node->count == nullptr)
+				return nullptr;
+			if(!this->checkToken(Token::RSB))
+				return nullptr;
+		}
 
 		if(!this->parseMakeInitList(node))
 			return nullptr;

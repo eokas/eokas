@@ -55,9 +55,11 @@ namespace eokas
             case SemaExprKind::OBJECT_VALUE:
             {
                 auto* ov = static_cast<SemaExprObjectValue*>(expr);
-                if (ov->type == nullptr || !ov->type->isStruct())
+                if (ov->type == nullptr || (!ov->type->isStruct() && !ov->type->isClass()))
                     return false;
-                auto* st = static_cast<SemaTypeStruct*>(ov->type);
+
+                auto fieldsMatch = [&](auto* st) -> bool
+                {
                 for (auto& f : st->fields)
                 {
                     SemaExpr* value = nullptr;
@@ -82,6 +84,11 @@ namespace eokas
                     }
                 }
                 return true;
+                };
+
+                if (ov->type->isStruct())
+                    return fieldsMatch(static_cast<SemaTypeStruct*>(ov->type));
+                return fieldsMatch(static_cast<SemaTypeClass*>(ov->type));
             }
 
             case SemaExprKind::OBJECT_REF:

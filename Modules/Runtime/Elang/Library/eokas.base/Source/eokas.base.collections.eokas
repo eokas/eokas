@@ -1,7 +1,7 @@
 module eokas.base.collections {
     export proc ElementPredicate<T>(val item: T) -> Bool;
 
-    export struct List<T> {
+    export class List<T> {
         var items: Ref<T>;
         var used: U64 = 0;
 
@@ -145,7 +145,7 @@ module eokas.base.collections {
         }
     }
 
-    export struct MapLink {
+    export class MapLink {
         var left: U64 = 0;
         var right: U64 = 0;
         var parent: U64 = 0;
@@ -153,7 +153,7 @@ module eokas.base.collections {
         var color: U8 = 1;
     }
 
-    export struct MapTree<K: Compare<K>, V> {
+    export class MapTree<K: Compare<K>, V> {
         var keys: Ref<K>;
         var vals: Ref<V>;
         var links: Ref<MapLink>;
@@ -563,7 +563,7 @@ module eokas.base.collections {
         }
     }
 
-    export struct Map<K: Compare<K>, V> {
+    export class Map<K: Compare<K>, V> {
         var tree: MapTree<K, V> = MapTree<K, V> { };
 
         func count() -> U64 {

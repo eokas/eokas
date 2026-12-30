@@ -279,12 +279,50 @@ namespace eokas
 
 		String name = "";
 		std::vector<AstNodeGenericDef*> genericDefs = {};
+		std::vector<Member> members = {};
+
+		explicit AstNodeStructDef(AstNode* parent)
+			: AstNodeStmt(AstCategory::STRUCT_DEF, parent)
+		{ }
+
+		Member* addMember(const String& name)
+		{
+			if(this->getMember(name) != nullptr)
+				return nullptr;
+			auto& m = this->members.emplace_back();
+			m.name = name;
+			return &m;
+		}
+
+		const Member* getMember(const String& name) const
+		{
+			for(auto& m : members)
+			{
+				if(m.name == name)
+					return &m;
+			}
+			return nullptr;
+		}
+	};
+
+	struct AstNodeClassDef : public AstNodeStmt
+	{
+		struct Member
+		{
+			String name = "";
+			AstNodeTypeRef* type = nullptr;
+			AstNodeExpr* value = nullptr;
+			bool isConst = false;
+		};
+
+		String name = "";
+		std::vector<AstNodeGenericDef*> genericDefs = {};
 		std::vector<AstNodeTypeRef*> schemas = {};
 		std::vector<Member> members = {};
 		std::vector<AstNodeFuncDef*> methods = {};
 
-		explicit AstNodeStructDef(AstNode* parent)
-			: AstNodeStmt(AstCategory::STRUCT_DEF, parent)
+		explicit AstNodeClassDef(AstNode* parent)
+			: AstNodeStmt(AstCategory::CLASS_DEF, parent)
 		{ }
 		
 		Member* addMember(const String& name)

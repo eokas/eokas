@@ -192,11 +192,11 @@ EOKAS_TEST_CASE(specCompareMethodsAndConstrains) {
     return 0;
 }
 
-EOKAS_TEST_CASE(specConvertStructToString) {
+EOKAS_TEST_CASE(specConvertClassToString) {
     WithKernel ok;
     EOKAS_EXPECT(ok.compileDemo(
         "module demo {\n"
-        "  struct P : ToString {\n"
+        "  class P : ToString {\n"
         "    func toString() -> String { return \"p\"; }\n"
         "  }\n"
         "  func f() -> I32 {\n"
@@ -207,7 +207,7 @@ EOKAS_TEST_CASE(specConvertStructToString) {
     WithKernel bad;
     EOKAS_EXPECT(bad.demoHasError(
         "module demo {\n"
-        "  struct P : ToString { }\n"
+        "  class P : ToString { }\n"
         "  func f() -> I32 { var s: ToString = P { }; return 0; }\n"
         "};\n"));
     return 0;

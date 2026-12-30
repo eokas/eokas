@@ -3,7 +3,7 @@ module demo {
         func id() -> I32;
     }
 
-    struct Point {
+    class Point {
         var x: I32 = 0;
         func id() -> I32 {
             return this.x;

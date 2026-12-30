@@ -3,7 +3,7 @@ module eokas.io.files {
     import eokas.io.streams;
     import eokas.io.native;
 
-    export struct FileStream : Stream {
+    export class FileStream : Stream {
         var handle: I64 = 0;
         var path: String = "";
         var mode: String = "";
@@ -199,7 +199,7 @@ module eokas.io.files {
         return ioFileIsFolder(path) != 0;
     }
 
-    export struct FileInfo {
+    export class FileInfo {
         var name: String = "";
         var size: U64 = 0;
         var isFile: Bool = false;

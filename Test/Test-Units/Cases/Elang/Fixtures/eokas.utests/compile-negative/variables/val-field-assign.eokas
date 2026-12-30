@@ -1,5 +1,5 @@
 module demo {
-    struct Box {
+    class Box {
         val n: I32 = 0;
     }
 

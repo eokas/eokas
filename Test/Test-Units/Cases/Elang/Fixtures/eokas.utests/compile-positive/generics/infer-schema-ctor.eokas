@@ -3,7 +3,7 @@ module demo {
         func get() -> T;
     }
 
-    struct Cell<T> : Box<T> {
+    class Cell<T> : Box<T> {
         var v: T;
         func get() -> T {
             return this.v;

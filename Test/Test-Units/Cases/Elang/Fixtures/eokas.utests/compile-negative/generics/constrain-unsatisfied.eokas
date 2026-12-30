@@ -3,11 +3,11 @@ module demo {
         func ping() -> I32;
     }
 
-    struct Plain {
+    class Plain {
         var n: I32 = 0;
     }
 
-    struct Holder<T: Ping> {
+    class Holder<T: Ping> {
         var inner: T;
     }
 

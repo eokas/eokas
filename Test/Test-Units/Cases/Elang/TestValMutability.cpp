@@ -2,7 +2,7 @@
 
 using namespace eokas::elang_test;
 
-// Spec: var / val binding and struct field writes after construction.
+// Spec: var / val binding and class field writes after construction.
 EOKAS_TEST_CASE(specValMutability) {
     EOKAS_EXPECT(semaFail(
         "module demo { func f() -> void { val x: I32 = 0; x = 1; } };"));
@@ -10,18 +10,28 @@ EOKAS_TEST_CASE(specValMutability) {
         "module demo { func f() -> void { var n: I32 = 1; val x: I32 = n; } };"));
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
-        "  struct S { val a: I32 = 0; var b: I32 = 0; }\n"
+        "  class S { val a: I32 = 0; var b: I32 = 0; }\n"
         "  func f() -> void { var s = S { }; s.a = 1; }\n"
         "};"));
     EOKAS_EXPECT(semaOk(
         "module demo {\n"
-        "  struct S { val a: I32 = 0; var b: I32 = 0; }\n"
+        "  class S { val a: I32 = 0; var b: I32 = 0; }\n"
         "  func f() -> void { var s = S { }; s.b = 1; }\n"
         "};"));
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
-        "  struct S { var b: I32 = 0; }\n"
+        "  class S { var b: I32 = 0; }\n"
         "  func f() -> void { val s = S { }; s.b = 1; }\n"
+        "};"));
+    EOKAS_EXPECT(semaFail(
+        "module demo {\n"
+        "  struct P { var a: I32 = 0; }\n"
+        "  func f() -> void { val p = P { }; p.a = 1; }\n"
+        "};"));
+    EOKAS_EXPECT(semaOk(
+        "module demo {\n"
+        "  struct P { var a: I32 = 0; }\n"
+        "  func f() -> void { var p = P { }; p.a = 1; }\n"
         "};"));
     EOKAS_EXPECT(semaOk(
         "module demo {\n"

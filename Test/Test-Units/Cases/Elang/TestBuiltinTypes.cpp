@@ -27,7 +27,7 @@ EOKAS_TEST_CASE(specBuiltinScalars) {
     EOKAS_EXPECT(parseFail(
         "module demo { func f() -> I32 { var x: void = 0; return 0; } };"));
     EOKAS_EXPECT(parseFail(
-        "module demo { struct S { var f: void; }; func f() -> I32 { return 0; } };"));
+        "module demo { class S { var f: void; }; func f() -> I32 { return 0; } };"));
     EOKAS_EXPECT(parseFail(
         "module demo { func f(val x: void) -> I32 { return 0; } };"));
     EOKAS_EXPECT(parseFail(
@@ -110,6 +110,23 @@ EOKAS_TEST_CASE(specBuiltinHeap) {
         "module demo {\n"
         "  func f() -> I32 { return make I64[1] { }.count().toI32(); }\n"
         "};\n"));
+    EOKAS_EXPECT(WithKernel().compileDemo(
+        "module demo {\n"
+        "  func f() -> U64 { return make I64 { }.count(); }\n"
+        "};\n"));
+    EOKAS_EXPECT(WithKernel().compileDemo(
+        "module demo {\n"
+        "  func f() -> I64 { return make I64 { 42 }.get(); }\n"
+        "};\n"));
+    EOKAS_EXPECT(semaFail(
+        "module demo {\n"
+        "  func f() -> I32 { val x = make I32 { 1, 2 }; return 0; }\n"
+        "};\n"));
+    EOKAS_EXPECT(semaErrorContains(
+        "module demo {\n"
+        "  func f() -> I32 { val x = make I32 { 1, 2 }; return 0; }\n"
+        "};\n",
+        "more elements than the region length"));
     EOKAS_EXPECT(semaFail(
         "module demo {\n"
         "  func f() -> I32 { val x = make I32[-1] { }; return 0; }\n"

@@ -30,6 +30,7 @@ namespace eokas
         // ---- top-level ----
         bool genToplevel(AstNode* node);
         bool genStruct(AstNodeStructDef* node);
+        bool genClass(AstNodeClassDef* node);
         bool genEnum(AstNodeEnumDef* node);
         bool genSchema(AstNodeSchemaDef* node);
         bool genMeta(AstNodeMetaDef* node);

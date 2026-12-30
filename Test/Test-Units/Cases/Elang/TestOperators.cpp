@@ -62,12 +62,12 @@ EOKAS_TEST_CASE(specOperatorsArithmeticLogic) {
     return 0;
 }
 
-// Spec: 运算符 / 成员访问 — struct 字段、enum 常量；[] 已移除。
+// Spec: 运算符 / 成员访问 — class 字段、enum 常量；[] 已移除。
 EOKAS_TEST_CASE(specOperatorsMemberIndex) {
     EOKAS_EXPECT(WithKernel().compileDemo(
         "module demo {\n"
         "  import eokas.kernel;\n"
-        "  struct Point { var x: I32 = 0; var y: I32 = 0; }\n"
+        "  class Point { var x: I32 = 0; var y: I32 = 0; }\n"
         "  enum Tag { One, Two }\n"
         "  func f() -> I32 {\n"
         "    var point = Point { x = 1, y = 2 };\n"

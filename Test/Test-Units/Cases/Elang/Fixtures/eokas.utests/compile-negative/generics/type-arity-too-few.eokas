@@ -1,5 +1,5 @@
 module demo {
-    struct Pair<A, B> {
+    class Pair<A, B> {
         var a: A;
         var b: B;
     }

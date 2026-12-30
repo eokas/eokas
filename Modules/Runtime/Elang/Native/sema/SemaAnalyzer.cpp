@@ -144,6 +144,17 @@ namespace eokas
                     structsToComplete.push_back(type);
                     break;
                 }
+                case AstCategory::CLASS_DEF:
+                {
+                    auto* sd = static_cast<AstNodeClassDef*>(stmt);
+                    auto* type = module->newType<SemaTypeClass>(sd->name);
+                    type->node = sd;
+                    type->typeParams = genericNames(sd->genericDefs);
+                    this->addTypeSymbol(root, sd->name, type, "type");
+                    typeByNode[sd] = type;
+                    classesToComplete.push_back(type);
+                    break;
+                }
                 case AstCategory::ENUM_DEF:
                 {
                     auto* ed = static_cast<AstNodeEnumDef*>(stmt);
@@ -220,7 +231,7 @@ namespace eokas
         for (auto* s : schemasToComplete)
             this->finalizeSchema(s);
 
-        // Free-function signatures before struct field defaults, so a default
+        // Free-function signatures before class field defaults, so a default
         // can call a function declared in the same module and still see its type.
         for (auto& pf : pendingFuncs)
         {
@@ -238,7 +249,7 @@ namespace eokas
             }
         }
 
-        // Proc signatures before struct methods, so a method parameter can use
+        // Proc signatures before class methods, so a method parameter can use
         // a generic proc declared in the same module (ElementPredicate<T>).
         for (auto* pd : pendingProcs)
         {
@@ -275,6 +286,9 @@ namespace eokas
         for (auto* s : structsToComplete)
             this->completeStruct(s);
 
+        for (auto* s : classesToComplete)
+            this->completeClass(s);
+
         // meta blocks
         for (auto* md : pendingMetas)
         {
@@ -303,7 +317,7 @@ namespace eokas
         if (node == nullptr)
             return;
 
-        SemaScope* scope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
+        SemaScope* scope = module->newScope(SemaScopeKind::CLASS, module->getRoot());
         this->bindGenericParams(scope, type->typeParams);
         this->bindGenericConstrains(scope, node->genericDefs);
 
@@ -342,7 +356,7 @@ namespace eokas
         if (node == nullptr)
             return;
 
-        SemaScope* scope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
+        SemaScope* scope = module->newScope(SemaScopeKind::CLASS, module->getRoot());
         this->bindGenericParams(scope, type->typeParams);
         this->bindGenericConstrains(scope, node->genericDefs);
 
@@ -452,7 +466,37 @@ namespace eokas
         if (node == nullptr)
             return;
 
-        SemaScope* scope = module->newScope(SemaScopeKind::STRUCT, module->getRoot());
+        SemaScope* scope = module->newScope(SemaScopeKind::CLASS, module->getRoot());
+        this->bindGenericParams(scope, type->typeParams);
+        this->bindGenericConstrains(scope, node->genericDefs);
+
+        for (auto& m : node->members)
+        {
+            SemaTypeStruct::Field field;
+            field.name = m.name;
+            field.type = this->resolveType(m.type, scope);
+            field.isConst = m.isConst;
+            field.value = m.value != nullptr ? this->analyzeExpr(m.value, scope) : nullptr;
+            if (field.value != nullptr && field.type != nullptr
+                && !this->couldConvertTo(field.value, field.type))
+            {
+                module->diagnostics().error(field.name,
+                    "field '%s' expects type '%s' but got '%s'.",
+                    field.name.cstr(),
+                    SemaTypeRegistry::describe(field.type).cstr(),
+                    SemaTypeRegistry::describe(field.value->type).cstr());
+            }
+            type->fields.push_back(field);
+        }
+    }
+
+    void SemaAnalyzer::completeClass(SemaTypeClass* type)
+    {
+        AstNodeClassDef* node = type->node;
+        if (node == nullptr)
+            return;
+
+        SemaScope* scope = module->newScope(SemaScopeKind::CLASS, module->getRoot());
         this->bindGenericParams(scope, type->typeParams);
         this->bindGenericConstrains(scope, node->genericDefs);
 
@@ -487,7 +531,7 @@ namespace eokas
         // fields (schema is a legal value type)
         for (auto& m : node->members)
         {
-            SemaTypeStruct::Field field;
+            SemaTypeClass::Field field;
             field.name = m.name;
             field.type = this->resolveType(m.type, scope);
             field.isConst = m.isConst;
@@ -513,15 +557,15 @@ namespace eokas
                 continue;
             SemaFunc* func = this->analyzeFuncSignature(method, method->name, scope);
             auto* thisSym = this->addValueSymbol(func->scope, "this", true, nullptr);
-            thisSym->type = this->selfStructType(type, scope);
+            thisSym->type = this->selfClassType(type, scope);
             type->methods.push_back(func);
             pendingMethods.push_back(func);
         }
 
-        this->checkStructSatisfies(type);
+        this->checkClassSatisfies(type);
     }
 
-    void SemaAnalyzer::checkStructSatisfies(SemaTypeStruct* type)
+    void SemaAnalyzer::checkClassSatisfies(SemaTypeClass* type)
     {
         if (type == nullptr)
             return;
@@ -532,7 +576,7 @@ namespace eokas
             if (!SemaSatisfaction::satisfies(type, schema))
             {
                 module->diagnostics().error(type->getName(),
-                    "struct '%s' does not satisfy schema '%s' (missing method or signature is not identical; refinement is forbidden).",
+                    "class '%s' does not satisfy schema '%s' (missing method or signature is not identical; refinement is forbidden).",
                     SemaTypeRegistry::describe(type).cstr(),
                     SemaTypeRegistry::describe(schema).cstr());
             }
@@ -579,6 +623,12 @@ namespace eokas
                 case AstCategory::STRUCT_DEF:
                 {
                     auto* d = this->pushToplevel(SemaDeclKind::STRUCT);
+                    d->type = typeByNode[stmt];
+                    break;
+                }
+                case AstCategory::CLASS_DEF:
+                {
+                    auto* d = this->pushToplevel(SemaDeclKind::CLASS);
                     d->type = typeByNode[stmt];
                     break;
                 }

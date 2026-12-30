@@ -361,7 +361,7 @@ module eokas.crypto.hash {
         return 0xc67178f2;
     }
 
-    export struct MD5 {
+    export class MD5 {
         var buffer: List<U8> = List<U8> { };
         var count: List<U32> = List<U32> { };
         var state: List<U32> = List<U32> { };
@@ -535,7 +535,7 @@ module eokas.crypto.hash {
         return mh;
     }
 
-    export struct SHA256 {
+    export class SHA256 {
         var m_tot_len: U64 = 0;
         var m_len: U32 = 0;
         var m_block: List<U8> = List<U8> { };

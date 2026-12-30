@@ -2,8 +2,8 @@
   "cases": [
     {
       "suite": "generics",
-      "name": "unclosed struct name",
-      "file": "generics/unclosed-struct.eokas",
+      "name": "unclosed class name",
+      "file": "generics/unclosed-class.eokas",
       "phase": "sema",
       "errorContains": "requires type arguments"
     },
@@ -16,21 +16,21 @@
     },
     {
       "suite": "generics",
-      "name": "struct type argument count too small",
+      "name": "class type argument count too small",
       "file": "generics/type-arity-too-few.eokas",
       "phase": "sema",
       "errorContains": "expects"
     },
     {
       "suite": "generics",
-      "name": "struct type argument count too large",
+      "name": "class type argument count too large",
       "file": "generics/type-arity-too-many.eokas",
       "phase": "sema",
       "errorContains": "expects"
     },
     {
       "suite": "generics",
-      "name": "type arguments on a non-generic struct",
+      "name": "type arguments on a non-generic class",
       "file": "generics/not-generic.eokas",
       "phase": "sema",
       "errorContains": "is not generic"
@@ -51,15 +51,15 @@
     },
     {
       "suite": "generics",
-      "name": "constraint argument is not a struct",
-      "file": "generics/constrain-arg-not-struct.eokas",
+      "name": "constraint argument is not a class",
+      "file": "generics/constrain-arg-not-class.eokas",
       "phase": "sema",
       "errorContains": "does not satisfy"
     },
     {
       "suite": "generics",
-      "name": "function constraint argument is not a struct",
-      "file": "generics/call-constrain-not-struct.eokas",
+      "name": "function constraint argument is not a class",
+      "file": "generics/call-constrain-not-class.eokas",
       "phase": "sema",
       "errorContains": "does not satisfy"
     },
@@ -139,6 +139,34 @@
       "file": "variables/immutable-primary-field-assign.eokas",
       "phase": "sema",
       "errorContains": "immutable expression"
+    },
+    {
+      "suite": "variables",
+      "name": "field write on immutable struct binding",
+      "file": "variables/immutable-struct-field-assign.eokas",
+      "phase": "sema",
+      "errorContains": "immutable expression"
+    },
+    {
+      "suite": "variables",
+      "name": "struct field write on val parameter",
+      "file": "variables/immutable-struct-param-field-assign.eokas",
+      "phase": "sema",
+      "errorContains": "immutable expression"
+    },
+    {
+      "suite": "variables",
+      "name": "nested struct field write on immutable class binding",
+      "file": "variables/immutable-nested-struct-field-assign.eokas",
+      "phase": "sema",
+      "errorContains": "immutable expression"
+    },
+    {
+      "suite": "types",
+      "name": "struct cannot declare methods",
+      "file": "types/struct-method.eokas",
+      "phase": "parse",
+      "errorContains": "cannot declare methods"
     }
   ]
 }

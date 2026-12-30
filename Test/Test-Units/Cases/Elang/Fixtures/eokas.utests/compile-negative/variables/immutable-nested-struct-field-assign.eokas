@@ -1,0 +1,15 @@
+module demo {
+    struct Pair {
+        var a: I32 = 0;
+        var b: I32 = 0;
+    }
+
+    class Wrapper {
+        var pair: Pair = Pair { };
+    }
+
+    func f() -> void {
+        val w = Wrapper { };
+        w.pair.a = 1;
+    }
+};

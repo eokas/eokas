@@ -287,6 +287,21 @@ namespace eokas
                 }
                 return true;
             }
+            case SemaTypeKind::CLASS:
+            {
+                auto sa = static_cast<SemaTypeClass*>(a);
+                auto sb = static_cast<SemaTypeClass*>(b);
+                if (sa->getName() != sb->getName())
+                    return false;
+                if (sa->typeArgs.size() != sb->typeArgs.size())
+                    return false;
+                for (size_t i = 0; i < sa->typeArgs.size(); i++)
+                {
+                    if (!equals(sa->typeArgs[i], sb->typeArgs[i]))
+                        return false;
+                }
+                return true;
+            }
             case SemaTypeKind::SCHEMA:
             {
                 auto sa = static_cast<SemaTypeSchema*>(a);
@@ -320,7 +335,7 @@ namespace eokas
             return true;
         if (numericWidening(to, from))
             return true;
-        if (to->isSchema() && from->isStruct())
+        if (to->isSchema() && from->isClass())
         {
             auto* sc = static_cast<SemaTypeSchema*>(to);
             return SemaSatisfaction::satisfies(from, sc);
@@ -366,6 +381,21 @@ namespace eokas
             case SemaTypeKind::STRUCT:
             {
                 auto s = static_cast<SemaTypeStruct*>(t);
+                if (s->typeArgs.empty())
+                    return s->getName();
+                String r = s->getName();
+                r += "<";
+                for (size_t i = 0; i < s->typeArgs.size(); i++)
+                {
+                    if (i > 0) r += ", ";
+                    r += describe(s->typeArgs[i]);
+                }
+                r += ">";
+                return r;
+            }
+            case SemaTypeKind::CLASS:
+            {
+                auto s = static_cast<SemaTypeClass*>(t);
                 if (s->typeArgs.empty())
                     return s->getName();
                 String r = s->getName();

@@ -1,6 +1,6 @@
 module eokas.samples.satisfies {
-    // Satisfies / Constrains: struct T : S, schema C : B, T: S, schema value types.
-    // Multiple schemas are joined with +: struct T : A + B, T: Equals<T> + Compare<T>.
+    // Satisfies / Constrains: class T : S, schema C : B, T: S, schema value types.
+    // Multiple schemas are joined with +: class T : A + B, T: Equals<T> + Compare<T>.
     // Refinement is forbidden: add(rhs: Vec2) -> Vec2 would not satisfy Number.
     schema Number {
         func add(val rhs: Number) -> Number;
@@ -10,7 +10,7 @@ module eokas.samples.satisfies {
         func count() -> I32;
     }
 
-    struct SatVec2 : Number {
+    class SatVec2 : Number {
         var x: F32 = 0.0f;
         var y: F32 = 0.0f;
         func add(val rhs: Number) -> Number {
@@ -18,7 +18,7 @@ module eokas.samples.satisfies {
         }
     }
 
-    struct Holder<T: Number> {
+    class Holder<T: Number> {
         var inner: T;
         var tagged: Number;
     }

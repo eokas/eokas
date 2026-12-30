@@ -462,11 +462,11 @@ namespace eokas
             return false;
         }
 
-        SemaTypeStruct* ensureOpaqueStruct(SemaModule* module, const String& name)
+        SemaTypeClass* ensureOpaqueClass(SemaModule* module, const String& name)
         {
             if (SemaTypeSymbol* existing = module->getRoot()->getType(name, false))
-                return static_cast<SemaTypeStruct*>(existing->type);
-            auto* st = module->newType<SemaTypeStruct>(name);
+                return static_cast<SemaTypeClass*>(existing->type);
+            auto* st = module->newType<SemaTypeClass>(name);
             auto* sym = module->newTypeSymbol();
             sym->name = name;
             sym->type = st;
@@ -495,9 +495,9 @@ namespace eokas
                 return nullptr;
 
             SemaType* mapped = mapScalar(reg, type.base);
-            const bool opaqueStruct = mapped == nullptr && type.base != "void";
+            const bool opaqueClass = mapped == nullptr && type.base != "void";
 
-            if (opaqueStruct && type.stars == 0 && !type.isRef)
+            if (opaqueClass && type.stars == 0 && !type.isRef)
             {
                 error = String::format(
                     "opaque C struct '%s' must be used as a pointer in the interop header.",
@@ -505,7 +505,7 @@ namespace eokas
                 return nullptr;
             }
 
-            if (!opaqueStruct && mapped == nullptr && type.base != "void")
+            if (!opaqueClass && mapped == nullptr && type.base != "void")
             {
                 error = String::format("unsupported C++ type '%s' in interop header.", type.base.cstr());
                 return nullptr;
@@ -530,9 +530,9 @@ namespace eokas
                 origin = SemaCxxOrigin::VOID_PTR;
                 return SemaNewHandle(module, SemaTypeKind::REF, reg.typeU8());
             }
-            if (opaqueStruct)
+            if (opaqueClass)
             {
-                SemaTypeStruct* st = ensureOpaqueStruct(module, type.base);
+                SemaTypeClass* st = ensureOpaqueClass(module, type.base);
                 origin = type.typeConst ? SemaCxxOrigin::C_CONST_PTR : SemaCxxOrigin::C_PTR;
                 return SemaNewHandle(module, SemaTypeKind::REF, st);
             }

@@ -12,7 +12,7 @@ EOKAS_TEST_CASE(specMetaDefineAndAnnotate) {
         "    var prop2: String = \"\";\n"
         "  }\n"
         "  @MetaName(prop1=0, prop2=\"x\")\n"
-        "  struct MyStruct {\n"
+        "  class MyStruct {\n"
         "    var mem1: String = \"\";\n"
         "  }\n"
         "  func f() -> I32 { return 0; }\n"

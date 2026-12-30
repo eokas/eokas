@@ -52,7 +52,7 @@ EOKAS_TEST_CASE(specModuleImportExport) {
         "module demo {\n"
         "  export func connect() -> I32 { return 0; }\n"
         "  export proc Callback(val x: I32) -> I32;\n"
-        "  export struct Packet { var len: I32 = 0; }\n"
+        "  export class Packet { var len: I32 = 0; }\n"
         "  export enum Status { Ok, Err }\n"
         "  export val Version: I32 = 1;\n"
         "};\n"));

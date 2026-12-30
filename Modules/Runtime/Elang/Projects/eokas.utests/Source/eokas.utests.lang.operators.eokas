@@ -1,7 +1,7 @@
 module eokas.utests.lang.operators {
     import eokas.test;
 
-    struct OpsPoint {
+    class OpsPoint {
         var x: I32 = 0;
         var y: I32 = 0;
     }
@@ -76,7 +76,7 @@ module eokas.utests.lang.operators {
             expect(false ? 4 : 5).toBe(5);
         });
 
-        test("lang.operators.memberAccessOnStructAndEnum", func() -> void {
+        test("lang.operators.memberAccessOnClassAndEnum", func() -> void {
             var point = OpsPoint { x = 1, y = 2 };
             expect(point.x).toBe(1);
             point.x = 3;

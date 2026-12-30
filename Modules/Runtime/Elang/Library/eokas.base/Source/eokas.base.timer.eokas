@@ -1,7 +1,7 @@
 module eokas.base.timer {
     import eokas.base.native;
 
-    export struct Timer {
+    export class Timer {
         var state: Ref<TimerState>;
 
         func open() -> void {

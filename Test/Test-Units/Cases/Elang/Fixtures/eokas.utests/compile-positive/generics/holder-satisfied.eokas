@@ -3,14 +3,14 @@ module demo {
         func ping() -> I32;
     }
 
-    struct Dot : Ping {
+    class Dot : Ping {
         var n: I32 = 0;
         func ping() -> I32 {
             return this.n;
         }
     }
 
-    struct Holder<T: Ping> {
+    class Holder<T: Ping> {
         var inner: T;
     }
 

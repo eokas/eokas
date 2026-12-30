@@ -3,7 +3,7 @@ module demo {
         func ping() -> I32;
     }
 
-    struct Dot : Ping {
+    class Dot : Ping {
         func ping() -> I32 {
             return 1;
         }

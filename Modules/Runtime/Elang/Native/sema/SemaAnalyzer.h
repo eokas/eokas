@@ -42,17 +42,19 @@ namespace eokas
         SemaType* resolveReturnType(AstNodeTypeRef* node, SemaScope* scope);
         SemaType* resolveHandleType(const String& name, SemaTypeKind kind, AstNodeTypeRef* node, SemaScope* scope);
         SemaTypeStruct* instantiateStruct(SemaTypeStruct* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
-        SemaType* selfStructType(SemaTypeStruct* type, SemaScope* scope);
+        SemaTypeClass* instantiateClass(SemaTypeClass* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
+        SemaType* selfClassType(SemaTypeClass* type, SemaScope* scope);
         SemaTypeSchema* instantiateSchema(SemaTypeSchema* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
         SemaTypeFunc* instantiateFuncType(SemaTypeFunc* tpl, const std::vector<SemaType*>& args, SemaScope* scope);
 
         // ---- declarations ----
         void completeStruct(SemaTypeStruct* type);
+        void completeClass(SemaTypeClass* type);
         void completeSchema(SemaTypeSchema* type);
         void completeSchemaBases(SemaTypeSchema* type);
         void finalizeSchema(SemaTypeSchema* type);
         void computeSchemaEffective(SemaTypeSchema* type);
-        void checkStructSatisfies(SemaTypeStruct* type);
+        void checkClassSatisfies(SemaTypeClass* type);
         void checkTypeArgConstrains(const String& context, const std::vector<AstNodeGenericDef*>& defs,
             const std::vector<SemaType*>& args, SemaScope* scope);
         void checkConstrain(const String& context, const String& paramName, SemaType* arg, SemaType* schema);
@@ -149,6 +151,7 @@ namespace eokas
 
         // completion work lists
         std::vector<SemaTypeStruct*> structsToComplete = {};
+        std::vector<SemaTypeClass*> classesToComplete = {};
         std::vector<SemaTypeSchema*> schemasToComplete = {};
         std::vector<std::pair<AstNodeFuncDef*, String>> pendingFuncs = {};
         std::vector<AstNodeSymbolDef*> pendingGlobals = {};

@@ -62,6 +62,8 @@ namespace eokas
 		AstNode* parseExportableDecl(AstNode* p);
 		AstNodeStructDef* parseStmtStructDef(AstNode* p);
 		bool parseStmtStructMember(AstNodeStructDef* node);
+		AstNodeClassDef* parseStmtClassDef(AstNode* p);
+		bool parseStmtClassMember(AstNodeClassDef* node);
 		AstNodeEnumDef* parseStmtEnumDef(AstNode* p);
 		AstNodeSchemaDef* parseStmtSchemaDef(AstNode* p);
 		bool parseStmtSchemaMember(AstNodeSchemaDef* node);

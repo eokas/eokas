@@ -1,0 +1,14 @@
+module demo {
+    struct Pair {
+        var a: I32 = 0;
+        var b: I32 = 0;
+    }
+
+    func touch(val p: Pair) -> void {
+        p.a = 99;
+    }
+
+    func f() -> void {
+        touch(Pair { });
+    }
+};

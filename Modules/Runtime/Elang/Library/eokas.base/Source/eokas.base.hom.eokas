@@ -3,7 +3,7 @@ module eokas.base.hom {
     import eokas.base.collections;
     export enum HomType { Null, Number, Boolean, String, Array, Object }
 
-    export struct HomNode {
+    export class HomNode {
         var kind: HomType = HomType.Null;
         var number: F64 = 0.0;
         var boolean: Bool = false;

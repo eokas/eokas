@@ -37,7 +37,7 @@ module eokas.io.streams {
         streamReadFrom(src, dest);
     }
 
-    export struct DataStream : Stream {
+    export class DataStream : Stream {
         var bound: Stream;
 
         func open() -> Bool {
@@ -88,7 +88,7 @@ module eokas.io.streams {
         return DataStream { bound = s };
     }
 
-    export struct BinaryStream : Stream {
+    export class BinaryStream : Stream {
         var base: DataStream;
 
         func open() -> Bool { return this.base.open(); }
@@ -313,7 +313,7 @@ module eokas.io.streams {
         return BinaryStream { base = DataStream { bound = s } };
     }
 
-    export struct TextStream : Stream {
+    export class TextStream : Stream {
         var base: DataStream;
 
         func open() -> Bool { return this.base.open(); }

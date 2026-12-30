@@ -1,5 +1,5 @@
 module demo {
-    struct Box<T> {
+    class Box<T> {
         var v: T;
         func id<T>(val x: T) -> T {
             return x;

@@ -7,7 +7,7 @@ module eokas.utests.support {
 
     export enum SupportTag { One, Two }
 
-    export struct SupportBox {
+    export class SupportBox {
         var n: I32 = 0;
     }
 };

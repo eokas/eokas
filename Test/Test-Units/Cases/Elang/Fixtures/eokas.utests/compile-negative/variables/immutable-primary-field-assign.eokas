@@ -1,5 +1,5 @@
 module demo {
-    struct S {
+    class S {
         var n: I32 = 0;
     }
 

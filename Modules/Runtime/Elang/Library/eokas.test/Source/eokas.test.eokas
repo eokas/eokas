@@ -7,7 +7,7 @@ module eokas.test {
     export proc SuiteFn() -> void;
     export proc BenchFn(val n: U64) -> void;
 
-    struct CaseState {
+    class CaseState {
         var name: String = "";
         var active: Bool = false;
         var failed: Bool = false;
@@ -116,7 +116,7 @@ module eokas.test {
         gCurrent.checks = gCurrent.checks + 1;
     }
 
-    export struct Expect<T> {
+    export class Expect<T> {
         var actual: T;
 
         func toBe(val expected: T) -> Bool {

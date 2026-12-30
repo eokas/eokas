@@ -37,7 +37,7 @@ module eokas.utests.serials {
     import eokas.utests.serials.parameters;
     import eokas.utests.serials.returns;
     import eokas.utests.serials.recursion;
-    import eokas.utests.serials.structType;
+    import eokas.utests.serials.classType;
     import eokas.utests.serials.maps;
 
     export func runSerials() -> void {
@@ -78,7 +78,7 @@ module eokas.utests.serials {
         runSerialsParameters();
         runSerialsReturns();
         runSerialsRecursion();
-        runSerialsStructType();
+        runSerialsClassType();
         runSerialsMaps();
     }
 };

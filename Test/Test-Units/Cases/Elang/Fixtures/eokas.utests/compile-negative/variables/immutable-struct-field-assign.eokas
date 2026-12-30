@@ -1,0 +1,11 @@
+module demo {
+    struct Pair {
+        var a: I32 = 0;
+        var b: I32 = 0;
+    }
+
+    func f() -> void {
+        val p = Pair { };
+        p.a = 1;
+    }
+};

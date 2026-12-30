@@ -73,7 +73,7 @@
       "eokas.utests.serials.parameters",
       "eokas.utests.serials.returns",
       "eokas.utests.serials.recursion",
-      "eokas.utests.serials.structType",
+      "eokas.utests.serials.classType",
       "eokas.utests.serials.maps"
     ]
   },

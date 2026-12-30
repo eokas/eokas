@@ -39,6 +39,7 @@ namespace eokas
         // ---- declarations ----
         bool genDecl(SemaDecl* decl);
         bool genStruct(SemaTypeStruct* type);
+        bool genClass(SemaTypeClass* type);
         bool genEnum(SemaTypeEnum* type);
         bool genSchema(SemaTypeSchema* type);
         bool genMeta(SemaMeta* meta);

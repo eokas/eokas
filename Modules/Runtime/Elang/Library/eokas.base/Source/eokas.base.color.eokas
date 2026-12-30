@@ -7,7 +7,7 @@ module eokas.base.color {
         return a >= b ? (a - b <= COLOR_EPSILON) : (b - a <= COLOR_EPSILON);
     }
 
-    export struct Color : Add<Color> + Sub<Color> + Mul<Color> + Neg<Color> + Equals<Color> {
+    export class Color : Add<Color> + Sub<Color> + Mul<Color> + Neg<Color> + Equals<Color> {
         var r: F32 = 0.0f;
         var g: F32 = 0.0f;
         var b: F32 = 0.0f;
@@ -322,7 +322,7 @@ module eokas.base.color {
     export func R16G16B16A16_B(val color: U64) -> U64 { return (color |> 16) & 0xFFFF; }
     export func R16G16B16A16_A(val color: U64) -> U64 { return color & 0xFFFF; }
 
-    export struct ColorMap {
+    export class ColorMap {
         var width: U64 = 0;
         var height: U64 = 0;
         var format: ColorFormat = ColorFormat.Unknown;

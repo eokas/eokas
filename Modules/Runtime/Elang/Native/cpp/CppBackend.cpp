@@ -30,7 +30,7 @@ namespace eokas
     }
 
     // C++ cannot inherit the same interface twice. If Countable already follows
-    // Ping, `struct Dual : Ping + Countable` emits only Countable.
+    // Ping, `class Dual : Ping + Countable` emits only Countable.
     static std::vector<SemaTypeSchema*> cppDirectSchemaBases(const std::vector<SemaTypeSchema*>& schemas)
     {
         std::vector<SemaTypeSchema*> out;
@@ -515,12 +515,22 @@ namespace eokas
             {
                 if (kv.second == nullptr || kv.second->type == nullptr)
                     continue;
-                if (kv.second->type->getKind() != SemaTypeKind::STRUCT)
+                if (kv.second->type->getKind() != SemaTypeKind::CLASS
+                    && kv.second->type->getKind() != SemaTypeKind::STRUCT)
                     continue;
-                auto* st = static_cast<SemaTypeStruct*>(kv.second->type);
-                if (!st->fields.empty() || !st->methods.empty())
-                    continue;
-                opaqueFwd[st->getName()] = true;
+                if (kv.second->type->getKind() == SemaTypeKind::CLASS)
+                {
+                    auto* st = static_cast<SemaTypeClass*>(kv.second->type);
+                    if (!st->fields.empty() || !st->methods.empty())
+                        continue;
+                }
+                else
+                {
+                    auto* st = static_cast<SemaTypeStruct*>(kv.second->type);
+                    if (!st->fields.empty())
+                        continue;
+                }
+                opaqueFwd[kv.second->type->getName()] = true;
             }
         }
         if (!opaqueFwd.empty())
@@ -641,6 +651,8 @@ namespace eokas
         {
             case SemaDeclKind::STRUCT:
                 return this->genStruct(static_cast<SemaTypeStruct*>(decl->type));
+            case SemaDeclKind::CLASS:
+                return this->genClass(static_cast<SemaTypeClass*>(decl->type));
             case SemaDeclKind::ENUM:
                 return this->genEnum(static_cast<SemaTypeEnum*>(decl->type));
             case SemaDeclKind::SCHEMA:
@@ -657,6 +669,74 @@ namespace eokas
     }
 
     bool CppBackend::genStruct(SemaTypeStruct* type)
+    {
+        if (type == nullptr)
+            return false;
+
+        if (!type->typeParams.empty())
+        {
+            String tps;
+            for (size_t i = 0; i < type->typeParams.size(); i++)
+            {
+                if (i > 0) tps += ", ";
+                tps += "typename ";
+                tps += type->typeParams[i];
+            }
+            this->line(String::format("template<%s>", tps.cstr()));
+        }
+
+        String head = String::format("struct %s {", type->getName().cstr());
+        this->line(head);
+        mIndent++;
+
+        for (auto& f : type->fields)
+        {
+            String decl;
+            if (f.isConst)
+                decl += "const ";
+            decl += this->genType(f.type);
+            decl += " ";
+            decl += f.name;
+            if (f.value != nullptr)
+            {
+                decl += " = ";
+                decl += this->coerceExpr(f.value, f.type);
+            }
+            decl += ";";
+            this->line(decl);
+        }
+
+        this->line(String::format("%s() = default;", type->getName().cstr()));
+        if (!type->fields.empty())
+        {
+            String ctorParams;
+            String ctorInits;
+            for (size_t i = 0; i < type->fields.size(); i++)
+            {
+                if (i > 0)
+                {
+                    ctorParams += ", ";
+                    ctorInits += ", ";
+                }
+                ctorParams += this->genType(type->fields[i].type);
+                ctorParams += " ";
+                ctorParams += type->fields[i].name;
+                ctorParams += "_";
+                ctorInits += type->fields[i].name;
+                ctorInits += "(";
+                ctorInits += type->fields[i].name;
+                ctorInits += "_)";
+            }
+            this->line(String::format("%s(%s) : %s {}", type->getName().cstr(), ctorParams.cstr(), ctorInits.cstr()));
+        }
+
+        mIndent--;
+        this->line("};");
+        this->line("");
+        return true;
+    }
+
+    bool CppBackend::genClass(SemaTypeClass* type)
     {
         if (type == nullptr)
             return false;
@@ -1011,6 +1091,21 @@ namespace eokas
                 r += ">";
                 return r;
             }
+            case SemaTypeKind::CLASS:
+            {
+                auto s = static_cast<SemaTypeClass*>(type);
+                if (s->typeArgs.empty())
+                    return s->getName();
+                String r = s->getName();
+                r += "<";
+                for (size_t i = 0; i < s->typeArgs.size(); i++)
+                {
+                    if (i > 0) r += ", ";
+                    r += this->genType(s->typeArgs[i]);
+                }
+                r += ">";
+                return r;
+            }
             case SemaTypeKind::SCHEMA:
                 return String::format("std::shared_ptr<%s>", this->genSchemaIfaceName(static_cast<SemaTypeSchema*>(type)).cstr());
             case SemaTypeKind::ENUM:
@@ -1132,7 +1227,7 @@ namespace eokas
         String e = this->genExpr(expr);
         if (expr == nullptr || dest == nullptr || expr->type == nullptr)
             return e;
-        if (dest->isSchema() && expr->type->isStruct())
+        if (dest->isSchema() && expr->type->isClass())
         {
             auto* sc = static_cast<SemaTypeSchema*>(dest);
             String iface = this->genSchemaIfaceName(sc);
@@ -1159,7 +1254,7 @@ namespace eokas
         if (!toStar)
             return e;
         String method = String("to") + destName;
-        if (expr->type->isStruct())
+        if (expr->type->isClass())
             return String::format("(%s).%s()", e.cstr(), method.cstr());
         if (expr->type->isSchema())
             return String::format("(%s)->%s()", e.cstr(), method.cstr());
@@ -1835,10 +1930,11 @@ namespace eokas
             return "";
 
         String typeName = this->genType(expr->type);
-        if (expr->type == nullptr || !expr->type->isStruct())
+        if (expr->type == nullptr || (!expr->type->isStruct() && !expr->type->isClass()))
             return String::format("%s{}", typeName.cstr());
 
-        auto* st = static_cast<SemaTypeStruct*>(expr->type);
+        auto emitCtorArgs = [&](auto* st) -> String
+        {
         String args;
         for (size_t i = 0; i < st->fields.size(); i++)
         {
@@ -1867,6 +1963,11 @@ namespace eokas
         if (expr->members.empty() && args.isEmpty())
             return String::format("%s()", typeName.cstr());
         return String::format("%s(%s)", typeName.cstr(), args.cstr());
+        };
+
+        if (expr->type->isStruct())
+            return emitCtorArgs(static_cast<SemaTypeStruct*>(expr->type));
+        return emitCtorArgs(static_cast<SemaTypeClass*>(expr->type));
     }
 
     String CppBackend::genMakeExpr(SemaExprMake* expr)

@@ -7,7 +7,7 @@ module eokas.utests.lang.metadata {
     }
 
     @Label(name="point", id=1)
-    struct TaggedPoint {
+    class TaggedPoint {
         var x: I32 = 0;
         var y: I32 = 0;
         func getX() -> I32 {
@@ -16,7 +16,7 @@ module eokas.utests.lang.metadata {
     }
 
     export func runMeta() -> void {
-        test("lang.metadata.annotatedStructStillConstructsAndRuns", func() -> void {
+        test("lang.metadata.annotatedClassStillConstructsAndRuns", func() -> void {
             var p = TaggedPoint { x = 3, y = 4 };
             expect(p.x).toBe(3);
             expect(p.y).toBe(4);

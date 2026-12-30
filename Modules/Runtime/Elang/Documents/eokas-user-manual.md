@@ -104,9 +104,9 @@ module my.demo {
 | 条件 | `if` / `while` / `for` 的条件**必须是** `Bool` | 整数当真假 — **不支持** |
 | 移位 | **`\|<`** 左移、**`|>`** 右移；优先级**高于** `+` `-` | `<<` `>>`，优先级通常低于加减 |
 | 动态序列 | `eokas.base.collections` 的 `List<T>`：`push` / `get` / `set`，用完后 `drop()` | 栈数组、`malloc` + `[]` |
-| 结构体构造 | `Point { x = 1, y = 2 }` | `struct Point p = {1,2}` |
+| 类构造 | `Point { x = 1, y = 2 }` | `class Point p = {1,2}` |
 | 字符串拼接 | `a.concat(b)` | `+` — **不支持**对 `String` |
-| 堆内存 | 关键字 `make Type[count] { }` / `drop x;` 与 `at` / `get` / `set` 管理定长 `Ref<T>` 区 | `malloc` / `free` 无直接对应 |
+| 堆内存 | 关键字 `make Type { }` / `make Type[count] { }` / `drop x;` 与 `at` / `get` / `set` 管理定长 `Ref<T>` 区 | `malloc` / `free` 无直接对应 |
 | `void` | 仅出现在函数返回类型 `-> void` | 不能用于变量类型 |
 
 命名约定：**类型名**大驼峰（`MyStruct`），**变量与函数**小驼峰（`myFunc`）。
@@ -117,7 +117,7 @@ module my.demo {
 
 整数：`I8` … `I64`、`U8` … `U64`；浮点：`F32`、`F64`；`Bool`、`Char`、`String`。长度与 `String` 的字节索引均为 **`U64`**：`String.count()` / `String.at(index)`、`Ref.count()` / `Ref.at(index)`、`make Type[count]` 的 `count`。
 
-`var` 可重新赋值；`val` 初始化后不可再赋（初始化式可以是运行时表达式，例如 `val x = n`）。对 `struct` 实例，`val` 字段与不可变绑定上的 `var` 字段均不可在构造后再赋值。
+`var` 可重新赋值；`val` 初始化后不可再赋（初始化式可以是运行时表达式，例如 `val x = n`）。对 `class` 实例，`val` 字段与不可变绑定上的 `var` 字段均不可在构造后再赋值。
 
 ```eokas
 var n: I32 = 0;
@@ -165,7 +165,7 @@ module demo.ref {
 
 要点：
 
-- 定长区用 `make Type[count] { init-list }` 创建、`drop x;` 释放；用 `count` / `at` 访问，长度与索引均为 **`U64`**。`count` 亦为 **`U64`** 相容表达式。按下标读写写成 `at(i).get()` / `at(i).set(v)`。`get()` / `set(v)` 读写当前所指的那一个元素。**没有** `push` / `pop`。
+- 定长区用 `make Type { init-list }`（单元素，等价 `[1]`）或 `make Type[count] { init-list }` 创建、`drop x;` 释放；用 `count` / `at` 访问，长度与索引均为 **`U64`**。`count` 亦为 **`U64`** 相容表达式。按下标读写写成 `at(i).get()` / `at(i).set(v)`。`get()` / `set(v)` 读写当前所指的那一个元素。**没有** `push` / `pop`。
 - `drop` 语句必须对每个 make 区恰好使用一次（**进程 `main` 的 `args` 除外**，由运行时释放）。不要对 `at` 得到的元素引用、局部绑定引用或 C 指针写 `drop`。
 - `Ref<T>` 的 `valid()` 表示当前值是否**非 None**。
 - `drop` 之后，所有指向该区的 make 起源别名以及由该区 `at` 得到的元素 `Ref` 都变为 None，`valid()` 为 `false`。
@@ -248,7 +248,7 @@ func apply(val pred: Predicate, val v: I32) -> Bool {
 }
 ```
 
-匿名函数体内可用 `self(...)` 递归。实例方法体内用 `this` 指当前结构体，用 `self(...)` 指当前方法可调用体。
+匿名函数体内可用 `self(...)` 递归。实例方法体内用 `this` 指当前类，用 `self(...)` 指当前方法可调用体。
 
 ### 7.3 泛型（入门）
 
@@ -261,14 +261,14 @@ var a = identity<I32>(1);
 var b = identity(2);   // 若能从实参唯一推断 T
 ```
 
-类型定义亦可带形参，如 `struct Box<T> { var v: T; }`，使用处写闭合形式 `Box<I32>`。
+类型定义亦可带形参，如 `class Box<T> { var v: T; }`，使用处写闭合形式 `Box<I32>`。
 
-## 8. 结构体与枚举
+## 8. 类与枚举
 
-### 8.1 结构体
+### 8.1 类
 
 ```eokas
-struct Point {
+class Point {
     var x: I32 = 0;
     var y: I32 = 0;
 
@@ -303,14 +303,14 @@ switch (s) {
 
 ## 9. 契约（`schema`）简介
 
-契约声明**一组方法签名**，由 `struct` 通过实例方法**遵循**（Satisfies）。契约类型可作为变量类型，运行时承载遵循该契约的某个 `struct` 实例，静态类型仍是契约名。
+契约声明**一组方法签名**，由 `class` 通过实例方法**遵循**（Satisfies）。契约类型可作为变量类型，运行时承载遵循该契约的某个 `class` 实例，静态类型仍是契约名。
 
 ```eokas
 schema Drawable {
     func draw() -> void;
 }
 
-struct Circle : Drawable {
+class Circle : Drawable {
     var r: F32 = 1.0f;
     func draw() -> void {
         // ...
@@ -324,7 +324,7 @@ d.draw();
 
 实现契约方法时，签名必须与契约**完全一致**（不能用 `Circle` 替换契约参数里的 `Drawable`）。子契约 `schema C : B` 可扩展方法集，但**禁止精化**基契约已有方法。
 
-泛型约束示例：`struct Holder<T: Number>` 要求类型实参 `T` 为对 `Number` 成立 Satisfies 的**结构体**。多个契约以 `+` 连接，例如 `struct OrderedBox<T: Equals<T> + Compare<T>>`；`struct` / `schema` 的契约遵循子句同样写 `struct Color : Add<Color> + Equals<Color>`。更多示例见 `eokas.samples.satisfies`。
+泛型约束示例：`class Holder<T: Number>` 要求类型实参 `T` 为对 `Number` 成立 Satisfies 的**类**。多个契约以 `+` 连接，例如 `class OrderedBox<T: Equals<T> + Compare<T>>`；`class` / `schema` 的契约遵循子句同样写 `class Color : Add<Color> + Equals<Color>`。更多示例见 `eokas.samples.satisfies`。
 
 ## 10. 标准库导览
 
@@ -371,7 +371,7 @@ module app.hello {
 | 模块 | 用途 |
 | ---- | ---- |
 | `eokas.base.time` | 时间点、时间戳、格式化字符串 |
-| `eokas.base.timer` | 高精度间隔计时（微秒）：`struct Timer`（`open` 取得 native `TimerState*`、`close` 释放、`reset`、`elapse(resetAfterRead)`） |
+| `eokas.base.timer` | 高精度间隔计时（微秒）：`class Timer`（`open` 取得 native `TimerState*`、`close` 释放、`reset`、`elapse(resetAfterRead)`） |
 | `eokas.base.color` | 颜色表示与转换 |
 | `eokas.base.json` | JSON 相关 |
 | `eokas.base.os` | 操作系统接口封装 |
@@ -488,13 +488,13 @@ module eokas.samples.demo_c {
 
 - 互操作方向为 **Eokas 调用 native**；公开 API 应使用 `stdint` 定宽类型与 `extern "C"`（若需 C ABI）。
 - `const char*` / `std::string` 等映射为 Eokas `String`；指针映射为 `Ref<T>`。
-- 类型布局与 C 导入的 `struct` 一致；不要假设 Eokas 用户 `struct` 与 C 自动互通。
+- 类型布局与 C 导入的 `class` 一致；不要假设 Eokas 用户 `class` 与 C 自动互通。
 
 混合包可同时含 `eokas` 与 `native` 段，见 `eokas.samples` 的 `eokas.pkg`。
 
 ## 12. 元数据与注解（可选）
 
-用 `meta` 定义注解字段，用 `@MetaName(...)` 标注 `struct`、字段或实例方法（支持范围以语言规范为准）：
+用 `meta` 定义注解字段，用 `@MetaName(...)` 标注 `class`、字段或实例方法（支持范围以语言规范为准）：
 
 ```eokas
 meta VersionInfo {
@@ -503,7 +503,7 @@ meta VersionInfo {
 }
 
 @VersionInfo(major=1, minor=0)
-struct ApiPoint {
+class ApiPoint {
     var x: I32 = 0;
 }
 ```
@@ -515,7 +515,7 @@ struct ApiPoint {
 1. 阅读本指南第 2–4 节，在本地对 `eokas.samples` 执行 `eokas build` / `eokas run`。
 2. 对照 [eokas-lang-spec.md](./eokas-lang-spec.md) 查阅不熟悉的语法。
 3. 编写自己的小模块：先 `console` 输出，再接入 `eokas.math` 或 `eokas.io.files`。
-4. 需要共享可调用能力时，用 `schema` + `struct` 遵循，参考 `eokas.samples.satisfies`。
+4. 需要共享可调用能力时，用 `schema` + `class` 遵循，参考 `eokas.samples.satisfies`。
 5. 需要链接既有 C/C++ 库时，为依赖包配置 `native.modules`，参考 `eokas.samples` 的 `demo_c` / `demo_cpp`。
 
 ## 14. 故障排查简表

@@ -28,7 +28,7 @@ namespace eokas
     /**
      * Base of the semantic type model. Value positions resolve to a `SemaType`.
      * User `schema` (契约) is a value type whose static type is the schema and
-     * whose payload is a struct that Satisfies it (spec: 契约值类型).
+     * whose payload is a class that Satisfies it (spec: 契约值类型).
      *
      * Builtin types override the virtual operations so the analyzer can ask
      * the type instead of switching on kind / primitive.
@@ -48,6 +48,7 @@ namespace eokas
         bool isPrimitive() const { return kind == SemaTypeKind::PRIMITIVE; }
         bool isFunc() const { return kind == SemaTypeKind::FUNC; }
         bool isStruct() const { return kind == SemaTypeKind::STRUCT; }
+        bool isClass() const { return kind == SemaTypeKind::CLASS; }
         bool isEnum() const { return kind == SemaTypeKind::ENUM; }
         bool isSchema() const { return kind == SemaTypeKind::SCHEMA; }
         bool isRef() const { return kind == SemaTypeKind::REF; }
@@ -121,12 +122,45 @@ namespace eokas
         {
             String name = "";
             SemaType* type = nullptr;
-            SemaExpr* value = nullptr; // resolved default value (optional)
+            SemaExpr* value = nullptr;
             bool isConst = false;
         };
 
         SemaTypeStruct(const String& name)
             : SemaType(SemaTypeKind::STRUCT, name)
+        {}
+
+        std::vector<String> typeParams = {};
+        std::vector<SemaType*> typeArgs = {};
+        std::vector<Field> fields = {};
+
+        SemaTypeStruct* origin = nullptr;
+        AstNodeStructDef* node = nullptr;
+
+        const Field* getField(const String& name) const
+        {
+            for (const auto& f : fields)
+            {
+                if (f.name == name)
+                    return &f;
+            }
+            return nullptr;
+        }
+    };
+
+    class SemaTypeClass : public SemaType
+    {
+    public:
+        struct Field
+        {
+            String name = "";
+            SemaType* type = nullptr;
+            SemaExpr* value = nullptr; // resolved default value (optional)
+            bool isConst = false;
+        };
+
+        SemaTypeClass(const String& name)
+            : SemaType(SemaTypeKind::CLASS, name)
         {}
 
         std::vector<String> typeParams = {};        // for a generic template
@@ -135,8 +169,8 @@ namespace eokas
         std::vector<SemaFunc*> methods = {};
         std::vector<SemaTypeSchema*> schemas = {}; // 契约遵循子句
 
-        SemaTypeStruct* origin = nullptr; // template, if this is a closed instance
-        AstNodeStructDef* node = nullptr;
+        SemaTypeClass* origin = nullptr; // template, if this is a closed instance
+        AstNodeClassDef* node = nullptr;
 
         const Field* getField(const String& name) const
         {
@@ -247,7 +281,7 @@ namespace eokas
 
     /**
      * Owns the canonical primitive types and provides structural type equality
-     * plus assignability rules. Composite types (struct / enum / schema / func /
+     * plus assignability rules. Composite types (class / enum / schema / func /
      * handle / generic-param) are created and owned by the module that declares
      * them; this registry only manages the shared primitives.
      */
@@ -284,8 +318,8 @@ namespace eokas
         static bool equals(SemaType* a, SemaType* b);
 
         // Whether a value of type `from` may flow into a slot of type `to` per spec
-        // 类型相容: equals, I/U/F narrow-to-wide widening, struct -> schema
-        // when the struct Satisfies the schema; not schema -> struct.
+        // 类型相容: equals, I/U/F narrow-to-wide widening, class -> schema
+        // when the class Satisfies the schema; not schema -> class.
         static bool couldCastTo(SemaType* from, SemaType* to);
 
         // Spec 类型相容，双向（如 == 操作数）。

@@ -83,6 +83,8 @@ namespace eokas
         {
             case AstCategory::STRUCT_DEF:
                 return this->genStruct(reinterpret_cast<AstNodeStructDef*>(node));
+            case AstCategory::CLASS_DEF:
+                return this->genClass(reinterpret_cast<AstNodeClassDef*>(node));
             case AstCategory::ENUM_DEF:
                 return this->genEnum(reinterpret_cast<AstNodeEnumDef*>(node));
             case AstCategory::SCHEMA_DEF:
@@ -119,6 +121,50 @@ namespace eokas
     }
 
     bool CppCoder::genStruct(AstNodeStructDef* node)
+    {
+        if (node == nullptr)
+            return false;
+
+        if (!node->genericDefs.empty())
+        {
+            String tps;
+            for (size_t i = 0; i < node->genericDefs.size(); i++)
+            {
+                if (i > 0) tps += ", ";
+                tps += "typename ";
+                tps += node->genericDefs[i]->name;
+            }
+            this->line(String::format("template<%s>", tps.cstr()));
+        }
+
+        this->line(String::format("struct %s {", node->name.cstr()));
+        mIndent++;
+
+        for (auto& m : node->members)
+        {
+            String type = m.type != nullptr ? this->genType(m.type) : "auto";
+            String decl;
+            if (m.isConst)
+                decl += "const ";
+            decl += type;
+            decl += " ";
+            decl += m.name;
+            if (m.value != nullptr)
+            {
+                decl += " = ";
+                decl += this->genExpr(m.value);
+            }
+            decl += ";";
+            this->line(decl);
+        }
+
+        mIndent--;
+        this->line("};");
+        this->line("");
+        return true;
+    }
+
+    bool CppCoder::genClass(AstNodeClassDef* node)
     {
         if (node == nullptr)
             return false;
@@ -473,6 +519,8 @@ namespace eokas
             // Nested top-level-like declarations may appear within a body.
             case AstCategory::STRUCT_DEF:
                 return this->genStruct(reinterpret_cast<AstNodeStructDef*>(node));
+            case AstCategory::CLASS_DEF:
+                return this->genClass(reinterpret_cast<AstNodeClassDef*>(node));
             case AstCategory::ENUM_DEF:
                 return this->genEnum(reinterpret_cast<AstNodeEnumDef*>(node));
             default:

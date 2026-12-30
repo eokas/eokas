@@ -1,7 +1,7 @@
 module eokas.utests.lang.heap {
     import eokas.test;
 
-    struct BindCell {
+    class BindCell {
         var n: I32 = 0;
     }
 
@@ -44,6 +44,14 @@ module eokas.utests.lang.heap {
             expect(r1.get() == 9).toBe(true);
             expect(h.at(1).get() == 9).toBe(true);
             expect(h.count() == 3).toBe(true);
+            drop h;
+        });
+
+        test("lang.heap.makeSingleObjectSyntax", func() -> void {
+            val h = make I64 { };
+            expect(h.count() == 1).toBe(true);
+            h.set(9);
+            expect(h.get() == 9).toBe(true);
             drop h;
         });
 

@@ -10,7 +10,7 @@ module eokas.base.time {
     val I64_MAX: I64 = 9223372036854775807;
     val DAY_SECS: I64 = 86400;
 
-    struct CivilTime {
+    class CivilTime {
         var year: I64 = 1970;
         var month: I64 = 1;
         var date: I64 = 1;
@@ -73,7 +73,7 @@ module eokas.base.time {
         };
     }
 
-    export struct TimeSpan : Add<TimeSpan> + Sub<TimeSpan> + Equals<TimeSpan> + Compare<TimeSpan> {
+    export class TimeSpan : Add<TimeSpan> + Sub<TimeSpan> + Equals<TimeSpan> + Compare<TimeSpan> {
         var usecs: I64 = 0;
 
         func add(val rhs: TimeSpan) -> TimeSpan {
@@ -203,7 +203,7 @@ module eokas.base.time {
         return TimeSpan { usecs = span };
     }
 
-    export struct TimePoint : Equals<TimePoint> + Compare<TimePoint> {
+    export class TimePoint : Equals<TimePoint> + Compare<TimePoint> {
         var unix: I64 = 0;
 
         func timestamp() -> I64 {

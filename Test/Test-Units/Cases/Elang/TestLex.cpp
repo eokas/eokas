@@ -8,7 +8,7 @@ EOKAS_TEST_CASE(specLexReservedWords) {
     struct Item { const char* text; Token::TokenType type; };
     const Item items[] = {
         {"var", Token::VAR}, {"val", Token::VAL},
-        {"struct", Token::STRUCT}, {"enum", Token::ENUM},
+        {"class", Token::CLASS}, {"struct", Token::STRUCT}, {"enum", Token::ENUM},
         {"schema", Token::SCHEMA}, {"meta", Token::META}, {"proc", Token::PROC},
         {"func", Token::FUNC},
         {"module", Token::MODULE}, {"import", Token::IMPORT}, {"export", Token::EXPORT},
