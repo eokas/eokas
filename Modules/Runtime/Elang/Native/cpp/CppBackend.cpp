@@ -1692,6 +1692,14 @@ namespace eokas
                 return String::format("%s.%s", this->genExpr(n->obj).cstr(), cppIdent(n->key).cstr());
             }
             default:
+                if (this->mModule != nullptr && expr != nullptr)
+                {
+                    this->mModule->diagnostics().error(
+                        expr->sourceMap,
+                        "unsupported expression in codegen (kind=%d).",
+                        (int) expr->kind);
+                    this->mError = this->mModule->diagnostics().dump();
+                }
                 return "/* unsupported expr */";
         }
     }

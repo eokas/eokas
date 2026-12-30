@@ -87,7 +87,7 @@ namespace eokas
         if (op == AstBinaryOper::EQ || op == AstBinaryOper::NE)
         {
             if (!ctx.mutuallyCastable(lhs, rhs))
-                ctx.diagnostics().error("operator", "cannot compare '%s' with '%s'.",
+                ctx.diagnostics().error(SourceMap::merge(lhs->sourceMap, rhs->sourceMap), "cannot compare '%s' with '%s'.",
                     SemaTypeRegistry::describe(lhs->type).cstr(),
                     SemaTypeRegistry::describe(rhs->type).cstr());
             return ctx.registry->typeBool();

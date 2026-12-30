@@ -55,7 +55,6 @@ EOKAS_TEST_CASE(specControlCondMustBeBool) {
         "  }\n"
         "};\n");
     EOKAS_EXPECT(ifInt.contains("condition must be of type 'Bool'"));
-    EOKAS_EXPECT(ifInt.contains("(if)"));
 
     String whileInt = semaDump(
         "module demo {\n"
@@ -65,7 +64,6 @@ EOKAS_TEST_CASE(specControlCondMustBeBool) {
         "  }\n"
         "};\n");
     EOKAS_EXPECT(whileInt.contains("condition must be of type 'Bool'"));
-    EOKAS_EXPECT(whileInt.contains("(while)"));
 
     String forInt = semaDump(
         "module demo {\n"
@@ -75,7 +73,6 @@ EOKAS_TEST_CASE(specControlCondMustBeBool) {
         "  }\n"
         "};\n");
     EOKAS_EXPECT(forInt.contains("condition must be of type 'Bool'"));
-    EOKAS_EXPECT(forInt.contains("(for)"));
 
     EOKAS_EXPECT(semaDump(
         "module demo {\n"

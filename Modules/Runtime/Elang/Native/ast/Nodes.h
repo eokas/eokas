@@ -3,6 +3,7 @@
 #define _EOKAS_AST_NODES_H_
 
 #include "Header.h"
+#include "../common/SourceMap.h"
 
 namespace eokas
 {
@@ -10,6 +11,7 @@ namespace eokas
 	{
 		AstCategory category;
 		AstNode* parent;
+		SourceMap sourceMap = {};
 		std::vector<AstNodeAnnotation*> annotations = {};
 
 		explicit AstNode(AstCategory category, AstNode* parent)

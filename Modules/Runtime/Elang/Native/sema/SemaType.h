@@ -2,6 +2,7 @@
 #define _EOKAS_SEMA_TYPE_H_
 
 #include "SemaHeader.h"
+#include "SemaDiagnostics.h"
 #include <initializer_list>
 #include <map>
 #include <vector>

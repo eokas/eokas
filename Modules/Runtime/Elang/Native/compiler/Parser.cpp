@@ -66,7 +66,27 @@ namespace eokas {
 	void Parser::clear() {
 		this->scanner->clear();
 		this->factory->clear();
+		this->parseDiags.clear();
 		this->errorMsg.clear();
+		this->mSourceFile = "";
+	}
+
+	SourceMap Parser::tokenSourceMap() const
+	{
+		const Token& t = this->scanner->token();
+		return SourceMap::range(this->mSourceFile, t.start, t.end);
+	}
+
+	void Parser::assignTokenSourceMap(AstNode* node)
+	{
+		if (node != nullptr)
+			node->sourceMap = this->tokenSourceMap();
+	}
+
+	void Parser::mergeTokenSourceMap(AstNode* node)
+	{
+		if (node != nullptr)
+			node->sourceMap = SourceMap::merge(node->sourceMap, this->tokenSourceMap());
 	}
 
 	void Parser::attachAnnotations(AstNode* node, const std::vector<AstNodeAnnotation*>& anns) {
@@ -146,7 +166,7 @@ namespace eokas {
 			if(!this->checkToken(Token::ID, true, false))
 				return false;
 
-			auto* gd = factory->create<AstNodeGenericDef>(p);
+			auto* gd = createAst<AstNodeGenericDef>(p);
 			gd->name = this->token().value;
 			this->nextToken();
 
@@ -210,7 +230,7 @@ namespace eokas {
 		if(!this->checkToken(Token::MODULE, true))
 			return nullptr;
 
-		auto* module = factory->create<AstNodeModule>(nullptr);
+		auto* module = createAst<AstNodeModule>(nullptr);
 
 		module->name = this->parseModulePath();
 		if(module->name.isEmpty())
@@ -274,6 +294,7 @@ namespace eokas {
 			}
 		}
 
+		this->mergeTokenSourceMap(module);
 		return module;
 	}
 
@@ -284,7 +305,7 @@ namespace eokas {
 		if(!this->checkToken(Token::IMPORT))
 			return nullptr;
 
-		auto node = factory->create<AstNodeImport>(p);
+		auto node = createAst<AstNodeImport>(p);
 		if(!this->checkToken(Token::ID, true, false))
 			return nullptr;
 
@@ -329,7 +350,7 @@ namespace eokas {
 		auto* mod = dynamic_cast<AstNodeModule*>(p);
 		const Token::TokenType next = this->token().type;
 		if(next == Token::ID) {
-			auto node = factory->create<AstNodeExport>(p);
+			auto node = createAst<AstNodeExport>(p);
 			node->moduleReexport = true;
 			node->modulePath = this->parseModulePath();
 			if(node->modulePath.isEmpty())
@@ -354,7 +375,7 @@ namespace eokas {
 			return nullptr;
 		}
 
-		auto node = factory->create<AstNodeExport>(p);
+		auto node = createAst<AstNodeExport>(p);
 		node->name = name;
 
 		if(outDecl != nullptr)
@@ -418,7 +439,7 @@ namespace eokas {
 			return nullptr;
 
 		String name = this->token().value;
-		auto* node = factory->create<AstNodeTypeRef>(p);
+		auto* node = createAst<AstNodeTypeRef>(p);
 		node->name = name;
 		this->nextToken();
 
@@ -430,7 +451,7 @@ namespace eokas {
 
 	AstNodeTypeRef* Parser::parseReturnType(AstNode* p) {
 		if(this->checkToken(Token::VOID, false)) {
-			auto* node = factory->create<AstNodeTypeRef>(p);
+			auto* node = createAst<AstNodeTypeRef>(p);
 			node->name = "void";
 			return node;
 		}
@@ -447,7 +468,7 @@ namespace eokas {
 			return nullptr;
 
 		if(this->checkToken(Token::QUESTION, false)) {
-			auto* trinary = factory->create<AstNodeExprTrinary>(p);
+			auto* trinary = createAst<AstNodeExprTrinary>(p);
 			trinary->cond = binary;
 			binary->parent = trinary;
 
@@ -462,9 +483,11 @@ namespace eokas {
 			if(trinary->branchFalse == nullptr)
 				return nullptr;
 
+			this->mergeTokenSourceMap(trinary);
 			return trinary;
 		}
 
+		this->mergeTokenSourceMap(binary);
 		return binary;
 	}
 
@@ -495,13 +518,15 @@ namespace eokas {
 				return nullptr;
 			}
 
-			auto* binary = factory->create<AstNodeExprBinary>(p);
+			auto* binary = createAst<AstNodeExprBinary>(p);
 			binary->op = oper;
 			binary->left = left;
 			binary->right = right;
 			left = binary;
+			this->mergeTokenSourceMap(left);
 		}
 
+		this->mergeTokenSourceMap(left);
 		return left;
 	}
 
@@ -511,7 +536,7 @@ namespace eokas {
 			AstNodeExpr* right = this->parseExprUnary(p);
 			if(right == nullptr)
 				return nullptr;
-			auto* unary = factory->create<AstNodeExprUnary>(p);
+			auto* unary = createAst<AstNodeExprUnary>(p);
 			unary->op = oper;
 			unary->right = right;
 			right->parent = unary;
@@ -620,7 +645,7 @@ namespace eokas {
 		}
 
 		if(this->token().type == Token::SELF || this->token().type == Token::THIS) {
-			auto* node = factory->create<AstNodeSymbolRef>(p);
+			auto* node = createAst<AstNodeSymbolRef>(p);
 			node->name = this->token().value;
 			this->nextToken();
 			return node;
@@ -639,7 +664,7 @@ namespace eokas {
 					this->error("Heap is removed; use make Type { } or make Type[count] { } with Ref<T>.");
 					return nullptr;
 				}
-				auto* typeNode = factory->create<AstNodeTypeRef>(p);
+				auto* typeNode = createAst<AstNodeTypeRef>(p);
 				typeNode->name = typeName;
 				return this->parseBraceValue(p, typeNode);
 			}
@@ -647,13 +672,13 @@ namespace eokas {
 			if(this->checkToken(Token::LT, false, false)) {
 				auto cp = scanner->checkpoint();
 				String savedErr = errorMsg;
-				auto* typeNode = factory->create<AstNodeTypeRef>(p);
+				auto* typeNode = createAst<AstNodeTypeRef>(p);
 				typeNode->name = typeName;
 				if(this->parseGenericTypeArgs(p, typeNode->typeArgs)
 				   && (this->token().type == Token::LCB || this->token().type == Token::LRB)) {
 					if(this->token().type == Token::LCB)
 						return this->parseBraceValue(p, typeNode);
-					auto* sym = factory->create<AstNodeSymbolRef>(p);
+					auto* sym = createAst<AstNodeSymbolRef>(p);
 					sym->name = typeName;
 					return this->parseFuncCall(p, sym, typeNode->typeArgs);
 				}
@@ -661,7 +686,7 @@ namespace eokas {
 				errorMsg = savedErr;
 			}
 
-			auto* node = factory->create<AstNodeSymbolRef>(p);
+			auto* node = createAst<AstNodeSymbolRef>(p);
 			node->name = typeName;
 			return node;
 		}
@@ -674,19 +699,19 @@ namespace eokas {
 		Token& token = this->token();
 		switch(token.type) {
 			case Token::INT_B: {
-				auto* node = factory->create<AstNodeLiteralInt>(p);
+				auto* node = createAst<AstNodeLiteralInt>(p);
 				node->value = String::binstrToValue<i64_t>(token.value);
 				this->nextToken();
 				return node;
 			}
 			case Token::INT_X: {
-				auto* node = factory->create<AstNodeLiteralInt>(p);
+				auto* node = createAst<AstNodeLiteralInt>(p);
 				node->value = String::hexstrToValue<i64_t>(token.value);
 				this->nextToken();
 				return node;
 			}
 			case Token::INT_D: {
-				auto* node = factory->create<AstNodeLiteralInt>(p);
+				auto* node = createAst<AstNodeLiteralInt>(p);
 				node->value = String::stringToValue<i64_t>(token.value);
 				this->nextToken();
 				return node;
@@ -702,7 +727,7 @@ namespace eokas {
 			this->errorTokenUnexpected();
 			return nullptr;
 		}
-		auto* node = factory->create<AstNodeLiteralFloat>(p);
+		auto* node = createAst<AstNodeLiteralFloat>(p);
 		String lex = this->token().value;
 		if(!lex.isEmpty()) {
 			char last = lex.at(lex.length() - 1);
@@ -721,7 +746,7 @@ namespace eokas {
 			this->errorTokenUnexpected();
 			return nullptr;
 		}
-		auto* node = factory->create<AstNodeLiteralBool>(p);
+		auto* node = createAst<AstNodeLiteralBool>(p);
 		node->value = String::stringToValue<bool>(this->token().value);
 		this->nextToken();
 		return node;
@@ -749,7 +774,7 @@ namespace eokas {
 			this->error("character literal must contain exactly one character.");
 			return nullptr;
 		}
-		auto* node = factory->create<AstNodeLiteralChar>(p);
+		auto* node = createAst<AstNodeLiteralChar>(p);
 		node->value = value;
 		this->nextToken();
 		return node;
@@ -760,7 +785,7 @@ namespace eokas {
 			this->errorTokenUnexpected();
 			return nullptr;
 		}
-		auto* node = factory->create<AstNodeLiteralString>(p);
+		auto* node = createAst<AstNodeLiteralString>(p);
 		node->value = decodeXEscapes(this->token().value);
 		this->nextToken();
 		return node;
@@ -770,7 +795,7 @@ namespace eokas {
 		if(!this->checkToken(Token::PROC))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeProcDef>(p);
+		auto* node = createAst<AstNodeProcDef>(p);
 		if(!this->checkToken(Token::ID, true, false))
 			return nullptr;
 		node->name = this->token().value;
@@ -793,7 +818,7 @@ namespace eokas {
 		if(!this->checkToken(Token::FUNC))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeFuncDef>(p);
+		auto* node = createAst<AstNodeFuncDef>(p);
 
 		if(this->token().type == Token::ID) {
 			Token& ahead = this->lookAheadToken();
@@ -866,7 +891,7 @@ namespace eokas {
 			if(type == nullptr)
 				return false;
 
-			auto* arg = factory->create<AstNodeSymbolDef>(parent);
+			auto* arg = createAst<AstNodeSymbolDef>(parent);
 			arg->name = name;
 			arg->type = type;
 			arg->variable = isVar;
@@ -880,18 +905,18 @@ namespace eokas {
 		if(!this->checkToken(Token::LCB))
 			return false;
 
-		while(!this->checkToken(Token::RCB, false)) {
+		while(!this->checkToken(Token::RCB, false, false)) {
 			AstNodeStmt* stmt = this->parseStmt(node);
 			if(stmt == nullptr)
 				return false;
 			node->funcBody.push_back(stmt);
 		}
 
-		return true;
+		return this->checkToken(Token::RCB);
 	}
 
 	AstNodeExpr* Parser::parseFuncCall(AstNode* p, AstNodeExpr* primary, const std::vector<AstNodeTypeRef*>& typeArgs) {
-		auto* node = factory->create<AstNodeFuncRef>(p);
+		auto* node = createAst<AstNodeFuncRef>(p);
 		node->typeArgs = typeArgs;
 
 		if(node->typeArgs.empty() && this->checkToken(Token::LT, false, false)) {
@@ -902,7 +927,7 @@ namespace eokas {
 		if(!this->checkToken(Token::LRB))
 			return nullptr;
 
-		while(!this->checkToken(Token::RRB, false)) {
+		while(!this->checkToken(Token::RRB, false, false)) {
 			if(!node->funcArgs.empty() && !this->checkToken(Token::COMMA))
 				return nullptr;
 
@@ -911,6 +936,9 @@ namespace eokas {
 				return nullptr;
 			node->funcArgs.push_back(arg);
 		}
+
+		if(!this->checkToken(Token::RRB))
+			return nullptr;
 
 		node->func = primary;
 		primary->parent = node;
@@ -943,7 +971,7 @@ namespace eokas {
 	}
 
 	AstNodeExpr* Parser::parseArrayValue(AstNode* p, AstNodeTypeRef* type) {
-		auto* node = factory->create<AstNodeArrayValue>(p);
+		auto* node = createAst<AstNodeArrayValue>(p);
 		node->type = type;
 		type->parent = node;
 		if(!this->checkToken(Token::LCB))
@@ -962,7 +990,7 @@ namespace eokas {
 	}
 
 	AstNodeExpr* Parser::parseObjectValue(AstNode* p, AstNodeTypeRef* type) {
-		auto* node = factory->create<AstNodeObjectValue>(p);
+		auto* node = createAst<AstNodeObjectValue>(p);
 		node->type = type;
 		type->parent = node;
 
@@ -1001,7 +1029,7 @@ namespace eokas {
 	}
 
 	AstNodeExpr* Parser::parseIndexRef(AstNode* p, AstNodeExpr* primary) {
-		auto* node = factory->create<AstNodeArrayRef>(p);
+		auto* node = createAst<AstNodeArrayRef>(p);
 
 		if(!this->checkToken(Token::LSB))
 			return nullptr;
@@ -1019,7 +1047,7 @@ namespace eokas {
 	}
 
 	AstNodeExpr* Parser::parseObjectRef(AstNode* p, AstNodeExpr* primary) {
-		auto* node = factory->create<AstNodeObjectRef>(p);
+		auto* node = createAst<AstNodeObjectRef>(p);
 
 		if(!this->checkToken(Token::DOT))
 			return nullptr;
@@ -1042,12 +1070,12 @@ namespace eokas {
 		if(!this->checkToken(Token::ID, true, false))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeAnnotation>(p);
+		auto* node = createAst<AstNodeAnnotation>(p);
 		node->name = this->token().value;
 		this->nextToken();
 
 		if(this->checkToken(Token::LRB, false)) {
-			while(!this->checkToken(Token::RRB, false)) {
+			while(!this->checkToken(Token::RRB, false, false)) {
 				if(!node->args.empty() && !this->checkToken(Token::COMMA))
 					return nullptr;
 
@@ -1064,6 +1092,9 @@ namespace eokas {
 					return nullptr;
 				node->args[key] = value;
 			}
+
+			if(!this->checkToken(Token::RRB))
+				return nullptr;
 		}
 
 		return node;
@@ -1145,7 +1176,7 @@ namespace eokas {
 		if(!this->checkToken(Token::STRUCT))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeStructDef>(p);
+		auto* node = createAst<AstNodeStructDef>(p);
 
 		if(!this->checkToken(Token::ID, true, false))
 			return nullptr;
@@ -1227,7 +1258,7 @@ namespace eokas {
 		if(!this->checkToken(Token::CLASS))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeClassDef>(p);
+		auto* node = createAst<AstNodeClassDef>(p);
 
 		if(!this->checkToken(Token::ID, true, false))
 			return nullptr;
@@ -1311,7 +1342,7 @@ namespace eokas {
 		if(!this->checkToken(Token::ENUM))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeEnumDef>(p);
+		auto* node = createAst<AstNodeEnumDef>(p);
 
 		if(!this->checkToken(Token::ID, true, false))
 			return nullptr;
@@ -1360,7 +1391,7 @@ namespace eokas {
 		if(!this->checkToken(Token::SCHEMA))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeSchemaDef>(p);
+		auto* node = createAst<AstNodeSchemaDef>(p);
 
 		if(!this->checkToken(Token::ID, true, false))
 			return nullptr;
@@ -1408,7 +1439,7 @@ namespace eokas {
 		if(!this->checkToken(Token::META))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeMetaDef>(p);
+		auto* node = createAst<AstNodeMetaDef>(p);
 
 		if(!this->checkToken(Token::ID, true, false))
 			return nullptr;
@@ -1466,7 +1497,7 @@ namespace eokas {
 		if(!this->checkToken(Token::VAR, false, false) && !this->checkToken(Token::VAL, false, false))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeSymbolDef>(p);
+		auto* node = createAst<AstNodeSymbolDef>(p);
 		node->variable = this->token().type == Token::VAR;
 		this->nextToken();
 
@@ -1498,20 +1529,20 @@ namespace eokas {
 	AstNodeContinue* Parser::parseStmtContinue(AstNode* p) {
 		if(!this->checkToken(Token::CONTINUE))
 			return nullptr;
-		return factory->create<AstNodeContinue>(p);
+		return createAst<AstNodeContinue>(p);
 	}
 
 	AstNodeBreak* Parser::parseStmtBreak(AstNode* p) {
 		if(!this->checkToken(Token::BREAK))
 			return nullptr;
-		return factory->create<AstNodeBreak>(p);
+		return createAst<AstNodeBreak>(p);
 	}
 
 	AstNodeReturn* Parser::parseStmtReturn(AstNode* p) {
 		if(!this->checkToken(Token::RETURN))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeReturn>(p);
+		auto* node = createAst<AstNodeReturn>(p);
 		if(this->checkToken(Token::SEMICOLON, false, false))
 			return node;
 
@@ -1526,7 +1557,7 @@ namespace eokas {
 		if(!this->checkToken(Token::IF))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeIf>(p);
+		auto* node = createAst<AstNodeIf>(p);
 
 		if(!this->checkToken(Token::LRB))
 			return nullptr;
@@ -1555,7 +1586,7 @@ namespace eokas {
 		if(!this->checkToken(Token::FOR))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeFor>(p);
+		auto* node = createAst<AstNodeFor>(p);
 
 		if(!this->checkToken(Token::LRB))
 			return nullptr;
@@ -1598,7 +1629,7 @@ namespace eokas {
 		if(!this->checkToken(Token::WHILE))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeWhile>(p);
+		auto* node = createAst<AstNodeWhile>(p);
 
 		if(!this->checkToken(Token::LRB))
 			return nullptr;
@@ -1621,7 +1652,7 @@ namespace eokas {
 		if(!this->checkToken(Token::SWITCH))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeSwitch>(p);
+		auto* node = createAst<AstNodeSwitch>(p);
 
 		if(!this->checkToken(Token::LRB))
 			return nullptr;
@@ -1637,7 +1668,7 @@ namespace eokas {
 			return nullptr;
 
 		bool hasDefault = false;
-		while(!this->checkToken(Token::RCB, false)) {
+		while(!this->checkToken(Token::RCB, false, false)) {
 			if(this->checkToken(Token::CASE, false)) {
 				AstNodeSwitch::Case switchCase;
 				switchCase.value = this->parseExpr(node);
@@ -1680,6 +1711,9 @@ namespace eokas {
 			}
 		}
 
+		if(!this->checkToken(Token::RCB))
+			return nullptr;
+
 		return node;
 	}
 
@@ -1687,15 +1721,18 @@ namespace eokas {
 		if(!this->checkToken(Token::LCB))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeBlock>(p);
+		auto* node = createAst<AstNodeBlock>(p);
 
-		while(!this->checkToken(Token::RCB, false)) {
+		while(!this->checkToken(Token::RCB, false, false)) {
 			auto* stmt = this->parseStmt(node);
 			if(stmt == nullptr)
 				return nullptr;
 			node->stmts.push_back(stmt);
 			this->checkToken(Token::SEMICOLON, false);
 		}
+
+		if(!this->checkToken(Token::RCB))
+			return nullptr;
 
 		return node;
 	}
@@ -1704,7 +1741,7 @@ namespace eokas {
 		if(!this->checkToken(Token::MAKE))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeMakeExpr>(p);
+		auto* node = createAst<AstNodeMakeExpr>(p);
 		node->elementType = this->parseType(node);
 		if(node->elementType == nullptr)
 			return nullptr;
@@ -1727,7 +1764,7 @@ namespace eokas {
 		if(node == nullptr || !this->checkToken(Token::LCB))
 			return false;
 
-		while(!this->checkToken(Token::RCB, false)) {
+		while(!this->checkToken(Token::RCB, false, false)) {
 			if(!node->inits.empty() && !this->checkToken(Token::COMMA))
 				return false;
 
@@ -1744,7 +1781,7 @@ namespace eokas {
 		if(!this->checkToken(Token::DROP))
 			return nullptr;
 
-		auto* node = factory->create<AstNodeDropStmt>(p);
+		auto* node = createAst<AstNodeDropStmt>(p);
 		node->target = this->parseExprSuffixed(node);
 		if(node->target == nullptr)
 			return nullptr;
@@ -1758,7 +1795,7 @@ namespace eokas {
 			return nullptr;
 
 		if(this->checkToken(Token::ASSIGN, false)) {
-			auto* node = factory->create<AstNodeAssign>(p);
+			auto* node = createAst<AstNodeAssign>(p);
 			node->left = left;
 			left->parent = node;
 			node->right = this->parseExpr(node);
@@ -1768,7 +1805,7 @@ namespace eokas {
 		}
 
 		if(left->category == AstCategory::FUNC_REF) {
-			auto* node = factory->create<AstNodeInvoke>(p);
+			auto* node = createAst<AstNodeInvoke>(p);
 			node->expr = dynamic_cast<AstNodeFuncRef*>(left);
 			left->parent = node;
 			return node;
@@ -1904,7 +1941,8 @@ namespace eokas {
 	void Parser::error(const char* fmt, ...) {
 		String message;
 		_FormatVA(message, fmt);
-		errorMsg = String::format("%s at %d, %d.\n", message.cstr(), scanner->line(), scanner->column());
+		this->parseDiags.error(this->tokenSourceMap(), "%s", message.cstr());
+		this->errorMsg = this->parseDiags.dump();
 	}
 
 	void Parser::errorTokenUnexpected() {

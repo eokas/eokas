@@ -1,4 +1,5 @@
 #include "SemaTypeBuiltin.h"
+#include "SemaDiagnostics.h"
 #include "SemaSatisfaction.h"
 #include "SemaModule.h"
 #include "SemaBuiltins.h"
@@ -164,7 +165,7 @@ namespace eokas
         SemaType* checkEquality(SemaExpr* l, SemaExpr* r, SemaTypeOpsContext& ctx)
         {
             if (!ctx.mutuallyCastable(l, r))
-                ctx.diagnostics().error("operator", "cannot compare '%s' with '%s'.",
+                ctx.diagnostics().error(SourceMap::merge(l->sourceMap, r->sourceMap), "cannot compare '%s' with '%s'.",
                     SemaTypeRegistry::describe(l->type).cstr(),
                     SemaTypeRegistry::describe(r->type).cstr());
             return ctx.registry->typeBool();
@@ -173,7 +174,7 @@ namespace eokas
         SemaType* checkOrdering(SemaExpr* l, SemaExpr* r, SemaTypeOpsContext& ctx)
         {
             if (!ctx.mutuallyCastable(l, r))
-                ctx.diagnostics().error("operator", "cannot order '%s' with '%s'.",
+                ctx.diagnostics().error(SourceMap::merge(l->sourceMap, r->sourceMap), "cannot order '%s' with '%s'.",
                     SemaTypeRegistry::describe(l->type).cstr(),
                     SemaTypeRegistry::describe(r->type).cstr());
             return ctx.registry->typeBool();
@@ -249,7 +250,7 @@ namespace eokas
                 SemaType* t = numericCombineWiden(ctx, lhs, rhs);
                 if (t == nullptr)
                 {
-                    ctx.diagnostics().error("operator", "arithmetic operands have incompatible types '%s' and '%s'.",
+                    ctx.diagnostics().error(SourceMap::merge(lhs->sourceMap, rhs->sourceMap), "arithmetic operands have incompatible types '%s' and '%s'.",
                         SemaTypeRegistry::describe(lhs->type).cstr(),
                         SemaTypeRegistry::describe(rhs->type).cstr());
                     return ctx.registry->typeError();
@@ -261,7 +262,7 @@ namespace eokas
                 SemaType* t = numericCombineExactInteger(ctx, lhs, rhs);
                 if (t == nullptr || !t->isInteger())
                 {
-                    ctx.diagnostics().error("operator", "'%%' requires matching integer operands.");
+                    ctx.diagnostics().error(SourceMap::merge(lhs->sourceMap, rhs->sourceMap), "'%%' requires matching integer operands.");
                     return ctx.registry->typeError();
                 }
                 return t;
@@ -281,7 +282,7 @@ namespace eokas
                 SemaType* t = numericCombineExactInteger(ctx, lhs, rhs);
                 if (t == nullptr || !t->isInteger())
                 {
-                    ctx.diagnostics().error("operator", "bitwise operands must be matching integers.");
+                    ctx.diagnostics().error(SourceMap::merge(lhs->sourceMap, rhs->sourceMap), "bitwise operands must be matching integers.");
                     return ctx.registry->typeError();
                 }
                 return t;
@@ -292,7 +293,7 @@ namespace eokas
                 SemaType* t = numericCombineExactInteger(ctx, lhs, rhs);
                 if (t == nullptr)
                 {
-                    ctx.diagnostics().error("operator", "shift operands must be matching integers.");
+                    ctx.diagnostics().error(SourceMap::merge(lhs->sourceMap, rhs->sourceMap), "shift operands must be matching integers.");
                     return ctx.registry->typeError();
                 }
                 return t;
@@ -398,7 +399,7 @@ namespace eokas
                 SemaType* t = numericCombineWiden(ctx, lhs, rhs);
                 if (t == nullptr)
                 {
-                    ctx.diagnostics().error("operator", "arithmetic operands have incompatible types '%s' and '%s'.",
+                    ctx.diagnostics().error(SourceMap::merge(lhs->sourceMap, rhs->sourceMap), "arithmetic operands have incompatible types '%s' and '%s'.",
                         SemaTypeRegistry::describe(lhs->type).cstr(),
                         SemaTypeRegistry::describe(rhs->type).cstr());
                     return ctx.registry->typeError();
@@ -487,7 +488,7 @@ namespace eokas
             case AstBinaryOper::AND:
             case AstBinaryOper::OR:
                 if (!lhs->type->isBool() || !rhs->type->isBool())
-                    ctx.diagnostics().error("operator", "logical operands must both be 'bool'.");
+                    ctx.diagnostics().error(SourceMap::merge(lhs->sourceMap, rhs->sourceMap), "logical operands must both be 'bool'.");
                 return ctx.registry->typeBool();
             case AstBinaryOper::EQ:
             case AstBinaryOper::NE:
@@ -497,7 +498,7 @@ namespace eokas
             case AstBinaryOper::LE:
             case AstBinaryOper::GE:
                 if (!lhs->type->isBool() || !rhs->type->isBool())
-                    ctx.diagnostics().error("operator", "cannot order '%s' with '%s'.",
+                    ctx.diagnostics().error(SourceMap::merge(lhs->sourceMap, rhs->sourceMap), "cannot order '%s' with '%s'.",
                         SemaTypeRegistry::describe(lhs->type).cstr(),
                         SemaTypeRegistry::describe(rhs->type).cstr());
                 return ctx.registry->typeBool();

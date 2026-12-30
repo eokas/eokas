@@ -139,7 +139,7 @@ EOKAS_TEST_CASE(specLiteralsChar) {
         "    return ok ? a.toString().count() : z;\n"
         "  }\n"
         "};\n"));
-    EOKAS_EXPECT(semaFail(
+    EOKAS_EXPECT(WithKernel().compileDemo(
         "module demo {\n"
         "  func f() -> I32 {\n"
         "    var five: Char = '5';\n"

@@ -25,6 +25,7 @@ namespace eokas
             case AstCategory::LITERAL_INT:
             {
                 auto* lit = module->newExpr<SemaExprLiteralInt>();
+        attachSourceMap(lit, node);
                 lit->value = static_cast<AstNodeLiteralInt*>(node)->value;
                 lit->type = registry->typeI32();
                 return lit;
@@ -32,6 +33,7 @@ namespace eokas
             case AstCategory::LITERAL_FLOAT:
             {
                 auto* lit = module->newExpr<SemaExprLiteralFloat>();
+        attachSourceMap(lit, node);
                 auto* n = static_cast<AstNodeLiteralFloat*>(node);
                 lit->value = n->value;
                 lit->type = n->isF32 ? registry->typeF32() : registry->typeF64();
@@ -40,6 +42,7 @@ namespace eokas
             case AstCategory::LITERAL_BOOL:
             {
                 auto* lit = module->newExpr<SemaExprLiteralBool>();
+        attachSourceMap(lit, node);
                 lit->value = static_cast<AstNodeLiteralBool*>(node)->value;
                 lit->type = registry->typeBool();
                 return lit;
@@ -47,6 +50,7 @@ namespace eokas
             case AstCategory::LITERAL_CHAR:
             {
                 auto* lit = module->newExpr<SemaExprLiteralChar>();
+        attachSourceMap(lit, node);
                 lit->value = static_cast<AstNodeLiteralChar*>(node)->value;
                 lit->type = registry->typeChar();
                 return lit;
@@ -54,6 +58,7 @@ namespace eokas
             case AstCategory::LITERAL_STRING:
             {
                 auto* lit = module->newExpr<SemaExprLiteralString>();
+        attachSourceMap(lit, node);
                 lit->value = static_cast<AstNodeLiteralString*>(node)->value;
                 lit->type = registry->typeString();
                 return lit;
@@ -75,7 +80,7 @@ namespace eokas
             case AstCategory::MAKE_EXPR:
                 return this->analyzeMakeExpr(static_cast<AstNodeMakeExpr*>(node), scope);
             default:
-                module->diagnostics().error("expr", "unsupported expression (category=%d).", (int) node->category);
+                module->diagnostics().errorAt(node, "unsupported expression (category=%d).", (int) node->category);
                 return this->errorExpr();
         }
     }
@@ -83,6 +88,7 @@ namespace eokas
     SemaExpr* SemaAnalyzer::analyzeTrinary(AstNodeExprTrinary* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprTrinary>();
+        attachSourceMap(out, node);
         out->cond = this->analyzeExpr(node->cond, scope);
         out->branchTrue = this->analyzeExpr(node->branchTrue, scope);
         out->branchFalse = this->analyzeExpr(node->branchFalse, scope);
@@ -94,7 +100,7 @@ namespace eokas
             out->type = registry->typeError();
         else
         {
-            module->diagnostics().error("?:", "ternary branches have mismatched types '%s' and '%s'.",
+            module->diagnostics().errorAt(node, "ternary branches have mismatched types '%s' and '%s'.",
                 SemaTypeRegistry::describe(out->branchTrue->type).cstr(),
                 SemaTypeRegistry::describe(out->branchFalse->type).cstr());
             out->type = registry->typeError();
@@ -105,6 +111,7 @@ namespace eokas
     SemaExpr* SemaAnalyzer::analyzeBinary(AstNodeExprBinary* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprBinary>();
+        attachSourceMap(out, node);
         out->op = node->op;
         out->left = this->analyzeExpr(node->left, scope);
         out->right = this->analyzeExpr(node->right, scope);
@@ -115,6 +122,7 @@ namespace eokas
     SemaExpr* SemaAnalyzer::analyzeUnary(AstNodeExprUnary* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprUnary>();
+        attachSourceMap(out, node);
         out->op = node->op;
         out->operand = this->analyzeExpr(node->right, scope);
         out->type = this->checkUnaryOp(node, out);
@@ -124,12 +132,13 @@ namespace eokas
     SemaExpr* SemaAnalyzer::analyzeSymbolRef(AstNodeSymbolRef* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprSymbolRef>();
+        attachSourceMap(out, node);
         out->name = node->name;
 
         SemaValueSymbol* sym = scope->getValue(node->name);
         if (sym == nullptr)
         {
-            module->diagnostics().error(node->name, "use of undeclared identifier '%s'.", node->name.cstr());
+            module->diagnostics().errorAt(node, "use of undeclared identifier '%s'.", node->name.cstr());
             out->type = registry->typeError();
         }
         else
@@ -143,6 +152,7 @@ namespace eokas
     SemaExpr* SemaAnalyzer::analyzeFuncRef(AstNodeFuncRef* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprFuncRef>();
+        attachSourceMap(out, node);
         out->callee = this->analyzeExpr(node->func, scope);
         for (auto* t : node->typeArgs)
             out->typeArgs.push_back(this->resolveType(t, scope));
@@ -153,7 +163,7 @@ namespace eokas
         if (calleeType == nullptr || !calleeType->isFunc())
         {
             if (calleeType == nullptr || !calleeType->isError())
-                module->diagnostics().error("call", "called expression is not a function.");
+                module->diagnostics().errorAt(node, "called expression is not a function.");
             out->type = registry->typeError();
             return out;
         }
@@ -164,7 +174,7 @@ namespace eokas
         {
             if (!out->typeArgs.empty())
             {
-                module->diagnostics().error("call",
+                module->diagnostics().errorAt(node,
                     "non-generic function does not take type arguments.");
                 out->type = registry->typeError();
                 return out;
@@ -172,7 +182,7 @@ namespace eokas
         }
         else if (!out->typeArgs.empty() && out->typeArgs.size() != ft->typeParams.size())
         {
-            module->diagnostics().error("call",
+            module->diagnostics().errorAt(node,
                 "expected %d type arguments, got %d.",
                 (int) ft->typeParams.size(), (int) out->typeArgs.size());
             out->type = registry->typeError();
@@ -200,7 +210,7 @@ namespace eokas
             {
                 if (binding.find(tp) == binding.end())
                 {
-                    module->diagnostics().error("call",
+                    module->diagnostics().errorAt(node,
                         "cannot infer type argument for '%s'.", tp.cstr());
                     out->type = registry->typeError();
                     return out;
@@ -235,7 +245,7 @@ namespace eokas
         }
 
         if (!ft->varg && out->args.size() != ft->params.size())
-            module->diagnostics().error("call", "expected %d arguments, got %d.",
+            module->diagnostics().errorAt(node, "expected %d arguments, got %d.",
                 (int) ft->params.size(), (int) out->args.size());
 
         bool compareCall = false;
@@ -267,7 +277,7 @@ namespace eokas
                     || this->couldConvertTo(out->args[i], expected);
             }
             if (!argOk)
-                module->diagnostics().error("call", "argument %d has type '%s' but '%s' was expected.",
+                module->diagnostics().errorAt(node, "argument %d has type '%s' but '%s' was expected.",
                     (int) i + 1,
                     SemaTypeRegistry::describe(out->args[i]->type).cstr(),
                     SemaTypeRegistry::describe(expected).cstr());
@@ -282,6 +292,7 @@ namespace eokas
     SemaExpr* SemaAnalyzer::analyzeFuncDef(AstNodeFuncDef* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprFuncDef>();
+        attachSourceMap(out, node);
         SemaFunc* func = this->analyzeFuncSignature(node, node->name, scope);
         this->analyzeFuncBody(func);
         out->func = func;
@@ -292,9 +303,10 @@ namespace eokas
     SemaExpr* SemaAnalyzer::analyzeArrayRef(AstNodeArrayRef* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprArrayRef>();
+        attachSourceMap(out, node);
         out->obj = this->analyzeExpr(node->obj, scope);
         out->key = this->analyzeExpr(node->key, scope);
-        module->diagnostics().error("[]", "subscript operator is not supported; use Ref.at for sequences.");
+        module->diagnostics().errorAt(node, "subscript operator is not supported; use Ref.at for sequences.");
         out->type = registry->typeError();
         (void)node;
         (void)scope;
@@ -304,9 +316,10 @@ namespace eokas
     SemaExpr* SemaAnalyzer::analyzeArrayValue(AstNodeArrayValue* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprArrayValue>();
+        attachSourceMap(out, node);
         if (node->type != nullptr)
             this->resolveType(node->type, scope);
-        module->diagnostics().error("array", "array value syntax is removed; use make Type { } or make Type[count] { } with Ref<T>.");
+        module->diagnostics().errorAt(node, "array value syntax is removed; use make Type { } or make Type[count] { } with Ref<T>.");
         out->type = registry->typeError();
 
         for (auto* e : node->elements)
@@ -317,11 +330,12 @@ namespace eokas
     SemaExpr* SemaAnalyzer::analyzeObjectValue(AstNodeObjectValue* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprObjectValue>();
+        attachSourceMap(out, node);
 
         SemaType* type = node->type != nullptr ? this->resolveType(node->type, scope) : nullptr;
         if (type != nullptr && type->isSchema())
         {
-            module->diagnostics().error("object",
+            module->diagnostics().errorAt(node,
                 "cannot construct schema '%s' as a class value; assign a satisfying class instead.",
                 SemaTypeRegistry::describe(type).cstr());
             out->type = type;
@@ -331,9 +345,9 @@ namespace eokas
         if (type == nullptr || (!type->isStruct() && !type->isClass()))
         {
             if (type == nullptr)
-                module->diagnostics().error("object", "object literal requires a struct or class type.");
+                module->diagnostics().errorAt(node, "object literal requires a struct or class type.");
             else if (!type->isError())
-                module->diagnostics().error("object", "type '%s' is not a struct or class.",
+                module->diagnostics().errorAt(node, "type '%s' is not a struct or class.",
                     SemaTypeRegistry::describe(type).cstr());
             out->type = type != nullptr ? type : registry->typeError();
             return out;
@@ -351,7 +365,7 @@ namespace eokas
                     continue;
                 SemaExpr* value = this->analyzeExpr(iter->second, scope);
                 if (f.type != nullptr && !this->couldConvertTo(value, f.type))
-                    module->diagnostics().error("object", "field '%s' expects type '%s' but got '%s'.",
+                    module->diagnostics().errorAt(node, "field '%s' expects type '%s' but got '%s'.",
                         f.name.cstr(),
                         SemaTypeRegistry::describe(f.type).cstr(),
                         SemaTypeRegistry::describe(value->type).cstr());
@@ -360,7 +374,7 @@ namespace eokas
             for (auto& m : node->members)
             {
                 if (st->getField(m.first) == nullptr)
-                    module->diagnostics().error("object", "%s '%s' has no field '%s'.",
+                    module->diagnostics().errorAt(node, "%s '%s' has no field '%s'.",
                         typeKind.cstr(), st->getName().cstr(), m.first.cstr());
             }
         };
@@ -376,6 +390,7 @@ namespace eokas
     SemaExpr* SemaAnalyzer::analyzeObjectRef(AstNodeObjectRef* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprObjectRef>();
+        attachSourceMap(out, node);
         out->key = node->key;
 
         if (node->obj != nullptr && node->obj->category == AstCategory::SYMBOL_REF)
@@ -388,7 +403,7 @@ namespace eokas
                 SemaModule* dep = program->getModule(aliasIt->second);
                 if (dep == nullptr)
                 {
-                    module->diagnostics().error(sref->name,
+                    module->diagnostics().errorAt(node,
                         "import alias '%s' refers to module '%s' which is not available.",
                         sref->name.cstr(), aliasIt->second.cstr());
                     out->type = registry->typeError();
@@ -418,7 +433,7 @@ namespace eokas
                     return out;
                 }
 
-                module->diagnostics().error(node->key,
+                module->diagnostics().errorAt(node,
                     "module '%s' has no exported symbol '%s'.",
                     aliasIt->second.cstr(), node->key.cstr());
                 out->type = registry->typeError();
@@ -427,7 +442,7 @@ namespace eokas
 
             if (module->defaultImportSegments.find(sref->name) != module->defaultImportSegments.end())
             {
-                module->diagnostics().error(sref->name,
+                module->diagnostics().errorAt(node,
                     "default import must not use '%s.' qualifier; use unprefixed access or import Alias = ...",
                     sref->name.cstr());
                 out->type = registry->typeError();
@@ -441,7 +456,7 @@ namespace eokas
                 {
                     auto* en = static_cast<SemaTypeEnum*>(tsym->type);
                     if (!en->hasMember(node->key))
-                        module->diagnostics().error(sref->name, "enum '%s' has no member '%s'.",
+                        module->diagnostics().errorAt(node, "enum '%s' has no member '%s'.",
                             sref->name.cstr(), node->key.cstr());
                     auto* objRef = module->newExpr<SemaExprSymbolRef>();
                     objRef->name = sref->name;
@@ -464,7 +479,7 @@ namespace eokas
                 out->type = method->type;
             else
             {
-                module->diagnostics().error(node->key,
+                module->diagnostics().errorAt(node,
                     "schema '%s' has no method '%s' (fields are not visible through a schema type).",
                     SemaTypeRegistry::describe(sc).cstr(), node->key.cstr());
                 out->type = registry->typeError();
@@ -478,7 +493,7 @@ namespace eokas
                 out->type = field->type;
             else
             {
-                module->diagnostics().error(node->key, "struct '%s' has no field '%s'.",
+                module->diagnostics().errorAt(node, "struct '%s' has no field '%s'.",
                     st->getName().cstr(), node->key.cstr());
                 out->type = registry->typeError();
             }
@@ -506,7 +521,7 @@ namespace eokas
                     out->type = method->type;
                 else
                 {
-                    module->diagnostics().error(node->key, "class '%s' has no member '%s'.",
+                    module->diagnostics().errorAt(node, "class '%s' has no member '%s'.",
                         st->getName().cstr(), node->key.cstr());
                     out->type = registry->typeError();
                 }
@@ -528,7 +543,7 @@ namespace eokas
                     if (method != nullptr && method->type != found->type
                         && !SemaTypeRegistry::equals(method->type, found->type))
                     {
-                        module->diagnostics().error(node->key,
+                        module->diagnostics().errorAt(node,
                             "constrained type parameter has conflicting method '%s'.",
                             node->key.cstr());
                         out->type = registry->typeError();
@@ -543,7 +558,7 @@ namespace eokas
                         out->type = method->type;
                     else
                     {
-                        module->diagnostics().error(node->key,
+                        module->diagnostics().errorAt(node,
                             "constrained type parameter has no method '%s'.",
                             node->key.cstr());
                         out->type = registry->typeError();
@@ -552,7 +567,7 @@ namespace eokas
             }
             else
             {
-                module->diagnostics().error(node->key,
+                module->diagnostics().errorAt(node,
                     "type '%s' has no member '%s'.",
                     SemaTypeRegistry::describe(objType).cstr(), node->key.cstr());
                 out->type = registry->typeError();
@@ -566,7 +581,7 @@ namespace eokas
                 out->type = api;
             else if (!objType->isError())
             {
-                module->diagnostics().error(node->key, "type '%s' has no member '%s'.",
+                module->diagnostics().errorAt(node, "type '%s' has no member '%s'.",
                     SemaTypeRegistry::describe(objType).cstr(), node->key.cstr());
                 out->type = registry->typeError();
             }
@@ -585,7 +600,6 @@ namespace eokas
     */
     SemaType* SemaAnalyzer::checkBinaryOp(AstNodeExprBinary* ast, SemaExprBinary* out)
     {
-        (void) ast;
         SemaExpr* l = out->left;
         SemaExpr* r = out->right;
         AstBinaryOper op = out->op;
@@ -615,7 +629,7 @@ namespace eokas
                         return l->type;
                 }
             }
-            module->diagnostics().error("operator", "type '%s' does not support this operator (missing schema '%s').",
+            module->diagnostics().errorAt(ast, "type '%s' does not support this operator (missing schema '%s').",
                 st->getName().cstr(), schema.cstr());
             return registry->typeError();
         }
@@ -624,7 +638,7 @@ namespace eokas
         SemaType* t = l->type->checkBinary(op, l, r, out, ctx);
         if (t == nullptr)
         {
-            module->diagnostics().error("operator", "type '%s' does not support this operator.",
+            module->diagnostics().errorAt(ast, "type '%s' does not support this operator.",
                 SemaTypeRegistry::describe(l->type).cstr());
             return registry->typeError();
         }
@@ -633,7 +647,6 @@ namespace eokas
 
     SemaType* SemaAnalyzer::checkUnaryOp(AstNodeExprUnary* ast, SemaExprUnary* out)
     {
-        (void) ast;
         SemaExpr* v = out->operand;
         AstUnaryOper op = out->op;
 
@@ -651,7 +664,7 @@ namespace eokas
                 out->schemaMethod = SemaBuiltins::unaryOpMethod(op);
                 return v->type;
             }
-            module->diagnostics().error("operator", "type '%s' does not support this unary operator.", st->getName().cstr());
+            module->diagnostics().errorAt(ast, "type '%s' does not support this unary operator.", st->getName().cstr());
             return registry->typeError();
         }
 
@@ -659,7 +672,7 @@ namespace eokas
         SemaType* t = v->type->checkUnary(op, v, out, ctx);
         if (t == nullptr)
         {
-            module->diagnostics().error("operator", "type '%s' does not support this unary operator.",
+            module->diagnostics().errorAt(ast, "type '%s' does not support this unary operator.",
                 SemaTypeRegistry::describe(v->type).cstr());
             return registry->typeError();
         }
@@ -669,6 +682,7 @@ namespace eokas
     SemaExpr* SemaAnalyzer::analyzeMakeExpr(AstNodeMakeExpr* node, SemaScope* scope)
     {
         auto* out = module->newExpr<SemaExprMake>();
+        attachSourceMap(out, node);
         SemaType* elem = node->elementType != nullptr
             ? this->resolveType(node->elementType, scope) : nullptr;
         if (elem == nullptr || elem->isError())
@@ -697,7 +711,7 @@ namespace eokas
 
         if (!this->couldConvertTo(out->count, u64))
         {
-            module->diagnostics().error("make", "make region length must be compatible with U64.");
+            module->diagnostics().errorAt(node, "make region length must be compatible with U64.");
             makeOk = false;
         }
 
@@ -710,7 +724,7 @@ namespace eokas
                 continue;
             if (!this->couldConvertTo(init, elem))
             {
-                module->diagnostics().error("make",
+                module->diagnostics().errorAt(node,
                     "make init-list element is not compatible with '%s'.",
                     SemaTypeRegistry::describe(elem).cstr());
                 makeOk = false;
@@ -718,18 +732,36 @@ namespace eokas
         }
 
         bool needDefault = true;
+        i64_t countConst = 0;
+        bool hasCountConst = false;
         if (out->count->kind == SemaExprKind::LITERAL_INT)
         {
-            i64_t n = static_cast<SemaExprLiteralInt*>(out->count)->value;
-            if (n < 0)
+            countConst = static_cast<SemaExprLiteralInt*>(out->count)->value;
+            hasCountConst = true;
+        }
+        else if (out->count->kind == SemaExprKind::UNARY)
+        {
+            auto* unary = static_cast<SemaExprUnary*>(out->count);
+            if (unary->op == AstUnaryOper::NEG
+                && unary->operand != nullptr
+                && unary->operand->kind == SemaExprKind::LITERAL_INT)
             {
-                module->diagnostics().error("make", "make region length must not be negative.");
+                countConst = -static_cast<SemaExprLiteralInt*>(unary->operand)->value;
+                hasCountConst = true;
+            }
+        }
+
+        if (hasCountConst)
+        {
+            if (countConst < 0)
+            {
+                module->diagnostics().errorAt(node, "make region length must not be negative.");
                 makeOk = false;
             }
-            const u64_t count = static_cast<u64_t>(n);
+            const u64_t count = static_cast<u64_t>(countConst);
             if (out->inits.size() > static_cast<size_t>(count))
             {
-                module->diagnostics().error("make",
+                module->diagnostics().errorAt(node,
                     "make init-list has more elements than the region length.");
                 makeOk = false;
             }
@@ -738,7 +770,7 @@ namespace eokas
 
         if (needDefault && !this->hasDefaultValue(elem))
         {
-            module->diagnostics().error("make",
+            module->diagnostics().errorAt(node,
                 "make %s[...] requires a type with a default value when the init-list does not cover every element.",
                 SemaTypeRegistry::describe(elem).cstr());
             makeOk = false;

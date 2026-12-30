@@ -2,6 +2,7 @@
 #define _EOKAS_SCANNER_H_
 
 #include <Base/Main.h>
+#include "../common/SourceMap.h"
 
 namespace eokas
 {
@@ -105,6 +106,8 @@ namespace eokas
         
         TokenType type;
         String value;
+        SourcePos start = {};
+        SourcePos end = {};
         
         Token();
         
@@ -179,6 +182,9 @@ namespace eokas
         void saveAndReadChar();
         
         bool checkChar(const char* charset);
+
+        void markTokenStart();
+        void completeToken();
     
     private:
         const char* mSource;
@@ -188,6 +194,8 @@ namespace eokas
         Token mLookAheadToken;
         int mLine;
         int mColumn;
+        int mTokenStartLine = 0;
+        int mTokenStartColumn = 0;
     };
 }
 

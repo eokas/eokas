@@ -20,6 +20,7 @@ namespace eokas
     {
         SemaExprKind kind;
         SemaType* type = nullptr; // result type
+        SourceMap sourceMap = {};
 
         explicit SemaExpr(SemaExprKind kind)
             : kind(kind)

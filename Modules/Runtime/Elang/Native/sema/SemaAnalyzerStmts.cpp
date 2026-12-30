@@ -33,13 +33,13 @@ namespace eokas
             case AstCategory::BREAK:
             {
                 if (loopDepth <= 0 && switchDepth <= 0)
-                    module->diagnostics().error("break", "'break' is only valid inside a loop or switch.");
+                    module->diagnostics().errorAt(node, "'break' is only valid inside a loop or switch.");
                 return module->newStmt<SemaStmtBreak>();
             }
             case AstCategory::CONTINUE:
             {
                 if (loopDepth <= 0)
-                    module->diagnostics().error("continue", "'continue' is only valid inside a loop.");
+                    module->diagnostics().errorAt(node, "'continue' is only valid inside a loop.");
                 return module->newStmt<SemaStmtContinue>();
             }
             case AstCategory::INVOKE:
@@ -47,7 +47,7 @@ namespace eokas
             case AstCategory::DROP_STMT:
                 return this->analyzeDropStmt(static_cast<AstNodeDropStmt*>(node), scope);
             default:
-                module->diagnostics().error("stmt", "unsupported statement (category=%d).", (int) node->category);
+                module->diagnostics().errorAt(node, "unsupported statement (category=%d).", (int) node->category);
                 return nullptr;
         }
     }
@@ -55,6 +55,7 @@ namespace eokas
     SemaStmtBlock* SemaAnalyzer::analyzeBlock(AstNodeBlock* node, SemaScope* scope, bool ownScope)
     {
         auto* out = module->newStmt<SemaStmtBlock>();
+        attachSourceMap(out, node);
         out->scope = ownScope ? module->newScope(SemaScopeKind::BLOCK, scope) : scope;
 
         for (auto* s : node->stmts)
@@ -70,6 +71,7 @@ namespace eokas
     SemaStmt* SemaAnalyzer::analyzeSymbolDef(AstNodeSymbolDef* node, SemaScope* scope)
     {
         auto* out = module->newStmt<SemaStmtSymbolDef>();
+        attachSourceMap(out, node);
         out->name = node->name;
         out->mutability = node->variable;
 
@@ -82,12 +84,12 @@ namespace eokas
         {
             type = declared;
             if (value == nullptr && this->isSchemaType(declared))
-                module->diagnostics().error(node->name,
+                module->diagnostics().errorAt(node,
                     "schema-typed '%s' requires an initializer that satisfies '%s'.",
                     node->name.cstr(),
                     SemaTypeRegistry::describe(declared).cstr());
             else if (value != nullptr && !this->couldConvertTo(value, declared))
-                module->diagnostics().error(node->name,
+                module->diagnostics().errorAt(node,
                     "cannot initialize '%s' of type '%s' with a value of type '%s'.",
                     node->name.cstr(),
                     SemaTypeRegistry::describe(declared).cstr(),
@@ -105,13 +107,13 @@ namespace eokas
 
             if (this->isSchemaType(type))
             {
-                module->diagnostics().error(node->name, "cannot infer a schema type for '%s'.", node->name.cstr());
+                module->diagnostics().errorAt(node, "cannot infer a schema type for '%s'.", node->name.cstr());
                 type = registry->typeError();
             }
         }
         else
         {
-            module->diagnostics().error(node->name, "'%s' needs an explicit type or an initializer.", node->name.cstr());
+            module->diagnostics().errorAt(node, "'%s' needs an explicit type or an initializer.", node->name.cstr());
             type = registry->typeError();
         }
         out->type = type;
@@ -130,7 +132,7 @@ namespace eokas
         }
         else if (scope->getKind() != SemaScopeKind::MODULE)
         {
-            module->diagnostics().error(node->name, "redefinition of '%s' in the same scope.", node->name.cstr());
+            module->diagnostics().errorAt(node, "redefinition of '%s' in the same scope.", node->name.cstr());
         }
 
         return out;
@@ -139,6 +141,7 @@ namespace eokas
     SemaStmt* SemaAnalyzer::analyzeAssign(AstNodeAssign* node, SemaScope* scope)
     {
         auto* out = module->newStmt<SemaStmtAssign>();
+        attachSourceMap(out, node);
         out->left = this->analyzeExpr(node->left, scope);
         out->right = this->analyzeExpr(node->right, scope);
 
@@ -147,7 +150,7 @@ namespace eokas
         {
             auto* ref = static_cast<SemaExprSymbolRef*>(out->left);
             if (ref->symbol != nullptr && !ref->symbol->mutability)
-                module->diagnostics().error(ref->name, "cannot assign to immutable 'val' symbol '%s'.", ref->name.cstr());
+                module->diagnostics().errorAt(node, "cannot assign to immutable 'val' symbol '%s'.", ref->name.cstr());
         }
         else if (out->left->kind == SemaExprKind::OBJECT_REF)
         {
@@ -155,7 +158,7 @@ namespace eokas
         }
 
         if (out->left->type != nullptr && !this->couldConvertTo(out->right, out->left->type))
-            module->diagnostics().error("assign",
+            module->diagnostics().errorAt(node,
                 "cannot assign a value of type '%s' to a target of type '%s'.",
                 SemaTypeRegistry::describe(out->right->type).cstr(),
                 SemaTypeRegistry::describe(out->left->type).cstr());
@@ -166,6 +169,7 @@ namespace eokas
     SemaStmt* SemaAnalyzer::analyzeReturn(AstNodeReturn* node, SemaScope* scope)
     {
         auto* out = module->newStmt<SemaStmtReturn>();
+        attachSourceMap(out, node);
         out->value = node->value != nullptr ? this->analyzeExpr(node->value, scope) : nullptr;
 
         SemaType* ret = currentReturnType != nullptr ? currentReturnType : registry->typeVoid();
@@ -173,15 +177,15 @@ namespace eokas
         if (ret->isVoid())
         {
             if (out->value != nullptr && !out->value->type->isVoid())
-                module->diagnostics().error("return", "a void function must not return a value.");
+                module->diagnostics().errorAt(node, "a void function must not return a value.");
         }
         else
         {
             if (out->value == nullptr)
-                module->diagnostics().error("return", "a non-void function must return a value of type '%s'.",
+                module->diagnostics().errorAt(node, "a non-void function must return a value of type '%s'.",
                     SemaTypeRegistry::describe(ret).cstr());
             else if (!this->couldConvertTo(out->value, ret))
-                module->diagnostics().error("return",
+                module->diagnostics().errorAt(node,
                     "returned value of type '%s' is incompatible with the declared return type '%s'.",
                     SemaTypeRegistry::describe(out->value->type).cstr(),
                     SemaTypeRegistry::describe(ret).cstr());
@@ -193,6 +197,7 @@ namespace eokas
     SemaStmt* SemaAnalyzer::analyzeIf(AstNodeIf* node, SemaScope* scope)
     {
         auto* out = module->newStmt<SemaStmtIf>();
+        attachSourceMap(out, node);
         out->cond = this->analyzeExpr(node->cond, scope);
         this->expectBool(out->cond, "if");
         out->branchTrue = node->branchTrue != nullptr ? this->analyzeStmt(node->branchTrue, scope) : nullptr;
@@ -203,6 +208,7 @@ namespace eokas
     SemaStmt* SemaAnalyzer::analyzeFor(AstNodeFor* node, SemaScope* scope)
     {
         auto* out = module->newStmt<SemaStmtFor>();
+        attachSourceMap(out, node);
         out->scope = module->newScope(SemaScopeKind::BLOCK, scope);
         out->init = node->init != nullptr ? this->analyzeStmt(node->init, out->scope) : nullptr;
         out->cond = node->cond != nullptr ? this->analyzeExpr(node->cond, out->scope) : nullptr;
@@ -220,6 +226,7 @@ namespace eokas
     SemaStmt* SemaAnalyzer::analyzeWhile(AstNodeWhile* node, SemaScope* scope)
     {
         auto* out = module->newStmt<SemaStmtWhile>();
+        attachSourceMap(out, node);
         out->cond = this->analyzeExpr(node->cond, scope);
         this->expectBool(out->cond, "while");
 
@@ -233,13 +240,14 @@ namespace eokas
     SemaStmt* SemaAnalyzer::analyzeSwitch(AstNodeSwitch* node, SemaScope* scope)
     {
         auto* out = module->newStmt<SemaStmtSwitch>();
+        attachSourceMap(out, node);
         out->expr = this->analyzeExpr(node->expr, scope);
 
         SemaType* disc = out->expr != nullptr ? out->expr->type : nullptr;
         if (disc != nullptr && !disc->isError() &&
             !disc->isInteger() && !disc->isChar() && !disc->isString() && !disc->isEnum())
         {
-            module->diagnostics().error("switch",
+            module->diagnostics().errorAt(node,
                 "switch expression must be an integer, Char, String, or enum, got '%s'.",
                 SemaTypeRegistry::describe(disc).cstr());
         }
@@ -266,11 +274,11 @@ namespace eokas
                 if (!ok)
                 {
                     if (disc->isChar())
-                        module->diagnostics().error("switch", "Char switch case must be a character literal.");
+                        module->diagnostics().errorAt(node, "Char switch case must be a character literal.");
                     else if (disc->isString())
-                        module->diagnostics().error("switch", "String switch case must be a string literal.");
+                        module->diagnostics().errorAt(node, "String switch case must be a string literal.");
                     else
-                        module->diagnostics().error("switch",
+                        module->diagnostics().errorAt(node,
                             "case value type '%s' does not match switch expression type '%s'.",
                             SemaTypeRegistry::describe(sc.value->type).cstr(),
                             SemaTypeRegistry::describe(disc).cstr());
@@ -298,23 +306,25 @@ namespace eokas
     SemaStmt* SemaAnalyzer::analyzeInvoke(AstNodeInvoke* node, SemaScope* scope)
     {
         auto* out = module->newStmt<SemaStmtInvoke>();
+        attachSourceMap(out, node);
         SemaExpr* expr = this->analyzeExpr(node->expr, scope);
         if (expr->kind == SemaExprKind::FUNC_REF)
             out->expr = static_cast<SemaExprFuncRef*>(expr);
         else
-            module->diagnostics().error("invoke", "invoked expression is not a function call.");
+            module->diagnostics().errorAt(node, "invoked expression is not a function call.");
         return out;
     }
 
     SemaStmt* SemaAnalyzer::analyzeDropStmt(AstNodeDropStmt* node, SemaScope* scope)
     {
         auto* out = module->newStmt<SemaStmtDrop>();
+        attachSourceMap(out, node);
         out->target = this->analyzeExpr(node->target, scope);
         if (out->target == nullptr || out->target->type == nullptr || out->target->type->isError())
             return out;
         if (!out->target->type->isRef())
         {
-            module->diagnostics().error("drop", "drop statement requires a Ref<T> operand.");
+            module->diagnostics().errorAt(node, "drop statement requires a Ref<T> operand.");
             return out;
         }
         if (activeFunc != nullptr && activeFunc->isMain
@@ -324,7 +334,7 @@ namespace eokas
             if (argRef->name == "args"
                 || (argRef->symbol != nullptr && argRef->symbol->name == "args"))
             {
-                module->diagnostics().error("drop",
+                module->diagnostics().errorAt(node,
                     "must not drop entry function parameter 'args'; runtime releases it after main returns.");
             }
         }

@@ -128,6 +128,7 @@ namespace eokas
             String source = PackageLayout::readSourceText(filePath);
             parsers.push_back(std::make_unique<Parser>());
             Parser& parser = *parsers.back();
+            parser.setSourceFile(pathCanon);
             std::vector<AstNodeModule*> mods = parser.parseAll(source.cstr());
             if (mods.empty())
             {
@@ -301,7 +302,16 @@ namespace eokas
         cpp = backend.generateProgram(ordered);
         if (cpp.isEmpty())
         {
-            error = backend.error().isEmpty() ? String("failed to generate C++.") : backend.error();
+            String genDiags;
+            for (SemaModule* mod : ordered)
+            {
+                if (mod == nullptr || mod->diagnostics().count() == 0)
+                    continue;
+                genDiags += mod->diagnostics().dump();
+            }
+            error = !genDiags.isEmpty()
+                ? genDiags
+                : (backend.error().isEmpty() ? String("failed to generate C++.") : backend.error());
             return false;
         }
         return true;

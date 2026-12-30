@@ -131,6 +131,18 @@ namespace eokas
         SemaDecl* pushToplevel(SemaDeclKind kind);
         SemaTypeOpsContext opsContext() const;
 
+        static void attachSourceMap(SemaExpr* out, const AstNode* node)
+        {
+            if (out != nullptr && node != nullptr)
+                out->sourceMap = node->sourceMap;
+        }
+
+        static void attachSourceMap(SemaStmt* out, const AstNode* node)
+        {
+            if (out != nullptr && node != nullptr)
+                out->sourceMap = node->sourceMap;
+        }
+
     private:
         SemaProgram* program;
         SemaModule* module = nullptr;

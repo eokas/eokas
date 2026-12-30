@@ -12,6 +12,7 @@ namespace eokas
     struct SemaStmt
     {
         SemaStmtKind kind;
+        SourceMap sourceMap = {};
 
         explicit SemaStmt(SemaStmtKind kind)
             : kind(kind)

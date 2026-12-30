@@ -51,23 +51,9 @@ namespace eokas
         UNKNOWN = 0x7FFFFFFF
 	};
 	
-	struct AstPos
-	{
-		int row;
-		int col;
-		
-		AstPos()
-			: row(0), col(0)
-		{
-		}
-		
-		void set(int r, int c)
-		{
-			this->row = r;
-			this->col = c;
-		}
-	};
-	
+	struct SourcePos;
+	struct SourceMap;
+
     struct AstNode;
 	
     struct AstNodeModule;

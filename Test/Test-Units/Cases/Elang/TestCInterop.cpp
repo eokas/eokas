@@ -282,11 +282,14 @@ EOKAS_TEST_CASE(specCxxCharAndWcharMap) {
     SemaProgram badWchar;
     String badWcharError;
     EOKAS_EXPECT(!mapper.bindSource(&badWchar, "cxx.wchar", "void take_wchar(wchar_t w);\n", badWcharError));
-    EOKAS_EXPECT(badWcharError.contains("unsupported"));
+    EOKAS_EXPECT(badWcharError.contains("wchar_t"));
 
-    SemaProgram badWcharPtr;
-    String badWcharPtrError;
-    EOKAS_EXPECT(!mapper.bindSource(&badWcharPtr, "cxx.wcharp", "void take_wcharp(wchar_t* p);\n", badWcharPtrError));
-    EOKAS_EXPECT(badWcharPtrError.contains("unsupported"));
+    SemaProgram wcharPtr;
+    String wcharPtrError;
+    EOKAS_EXPECT(mapper.bindSource(&wcharPtr, "cxx.wcharp", "void take_wcharp(wchar_t* p);\n", wcharPtrError));
+    EOKAS_EXPECT(wcharPtrError.isEmpty());
+    SemaModule* wcharPtrMod = wcharPtr.getModule("cxx.wcharp");
+    EOKAS_EXPECT(wcharPtrMod != nullptr);
+    EOKAS_EXPECT(wcharPtrMod->exportedValues.find("take_wcharp") != wcharPtrMod->exportedValues.end());
     return 0;
 }

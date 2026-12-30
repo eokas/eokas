@@ -20,7 +20,7 @@ EOKAS_TEST_CASE(specConvertIntegerMatrix) {
         "    return c;\n"
         "  }\n"
         "};\n"));
-    EOKAS_EXPECT(WithKernel().demoHasError(
+    EOKAS_EXPECT(WithKernel().compileDemo(
         "module demo {\n"
         "  func f() -> I32 { var a: I8 = 1; return a.toI8().toI32(); }\n"
         "};\n"));

@@ -18,24 +18,24 @@ namespace eokas
 
         if (name == "void")
         {
-            module->diagnostics().error("void",
+            module->diagnostics().errorAt(node,
                 "'void' is only allowed as a function return type.");
             return registry->typeError();
         }
 
         if (name == "Array")
         {
-            module->diagnostics().error(name, "unknown type 'Array'; use Ref<T> with make Type { } or make Type[count] { }.");
+            module->diagnostics().errorAt(node, "unknown type 'Array'; use Ref<T> with make Type { } or make Type[count] { }.");
             return registry->typeError();
         }
         if (name == "Heap")
         {
-            module->diagnostics().error(name, "unknown type 'Heap'; use Ref<T> with make Type { } or make Type[count] { }.");
+            module->diagnostics().errorAt(node, "unknown type 'Heap'; use Ref<T> with make Type { } or make Type[count] { }.");
             return registry->typeError();
         }
         if (name == "Slot")
         {
-            module->diagnostics().error(name, "unknown type 'Slot'; use Ref<T>.");
+            module->diagnostics().errorAt(node, "unknown type 'Slot'; use Ref<T>.");
             return registry->typeError();
         }
         if (name == "Ref")
@@ -47,7 +47,7 @@ namespace eokas
         SemaTypeSymbol* sym = scope->getType(name);
         if (sym == nullptr || sym->type == nullptr)
         {
-            module->diagnostics().error(name, "unknown type '%s'.", name.cstr());
+            module->diagnostics().errorAt(node, "unknown type '%s'.", name.cstr());
             return registry->typeError();
         }
 
@@ -60,20 +60,20 @@ namespace eokas
             {
                 if (node->typeArgs.empty())
                 {
-                    module->diagnostics().error(name, "generic type '%s' requires type arguments.", name.cstr());
+                    module->diagnostics().errorAt(node, "generic type '%s' requires type arguments.", name.cstr());
                     return registry->typeError();
                 }
                 std::vector<SemaType*> args;
                 for (auto* a : node->typeArgs)
                     args.push_back(this->resolveType(a, scope));
                 if (args.size() != st->typeParams.size())
-                    module->diagnostics().error(name, "type '%s' expects %d type arguments, got %d.",
+                    module->diagnostics().errorAt(node, "type '%s' expects %d type arguments, got %d.",
                         name.cstr(), (int) st->typeParams.size(), (int) args.size());
                 return this->instantiateStruct(st, args, scope);
             }
 
             if (!node->typeArgs.empty())
-                module->diagnostics().error(name, "type '%s' is not generic.", name.cstr());
+                module->diagnostics().errorAt(node, "type '%s' is not generic.", name.cstr());
             return t;
         }
 
@@ -84,20 +84,20 @@ namespace eokas
             {
                 if (node->typeArgs.empty())
                 {
-                    module->diagnostics().error(name, "generic type '%s' requires type arguments.", name.cstr());
+                    module->diagnostics().errorAt(node, "generic type '%s' requires type arguments.", name.cstr());
                     return registry->typeError();
                 }
                 std::vector<SemaType*> args;
                 for (auto* a : node->typeArgs)
                     args.push_back(this->resolveType(a, scope));
                 if (args.size() != st->typeParams.size())
-                    module->diagnostics().error(name, "type '%s' expects %d type arguments, got %d.",
+                    module->diagnostics().errorAt(node, "type '%s' expects %d type arguments, got %d.",
                         name.cstr(), (int) st->typeParams.size(), (int) args.size());
                 return this->instantiateClass(st, args, scope);
             }
 
             if (!node->typeArgs.empty())
-                module->diagnostics().error(name, "type '%s' is not generic.", name.cstr());
+                module->diagnostics().errorAt(node, "type '%s' is not generic.", name.cstr());
             return t;
         }
 
@@ -108,20 +108,20 @@ namespace eokas
             {
                 if (node->typeArgs.empty())
                 {
-                    module->diagnostics().error(name, "generic type '%s' requires type arguments.", name.cstr());
+                    module->diagnostics().errorAt(node, "generic type '%s' requires type arguments.", name.cstr());
                     return registry->typeError();
                 }
                 std::vector<SemaType*> args;
                 for (auto* a : node->typeArgs)
                     args.push_back(this->resolveType(a, scope));
                 if (args.size() != sc->typeParams.size())
-                    module->diagnostics().error(name, "type '%s' expects %d type arguments, got %d.",
+                    module->diagnostics().errorAt(node, "type '%s' expects %d type arguments, got %d.",
                         name.cstr(), (int) sc->typeParams.size(), (int) args.size());
                 return this->instantiateSchema(sc, args, scope);
             }
 
             if (!node->typeArgs.empty())
-                module->diagnostics().error(name, "type '%s' is not generic.", name.cstr());
+                module->diagnostics().errorAt(node, "type '%s' is not generic.", name.cstr());
             return t;
         }
 
@@ -132,20 +132,20 @@ namespace eokas
             {
                 if (node->typeArgs.empty())
                 {
-                    module->diagnostics().error(name, "generic type '%s' requires type arguments.", name.cstr());
+                    module->diagnostics().errorAt(node, "generic type '%s' requires type arguments.", name.cstr());
                     return registry->typeError();
                 }
                 std::vector<SemaType*> args;
                 for (auto* a : node->typeArgs)
                     args.push_back(this->resolveType(a, scope));
                 if (args.size() != ft->typeParams.size())
-                    module->diagnostics().error(name, "type '%s' expects %d type arguments, got %d.",
+                    module->diagnostics().errorAt(node, "type '%s' expects %d type arguments, got %d.",
                         name.cstr(), (int) ft->typeParams.size(), (int) args.size());
                 return this->instantiateFuncType(ft, args, scope);
             }
 
             if (!node->typeArgs.empty())
-                module->diagnostics().error(name, "type '%s' is not generic.", name.cstr());
+                module->diagnostics().errorAt(node, "type '%s' is not generic.", name.cstr());
             return t;
         }
 
@@ -165,7 +165,7 @@ namespace eokas
     {
         if (node->typeArgs.size() != 1)
         {
-            module->diagnostics().error(name, "%s requires exactly one type argument.", name.cstr());
+            module->diagnostics().errorAt(node, "%s requires exactly one type argument.", name.cstr());
             return registry->typeError();
         }
         SemaType* elem = this->resolveType(node->typeArgs[0], scope);
@@ -208,7 +208,7 @@ namespace eokas
                 if (field.value != nullptr && field.type != nullptr
                     && !this->couldConvertTo(field.value, field.type))
                 {
-                    module->diagnostics().error(field.name,
+                    module->diagnostics().errorAt(tpl->node,
                         "field '%s' expects type '%s' but got '%s'.",
                         field.name.cstr(),
                         SemaTypeRegistry::describe(field.type).cstr(),
@@ -257,7 +257,7 @@ namespace eokas
                 if (field.value != nullptr && field.type != nullptr
                     && !this->couldConvertTo(field.value, field.type))
                 {
-                    module->diagnostics().error(field.name,
+                    module->diagnostics().errorAt(tpl->node,
                         "field '%s' expects type '%s' but got '%s'.",
                         field.name.cstr(),
                         SemaTypeRegistry::describe(field.type).cstr(),
@@ -302,7 +302,7 @@ namespace eokas
             SemaTypeSymbol* sym = scope != nullptr ? scope->getType(p) : nullptr;
             if (sym == nullptr || sym->type == nullptr)
             {
-                module->diagnostics().error(type->getName(),
+                module->diagnostics().errorAt(type->node,
                     "missing type parameter '%s' for 'this'.", p.cstr());
                 return registry->typeError();
             }
@@ -742,7 +742,7 @@ namespace eokas
                 continue;
             if (parentScope != nullptr && parentScope->getType(gd->name) != nullptr)
             {
-                module->diagnostics().error(gd->name,
+                module->diagnostics().errorAt(gd,
                     "type '%s' is already defined.", gd->name.cstr());
             }
             func->typeParams.push_back(gd->name);
@@ -831,7 +831,7 @@ namespace eokas
             return true;
         if (expr->type->isBool())
             return true;
-        module->diagnostics().error(context, "condition must be of type 'Bool', got '%s'.",
+        module->diagnostics().error(expr->sourceMap, "condition must be of type 'Bool', got '%s'.",
             SemaTypeRegistry::describe(expr->type).cstr());
         return false;
     }
@@ -867,8 +867,7 @@ namespace eokas
             return;
         if (!schema->isSchema())
         {
-            module->diagnostics().error(context,
-                "Constrains on '%s' must be a schema, got '%s'.",
+            module->diagnostics().error(SourceMap{}, "Constrains on '%s' must be a schema, got '%s'.",
                 paramName.cstr(), SemaTypeRegistry::describe(schema).cstr());
             return;
         }
@@ -878,7 +877,7 @@ namespace eokas
             return;
         if (!SemaSatisfaction::satisfies(arg, static_cast<SemaTypeSchema*>(schema)))
         {
-            module->diagnostics().error(context,
+            module->diagnostics().error(SourceMap{},
                 "type '%s' does not satisfy schema '%s' (Constrains on '%s').",
                 SemaTypeRegistry::describe(arg).cstr(),
                 SemaTypeRegistry::describe(schema).cstr(),
@@ -1003,13 +1002,13 @@ namespace eokas
         const bool fieldIsConst = starget != nullptr ? starget->isConst : target->isConst;
         if (fieldIsConst)
         {
-            module->diagnostics().error(ref->key,
+            module->diagnostics().error(ref->sourceMap,
                 "cannot assign to immutable 'val' field '%s'.", ref->key.cstr());
             return;
         }
         if (!this->isMutablePlace(left))
         {
-            module->diagnostics().error(ref->key,
+            module->diagnostics().error(ref->sourceMap,
                 "cannot assign to field '%s' on an immutable expression.", ref->key.cstr());
         }
     }
@@ -1086,7 +1085,7 @@ namespace eokas
             }
             if (dup)
             {
-                module->diagnostics().error(gd->name,
+                module->diagnostics().errorAt(gd,
                     "duplicate Constrains schema '%s' on '%s'.",
                     SemaTypeRegistry::describe(c).cstr(), gd->name.cstr());
                 continue;
@@ -1113,7 +1112,7 @@ namespace eokas
                     gp->constrains.push_back(static_cast<SemaTypeSchema*>(c));
                 else if (c != nullptr && !c->isError())
                 {
-                    module->diagnostics().error(gd->name,
+                    module->diagnostics().errorAt(gd,
                         "Constrains on '%s' must be a schema, got '%s'.",
                         gd->name.cstr(), SemaTypeRegistry::describe(c).cstr());
                 }
@@ -1127,7 +1126,7 @@ namespace eokas
         sym->name = name;
         sym->type = type;
         if (!scope->addType(sym))
-            module->diagnostics().error(name, "%s '%s' is already defined.", noun, name.cstr());
+            module->diagnostics().error(SourceMap{}, "%s '%s' is already defined.", noun, name.cstr());
         return sym;
     }
 
@@ -1139,7 +1138,7 @@ namespace eokas
         sym->decl = decl;
         sym->scope = scope;
         if (!scope->addValue(sym))
-            module->diagnostics().error(name, "symbol '%s' is already defined.", name.cstr());
+            module->diagnostics().errorAt(decl, "symbol '%s' is already defined.", name.cstr());
         return sym;
     }
 

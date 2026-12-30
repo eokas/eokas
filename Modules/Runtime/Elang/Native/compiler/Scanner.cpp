@@ -38,6 +38,8 @@ namespace eokas
     {
         this->type = Token::UNKNOWN;
         this->value = "";
+        this->start = {};
+        this->end = {};
     }
     
     bool Token::isIdentifier(const String& s)
@@ -144,6 +146,18 @@ namespace eokas
         mColumn = cp.column;
     }
     
+    void Scanner::markTokenStart()
+    {
+        this->mTokenStartLine = mLine;
+        this->mTokenStartColumn = mColumn;
+    }
+
+    void Scanner::completeToken()
+    {
+        mToken.start = SourcePos::at(mTokenStartLine, mTokenStartColumn);
+        mToken.end = SourcePos::at(mLine, mColumn);
+    }
+
     void Scanner::scan()
     {
         mToken.clear();
@@ -153,7 +167,9 @@ namespace eokas
             switch (mCurrent)
             {
                 case '\0':
+                    this->markTokenStart();
                     mToken.type = Token::EOS;
+                    this->completeToken();
                     return;
                 
                 case '\n':
@@ -170,6 +186,7 @@ namespace eokas
                 
                 case '/':    // '//' '/*' '/'
                 {
+                    this->markTokenStart();
                     char div = mCurrent;
                     this->readChar();
                     if (mCurrent == '/') // line comment
@@ -182,6 +199,7 @@ namespace eokas
                         if (!this->scanSectionComment())
                         {
                             mToken.type = Token::UNKNOWN;
+                            this->completeToken();
                             return;
                         }
                         break;
@@ -189,6 +207,7 @@ namespace eokas
                     
                     this->saveChar(div);
                     mToken.type = Token::DIV;
+                    this->completeToken();
                     return;
                 }
                 
@@ -198,11 +217,13 @@ namespace eokas
                     {
                         this->saveAndReadChar();
                         mToken.type = Token::AND2;
+                        this->completeToken();
                         return;
                     }
                     else
                     {
                         mToken.type = Token::AND;
+                        this->completeToken();
                         return;
                     }
                 
@@ -212,23 +233,27 @@ namespace eokas
                     {
                         this->saveAndReadChar();
                         mToken.type = Token::OR2;
+                        this->completeToken();
                         return;
                     }
                     else if (mCurrent == '<')
                     {
                         this->saveAndReadChar();
                         mToken.type = Token::SHIFT_L;
+                        this->completeToken();
                         return;
                     }
                     else if (mCurrent == '>')
                     {
                         this->saveAndReadChar();
                         mToken.type = Token::SHIFT_R;
+                        this->completeToken();
                         return;
                     }
                     else
                     {
                         mToken.type = Token::OR;
+                        this->completeToken();
                         return;
                     }
                 
@@ -238,11 +263,13 @@ namespace eokas
                     {
                         this->saveAndReadChar();
                         mToken.type = Token::EQ;
+                        this->completeToken();
                         return;
                     }
                     else
                     {
                         mToken.type = Token::ASSIGN;
+                        this->completeToken();
                         return;
                     }
                 
@@ -252,11 +279,13 @@ namespace eokas
                     {
                         this->saveAndReadChar();
                         mToken.type = Token::LE;
+                        this->completeToken();
                         return;
                     }
                     else
                     {
                         mToken.type = Token::LT;
+                        this->completeToken();
                         return;
                     }
                 
@@ -266,11 +295,13 @@ namespace eokas
                     {
                         this->saveAndReadChar();
                         mToken.type = Token::GE;
+                        this->completeToken();
                         return;
                     }
                     else
                     {
                         mToken.type = Token::GT;
+                        this->completeToken();
                         return;
                     }
                 
@@ -280,11 +311,13 @@ namespace eokas
                     {
                         this->saveAndReadChar();
                         mToken.type = Token::NE;
+                        this->completeToken();
                         return;
                     }
                     else
                     {
                         mToken.type = Token::NOT;
+                        this->completeToken();
                         return;
                     }
                 
@@ -294,97 +327,133 @@ namespace eokas
                     {
                         this->saveAndReadChar();
                         mToken.type = Token::ARROW;
+                        this->completeToken();
                         return;
                     }
                     else
                     {
                         mToken.type = Token::SUB;
+                        this->completeToken();
                         return;
                     }
                 
                 case '.':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::DOT;
+                    this->completeToken();
                     return;
                 
                 case ',':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::COMMA;
+                    this->completeToken();
                     return;
                 
                 case ';':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::SEMICOLON;
+                    this->completeToken();
                     return;
                 
                 case ':':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::COLON;
+                    this->completeToken();
                     return;
                 
                 case '?':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::QUESTION;
+                    this->completeToken();
                     return;
                 
                 case '@':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::AT;
+                    this->completeToken();
                     return;
                 
                 case '+':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::ADD;
+                    this->completeToken();
                     return;
                 
                 case '*':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::MUL;
+                    this->completeToken();
                     return;
                 
                 case '%':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::MOD;
+                    this->completeToken();
                     return;
                 
                 case '^':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::XOR;
+                    this->completeToken();
                     return;
                 
                 case '~':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::FLIP;
+                    this->completeToken();
                     return;
                 
                 case '(':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::LRB;
+                    this->completeToken();
                     return;
                 
                 case ')':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::RRB;
+                    this->completeToken();
                     return;
                 
                 case '[':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::LSB;
+                    this->completeToken();
                     return;
                 
                 case ']':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::RSB;
+                    this->completeToken();
                     return;
                 
                 case '{':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::LCB;
+                    this->completeToken();
                     return;
                 
                 case '}':
+                    this->markTokenStart();
                     this->saveAndReadChar();
                     mToken.type = Token::RCB;
+                    this->completeToken();
                     return;
                 
                 case '0':
@@ -397,25 +466,34 @@ namespace eokas
                 case '7':
                 case '8':
                 case '9':
+                    this->markTokenStart();
                     this->scanNumber();
+                    this->completeToken();
                     return;
                 
                 case '\'':
+                    this->markTokenStart();
                     this->scanChar();
+                    this->completeToken();
                     return;
                 case '"':
+                    this->markTokenStart();
                     this->scanString(mCurrent);
+                    this->completeToken();
                     return;
                 default:
+                    this->markTokenStart();
                     if (_ascii_is_alpha_(mCurrent))
                     {
                         this->scanIdentifier();
+                        this->completeToken();
                         return;
                     }
                     else
                     {
                         this->saveAndReadChar();
                         mToken.type = Token::UNKNOWN;
+                        this->completeToken();
                         return;
                     }
             }

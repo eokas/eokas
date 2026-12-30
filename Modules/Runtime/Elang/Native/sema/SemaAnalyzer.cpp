@@ -43,7 +43,7 @@ namespace eokas
             builtins->inject(module);
         else if (!merge)
         {
-            module->diagnostics().error(name,
+            module->diagnostics().errorAt(node,
                 "module '%s' has already been analyzed.", name.cstr());
             return nullptr;
         }
@@ -75,7 +75,7 @@ namespace eokas
                 dep = program->getModule(alias);
             if (dep == nullptr)
             {
-                module->diagnostics().error(alias,
+                module->diagnostics().errorAt(imp,
                     "imported module '%s' has not been analyzed; its symbols are unavailable.",
                     fullName.cstr());
                 continue;
@@ -96,12 +96,12 @@ namespace eokas
                 {
                     if (existing == v.second || existing->isBuiltin)
                         continue;
-                    module->diagnostics().error(v.first,
+                    module->diagnostics().errorAt(imp,
                         "imported symbol '%s' conflicts with an existing symbol.", v.first.cstr());
                     continue;
                 }
                 if (!module->getRoot()->addValue(v.second))
-                    module->diagnostics().error(v.first,
+                    module->diagnostics().errorAt(imp,
                         "imported symbol '%s' conflicts with an existing symbol.", v.first.cstr());
             }
             for (auto& t : dep->exportedTypes)
@@ -111,12 +111,12 @@ namespace eokas
                 {
                     if (existing == t.second || existing->isBuiltin)
                         continue;
-                    module->diagnostics().error(t.first,
+                    module->diagnostics().errorAt(imp,
                         "imported symbol '%s' conflicts with an existing symbol.", t.first.cstr());
                     continue;
                 }
                 if (!module->getRoot()->addType(t.second))
-                    module->diagnostics().error(t.first,
+                    module->diagnostics().errorAt(imp,
                         "imported symbol '%s' conflicts with an existing symbol.", t.first.cstr());
             }
         }
@@ -300,7 +300,7 @@ namespace eokas
                 mf.name = f.name;
                 mf.type = this->resolveType(f.type, module->getRoot());
                 if (mf.type != nullptr && mf.type->isRef())
-                    module->diagnostics().error(mf.name,
+                    module->diagnostics().errorAt(md,
                         "meta field '%s' cannot have type '%s'.",
                         mf.name.cstr(), SemaTypeRegistry::describe(mf.type).cstr());
                 mf.value = f.value != nullptr ? this->analyzeExpr(f.value, module->getRoot()) : nullptr;
@@ -336,7 +336,7 @@ namespace eokas
             {
                 if (prev.name == method->name)
                 {
-                    module->diagnostics().error(method->name,
+                    module->diagnostics().errorAt(method,
                         "schema '%s' already declares method '%s'.",
                         type->getName().cstr(), method->name.cstr());
                     break;
@@ -376,14 +376,14 @@ namespace eokas
                     }
                 }
                 if (dup)
-                    module->diagnostics().error(type->getName(),
+                    module->diagnostics().errorAt(node,
                         "duplicate schema '%s' in 契约遵循子句.",
                         SemaTypeRegistry::describe(schema).cstr());
                 else
                     type->bases.push_back(schema);
             }
             else if (b != nullptr && !b->isError())
-                module->diagnostics().error(type->getName(),
+                module->diagnostics().errorAt(node,
                     "'%s' in 契约遵循子句 is not a schema.", SemaTypeRegistry::describe(b).cstr());
         }
     }
@@ -401,7 +401,7 @@ namespace eokas
             return;
         if (type->walkState == 1)
         {
-            module->diagnostics().error(type->getName(),
+            module->diagnostics().errorAt(type->node,
                 "schema '%s' has a cyclic 契约遵循子句.", type->getName().cstr());
             type->effectiveReady = true;
             return;
@@ -421,7 +421,7 @@ namespace eokas
                 if (iter == merged.end())
                     merged[bm.name] = bm.type;
                 else if (!SemaTypeRegistry::equals(iter->second, bm.type))
-                    module->diagnostics().error(type->getName(),
+                    module->diagnostics().errorAt(type->node,
                         "schema '%s' has a diamond conflict on method '%s'.",
                         type->getName().cstr(), bm.name.cstr());
             }
@@ -430,7 +430,7 @@ namespace eokas
         for (const auto& own : type->methods)
         {
             if (merged.find(own.name) != merged.end())
-                module->diagnostics().error(type->getName(),
+                module->diagnostics().errorAt(type->node,
                     "schema '%s' must not redeclare base method '%s' (refinement is forbidden).",
                     type->getName().cstr(), own.name.cstr());
         }
@@ -453,7 +453,7 @@ namespace eokas
             if (base == nullptr)
                 continue;
             if (!SemaSatisfaction::satisfies(type, base))
-                module->diagnostics().error(type->getName(),
+                module->diagnostics().errorAt(type->node,
                     "schema '%s' does not satisfy base schema '%s'.",
                     SemaTypeRegistry::describe(type).cstr(),
                     SemaTypeRegistry::describe(base).cstr());
@@ -480,7 +480,7 @@ namespace eokas
             if (field.value != nullptr && field.type != nullptr
                 && !this->couldConvertTo(field.value, field.type))
             {
-                module->diagnostics().error(field.name,
+                module->diagnostics().errorAt(node,
                     "field '%s' expects type '%s' but got '%s'.",
                     field.name.cstr(),
                     SemaTypeRegistry::describe(field.type).cstr(),
@@ -517,14 +517,14 @@ namespace eokas
                     }
                 }
                 if (dup)
-                    module->diagnostics().error(type->getName(),
+                    module->diagnostics().errorAt(node,
                         "duplicate schema '%s' in 契约遵循子句.",
                         SemaTypeRegistry::describe(schema).cstr());
                 else
                     type->schemas.push_back(schema);
             }
             else if (s != nullptr && !s->isError())
-                module->diagnostics().error(type->getName(),
+                module->diagnostics().errorAt(node,
                     "'%s' in 契约遵循子句 is not a schema.", SemaTypeRegistry::describe(s).cstr());
         }
 
@@ -539,7 +539,7 @@ namespace eokas
             if (field.value != nullptr && field.type != nullptr
                 && !this->couldConvertTo(field.value, field.type))
             {
-                module->diagnostics().error(field.name,
+                module->diagnostics().errorAt(node,
                     "field '%s' expects type '%s' but got '%s'.",
                     field.name.cstr(),
                     SemaTypeRegistry::describe(field.type).cstr(),
@@ -575,7 +575,7 @@ namespace eokas
                 continue;
             if (!SemaSatisfaction::satisfies(type, schema))
             {
-                module->diagnostics().error(type->getName(),
+                module->diagnostics().errorAt(type->node,
                     "class '%s' does not satisfy schema '%s' (missing method or signature is not identical; refinement is forbidden).",
                     SemaTypeRegistry::describe(type).cstr(),
                     SemaTypeRegistry::describe(schema).cstr());
@@ -693,7 +693,7 @@ namespace eokas
                 SemaModule* dep = program->getModule(exp->modulePath);
                 if (dep == nullptr)
                 {
-                    module->diagnostics().error(exp->modulePath,
+                    module->diagnostics().errorAt(exp,
                         "cannot re-export module '%s': module not found.",
                         exp->modulePath.cstr());
                     continue;
@@ -702,7 +702,7 @@ namespace eokas
                 for (auto& v : dep->exportedValues)
                 {
                     if (module->exportedValues.find(v.first) != module->exportedValues.end())
-                        module->diagnostics().error(v.first,
+                        module->diagnostics().errorAt(exp,
                             "export '%s' conflicts with an existing export.", v.first.cstr());
                     else
                         module->exportedValues[v.first] = v.second;
@@ -710,7 +710,7 @@ namespace eokas
                 for (auto& t : dep->exportedTypes)
                 {
                     if (module->exportedTypes.find(t.first) != module->exportedTypes.end())
-                        module->diagnostics().error(t.first,
+                        module->diagnostics().errorAt(exp,
                             "export '%s' conflicts with an existing export.", t.first.cstr());
                     else
                         module->exportedTypes[t.first] = t.second;
@@ -732,7 +732,7 @@ namespace eokas
                 module->exportedTypes[name] = t;
             }
             if (v == nullptr && t == nullptr)
-                module->diagnostics().error(name, "exported name '%s' is not defined in this module.", name.cstr());
+                module->diagnostics().errorAt(exp, "exported name '%s' is not defined in this module.", name.cstr());
         }
     }
 
@@ -775,7 +775,7 @@ namespace eokas
             return;
         }
 
-        module->diagnostics().error(func->name,
+        module->diagnostics().errorAt(func->node,
             "entry function must be 'func main(val args: Ref<String>) -> I32'.");
     }
 }

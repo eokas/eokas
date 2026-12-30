@@ -3,6 +3,7 @@
 
 #include <Base/Main.h>
 #include "Scanner.h"
+#include "../common/SourceMap.h"
 #include "../ast/Ast.h"
 
 namespace eokas
@@ -18,6 +19,9 @@ namespace eokas
 		AstNodeModule* parse(const char* source);
 		std::vector<AstNodeModule*> parseAll(const char* source);
 		void clear();
+
+		void setSourceFile(const String& file) { this->mSourceFile = file; }
+		ElangDiagnostics& diagnostics() { return this->parseDiags; }
 		
 		AstNodeModule* parseModule();
 		AstNodeImport* parseImport(AstNode* p);
@@ -101,8 +105,22 @@ namespace eokas
 		const String& error() const;
 	
 	private:
+		SourceMap tokenSourceMap() const;
+		void assignTokenSourceMap(AstNode* node);
+		void mergeTokenSourceMap(AstNode* node);
+
+		template<typename Node>
+		Node* createAst(AstNode* parent)
+		{
+			Node* node = this->factory->create<Node>(parent);
+			this->assignTokenSourceMap(node);
+			return node;
+		}
+
 		class Scanner* scanner;
 		class AstFactory* factory;
+		String mSourceFile;
+		ElangDiagnostics parseDiags;
 		String errorMsg;
 	};
 }

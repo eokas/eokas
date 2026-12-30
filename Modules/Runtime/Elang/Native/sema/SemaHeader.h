@@ -14,8 +14,8 @@ namespace eokas
      * scopes, typed expressions / statements) which one or more backends can
      * translate into target code.
      *
-     * This layer does NOT depend on the `omis` or the legacy AST-coupled cpp
-     * coder. Its only inputs are the AST (`ast/*`) and the base library.
+     * Its only inputs are the AST (`ast/*`) and the base library; backends
+     * consume the typed `SemaModule` this layer produces.
      */
 
     // ---- kinds ----
@@ -80,14 +80,7 @@ namespace eokas
         VOID_PTR,       // void* mapped to Ref<U8>
     };
 
-    enum class SemaDiagnosticLevel
-    {
-        INFO, WARNING, SEVERE,
-    };
-
     // ---- forward declarations ----
-    struct SemaDiagnostic;
-    class SemaDiagnostics;
 
     class SemaType;
     class SemaTypePrimitive;

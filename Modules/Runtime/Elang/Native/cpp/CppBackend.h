@@ -11,8 +11,7 @@ namespace eokas
     /**
      * C++20 source generator driven by the semantic model.
      *
-     * Unlike the legacy AST-coupled coder, this backend consumes the fully typed
-     * `SemaModule` produced by the sema layer: every expression already
+     * Consumes the fully typed `SemaModule` produced by the sema layer: every expression already
      * carries its resolved type and operator dispatch, so generation is a
      * straightforward, decision-free translation.
      */

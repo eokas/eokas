@@ -22,6 +22,7 @@ file(GLOB EOKAS_SOURCE_FILES
         "${EOKAS_TARGET_DIR}/Native/app/*.cpp"
         "${EOKAS_TARGET_DIR}/Native/compiler/Parser.cpp"
         "${EOKAS_TARGET_DIR}/Native/compiler/Scanner.cpp"
+        "${EOKAS_TARGET_DIR}/Native/common/SourceMap.cpp"
         "${EOKAS_TARGET_DIR}/Native/sema/*.cpp"
         "${EOKAS_TARGET_DIR}/Native/cpp/CppBackend.cpp"
         "${EOKAS_TARGET_DIR}/Native/pkg/*.cpp"
